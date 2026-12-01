@@ -20,7 +20,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // The text cell of every code row (not the hunk headers), as HTML. A row ends with its cell, so the first `</span></div>` closes it (hostile text is escaped and cannot contain a tag).
 const cells = (html) => [...String(html).matchAll(/<div class="cv-l(?! h")[^"]*"><span class="cv-n">[^<]*<\/span>(?:<span class="cv-n">[^<]*<\/span>)?<span class="cv-t">(.*?)<\/span><\/div>/gs)].map((m) => m[1]);
 const bare = (cell) => cell.replace(/<span class="hl-[a-z]">/g, '').replace(/<\/span>/g, '');
-const fileHtml = (p, text) => R.filesView({ files: [{ path: p }] }, { selected: p }, { path: p, text });
+// RP269: a Markdown file reads rendered by default; these guarantees are about the code rows, so the viewer is asked for the source.
+const fileHtml = (p, text) => R.filesView({ files: [{ path: p }] }, { selected: p, mdSource: true }, { path: p, text });
 const diffOf = (p, body) => `diff --git a/${p} b/${p}\nindex 111..222 100644\n--- a/${p}\n+++ b/${p}\n${body}`;
 const diffHtml = (p, body) => R.changesView({ diff: diffOf(p, body) }, { selected: p, only: true });
 
@@ -139,6 +140,19 @@ test('S5: the whole viewer output of hostile files has no tag of the file, only 
     for (const t of tags) assert.match(t, allowed, `${p}: unexpected tag ${t}`);
     assert.doesNotMatch(html, /<(?:script|img|svg|style|a|b|i|u|s|x)\b/i, p);
     assert.doesNotMatch(html, /<[^>]*\son[a-z]+=/i, p);
+  }
+});
+
+test('RP269: a hostile Markdown file rendered by default lets no tag of the file through, only the tags of the escaped renderer', () => {
+  const allowed = /^<\/?(?:span|div|section|h[1-6]|button|p|br|code|pre|strong|em|del|ul|ol|li|blockquote|hr|table|thead|tbody|tr|th|td)\b/;
+  const text = [...HOSTILE, '[x](javascript:alert(1)) ![i](x) <img src=x onerror=alert(1)>'].join('\n');
+  for (const p of ['a.md', 'docs/B.MARKDOWN']) {
+    const html = withoutOwnIcons(R.filesView({ files: [{ path: p }] }, { selected: p }, { path: p, text }));
+    assert.match(html, /class="cv-md"/, p);
+    for (const t of html.match(/<[^>]*>/g)) assert.match(t, allowed, `${p}: unexpected tag ${t}`);
+    assert.doesNotMatch(html, /<(?:script|img|svg|style|a|b|i|u|s|x|iframe)\b/i, p);
+    assert.doesNotMatch(html, /<[^>]*\son[a-z]+=/i, p);
+    assert.doesNotMatch(html, /<[^>]*\s(?:href|src)=/i, p);
   }
 });
 
