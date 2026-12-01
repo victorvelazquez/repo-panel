@@ -297,6 +297,9 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     })().finally(() => { entry.delivering = null; });
   }
   const dead = new Map(); // F1: repo id -> { cause, at } of a session that was up and died by itself; cleared when the repo starts again
+  const failed = new Map(); // RP283: repo id -> { cause, at } of a start that never came up ('timeout', a CAUSES key or null); cleared when the repo starts again
+  const latest = new Map(); // RP283: repo id -> the number of its last start; only that start may leave a failure (an older one still reading its cause may not)
+  let starts = 0;
   // RP238: repo id -> a promise that resolves once every pi of its closed sessions is gone (exited, or killed after the grace). A new start of the repo waits for it,
   // so two pi never write the same session file.
   const closing = new Map();
@@ -426,10 +429,14 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     entry.desktopOn = !!permissionMode && found.active.id === 'gentle-shell' && typeof entry.client.desktop === 'function'; // RP279: only Gentle Shell has Desktop RPC; off unless the server asks (http.js)
     try { await entry.client.start(); entry.up = true; entry.upAt = Date.now(); entry.stateAt = entry.upAt; } catch (e) { // RP161: when the panel started this session (the jobs of an older process are gone)
       if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // closed while starting: not a failure to launch
+      // RP283: kept for GET /api/attention with its category only. The real client's exit has usually taken this entry out of `live` already, so
+      // what is refused is a newer start of the repo (live or gone), a close by the person and a closeAll since this start began (the epoch).
+      const mark = (cause) => { if (at === epoch && !entry.closed && latest.get(id) === entry.start) failed.set(id, { cause, at: Date.now() }); };
       // Fixed messages only: a start that ran out of time is not a failure to launch, and the raw error never reaches the page.
-      if (e && e.message === 'The session did not start in time') throw new HttpError(504, 'The session did not start in time');
+      if (e && e.message === 'The session did not start in time') { mark('timeout'); throw new HttpError(504, 'The session did not start in time'); }
       let c = null;
       try { c = typeof entry.client.cause === 'function' ? await entry.client.cause() : null; } catch { /* no cause */ }
+      mark(Object.hasOwn(CAUSES, c || '') ? c : null);
       throw new HttpError(502, Object.hasOwn(CAUSES, c || '') ? `The session could not be started: ${CAUSES[c]}` : 'The session could not be started'); // RP238b: the cause by its fixed text only
     }
     if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // the client answered but the session was closed meanwhile
@@ -455,7 +462,10 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     if (live.size >= max) throw new HttpError(409, `Too many live sessions (at most ${max})`);
     const entry = { client: null, sessionId: null, ready: null, fresh, pending: [] };
     live.set(id, entry);
+    entry.start = ++starts;
+    latest.set(id, entry.start);
     dead.delete(id);
+    failed.delete(id);
     entry.ready = launch(id, repo, entry).catch((e) => {
       if (live.get(id) === entry) live.delete(id);
       stop(id, entry);
@@ -574,9 +584,10 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       let dialogs = [];
       try { dialogs = up && state === 'asking' ? entry.client.pendingDialogs().map((d) => ({ requestId: d.id, method: d.method, title: d.title, options: d.options })) : []; } catch { dialogs = []; }
       const ended = !entry && dead.has(id) ? { ...dead.get(id) } : null;
+      const startFailed = !entry && failed.has(id) ? { ...failed.get(id) } : null; // RP283
       let queued = [];
       try { const h = heldOf(id); queued = [...h.steering, ...h.followUp].map((m) => ({ ...m })); } catch { queued = []; } // F3 (S3): the saved queue not in pi yet
-      return { state, since: up && Number.isFinite(entry.stateAt) ? entry.stateAt : null, mode: up && entry.mode ? entry.mode : null, ended, dialogs, ...(queued.length ? { queued } : {}) };
+      return { state, since: up && Number.isFinite(entry.stateAt) ? entry.stateAt : null, mode: up && entry.mode ? entry.mode : null, ended, dialogs, ...(queued.length ? { queued } : {}), ...(startFailed ? { startFailed } : {}) };
     },
     // RP233: the command names the live session of a repo loaded, or null (no live session, still starting, or the list is unknown). Memory only.
     commandsOf(id) { const entry = live.get(id); return entry && entry.up === true && !entry.closed && Array.isArray(entry.commands) ? [...entry.commands] : null; },
