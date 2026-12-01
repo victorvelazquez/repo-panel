@@ -31,7 +31,7 @@ const { createCodeWatch } = require('./codewatch.js'); // RP201
 const { createEventHub } = require('./events.js');
 const { createNotifier } = require('./notifier.js');
 const { createRpcHost, rpcApi, keptMode } = require('./rpchost.js');
-const { buildAttention, collect, createSeq } = require('./attention.js'); // F1
+const { buildAttention, collect, createSeq, createMergedMemo, prKey } = require('./attention.js'); // F1
 const { terminalAnswer } = require('./terminal.js');
 const { readUsage, usageFile } = require('./usage.js');
 const { sessionsState, chatState, chatResult, chatImage, adoptSession, releaseSession, adoptIfNone, replaceAdopted } = require('./sessions.js');
@@ -85,7 +85,8 @@ const routes = {
   'GET /api/server-state': (q, b, d) => ({ stale: d.codeWatch.stale() === true, ok: storeOk(d.summaryStore) }),
   // F1: everything a director must act on in one call, from memory only. The token is scrubbed from the answer, even when a session printed it.
   'GET /api/attention': (q, b, d) => {
-    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentText(id, d.sessionsDir), repoId: lib.repoId, now: Date.now() });
+    const now = Date.now();
+    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentText(id, d.sessionsDir), repoId: lib.repoId, now, merged: d.mergedPrs.keys(now) });
     const content = JSON.parse(scrub(JSON.stringify(buildAttention({ ...input, stale: d.codeWatch.stale() === true, ok: storeOk(d.summaryStore), scrub }))));
     return { seq: d.attentionSeq(content, q.room === undefined ? '' : `room:${q.room}`), at: new Date().toISOString(), ...content };
   },
@@ -173,7 +174,17 @@ const routes = {
     if (r.code !== 0) throw new HttpError(502, firstLine(r.stderr) || 'git fetch failed');
     return { ok: true };
   },
-  'POST /api/merge': (q, b) => mergePr(findRepo(b.id), Number(b.number), b.method, !!b.deleteBranch),
+  // RP280: a merged PR leaves GET /api/attention at once: its key (from the cached list of that repo) is remembered until the store reads GitHub again.
+  'POST /api/merge': async (q, b, d) => {
+    const repo = findRepo(b.id);
+    const number = Number(b.number);
+    const out = await (d.mergePr || mergePr)(repo, number, b.method, !!b.deleteBranch);
+    let cached = null;
+    try { cached = d.summaryStore && typeof d.summaryStore.cachedOf === 'function' ? d.summaryStore.cachedOf(repo.id) : null; } catch { cached = null; }
+    const p = cached && Array.isArray(cached.prs) ? cached.prs.find((x) => x.number === number) : null;
+    if (p) d.mergedPrs.mark(prKey(p), Date.now());
+    return out;
+  },
   'POST /api/rerun': (q, b) => rerunFailed(findRepo(b.id), Number(b.number)),
   'POST /api/snooze': (q, b) => setSnoozed(b.id, Number(b.number), !!b.on, !!b.wasReady),
   'POST /api/dismiss': (q, b) => setDismissed(b.id, !!b.on),
@@ -315,6 +326,7 @@ function createServer(port, deps = {}) {
   // RPC2b-1: the session state of every repo is the host's (a synchronous read of memory); an injected host with no stateOf leaves the session `unknown`.
   if (!deps.sessionOf && typeof deps.rpcHost.stateOf === 'function') deps.sessionOf = (id) => deps.rpcHost.stateOf(id);
   deps.attentionSeq = createSeq(); // F1: one counter per server
+  deps.mergedPrs = createMergedMemo(); // RP280: the PRs this server merged, hidden from GET /api/attention until the store catches up
   // RP161: the background jobs a session waits for, counted from its session file; only for a session the panel started (`startedAtOf`); an injected host with none leaves them out.
   if (!deps.jobsOf && typeof deps.rpcHost.startedAtOf === 'function') deps.jobsOf = (id) => jobsOf(id, deps.rpcHost.startedAtOf(id), deps.sessionsDir);
   // RP164: what the subagents of that session do, read from the presence folder next to the sessions one (shown only, never a hold); only for a session the panel started, like the jobs.

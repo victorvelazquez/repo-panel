@@ -240,7 +240,7 @@ test('f3-g: queue-lost comes right after asking, with the count and the first li
   const out = buildAttention({
     repos: [{ id: IA, name: 'alpha', branch: 'main' }, { id: 'b', name: 'beta', branch: 'x' }],
     sessions: { [IA]: { ...quiet, queued: [{ text: `use TOK ${secret}\nsecond line`, at: NOW - 13 * H }, { text: 'w'.repeat(300), at: NOW - H }, { text: '  /flow-ship', at: NOW }, { text: '!ls', at: NOW - 13 * H }] }, b: { ...quiet, state: 'asking', dialogs: [{ requestId: 'r', method: 'confirm', title: 't', options: [] }] } },
-    prs: { b: [{ number: 1, title: 'p', url: 'u', head: 'x', ready: true, checks: {} }] }, last: {}, now: NOW, scrub: (s) => s.split('TOK').join('[token]'),
+    prs: { b: [{ number: 1, title: 'p', url: 'u', head: 'x', ready: true, headOid: 'a1', checks: { state: 'success' } }] }, last: {}, now: NOW, scrub: (s) => s.split('TOK').join('[token]'),
   });
   assert.deepEqual(out.items.map((i) => i.kind), ['asking', 'queue-lost', 'pr-green']);
   const lost = out.items[1];

@@ -20,6 +20,8 @@ const ORDER = ['asking', 'queue-lost', 'pr-green', 'waiting', 'idle-no-order', '
 // `scrub` runs on the raw text, before redact and the cut: a secret cut in half would no longer be found whole.
 const cutWith = (scrub) => (s, n = TEXT_MAX) => redact(scrub(String(s == null ? '' : s))).slice(0, n);
 const cut = cutWith((s) => s);
+// One PR across the clones of a remote: its URL, else its number and head.
+const prKey = (p) => p.url || `${p.number}|${p.head}`;
 const isoOf = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
 // The last «Siguiente:» line of an agent message (bold marks dropped), or null when it has none.
@@ -31,12 +33,14 @@ function nextLine(text) {
 
 // repos: [{ id, name, branch }] in scope order; sessions: id -> attentionOf(id); prs: id -> enriched PRs (or null); last: id -> last agent text;
 // snoozed: "<repoId>:<number>" keys the person parked; scrub: applied to every text first (the server replaces its token there).
-function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, snoozed = [], scrub = (s) => s, expectedMode = EXPECTED_MODE }) {
+// merged: keys (prKey) of the PRs the panel merged a moment ago, gone from attention before the cached lists catch up (RP280).
+function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, snoozed = [], merged = [], scrub = (s) => s, expectedMode = EXPECTED_MODE }) {
   const cut = cutWith(scrub);
   const items = [];
   const parked = new Set(snoozed);
+  const gone = new Set(merged);
   // The owner of a PR is a clone that lists that same PR (so, of the same remote) and has its head checked out.
-  const ownerOf = (p) => repos.find((r) => r.branch && r.branch === p.head && (prs[r.id] || []).some((x) => (x.url || `${x.number}|${x.head}`) === (p.url || `${p.number}|${p.head}`))) || null;
+  const ownerOf = (p) => repos.find((r) => r.branch && r.branch === p.head && (prs[r.id] || []).some((x) => prKey(x) === prKey(p))) || null;
   for (const r of repos) {
     const s = sessions[r.id];
     if (!s) continue;
@@ -57,10 +61,12 @@ function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, sno
   const seen = new Set();
   for (const r of repos) {
     for (const p of prs[r.id] || []) {
-      const key = p.url || `${p.number}|${p.head}`;
-      if (seen.has(key)) continue;
-      if (repos.some((x) => parked.has(`${x.id}:${p.number}`) && (prs[x.id] || []).some((y) => (y.url || `${y.number}|${y.head}`) === key))) { seen.add(key); continue; } // snoozed on any clone that lists it
-      const kind = p.ready === true ? 'pr-green' : p.checks && p.checks.state === 'failed' ? 'pr-red' : null;
+      const key = prKey(p);
+      if (seen.has(key) || gone.has(key)) continue;
+      if (repos.some((x) => parked.has(`${x.id}:${p.number}`) && (prs[x.id] || []).some((y) => prKey(y) === key))) { seen.add(key); continue; } // snoozed on any clone that lists it
+      // RP280: green only when the checks of its known head commit all ran and passed; a PR with no checks yet (CI not started) is not green.
+      const passed = p.checks && p.checks.state === 'success' && typeof p.headOid === 'string' && p.headOid !== '';
+      const kind = p.ready === true && passed ? 'pr-green' : p.checks && p.checks.state === 'failed' ? 'pr-red' : null;
       if (!kind) continue;
       seen.add(key);
       const owner = ownerOf(p);
@@ -87,11 +93,24 @@ function createSeq() {
   };
 }
 
+// RP280: the PRs the panel merged, kept for a while: long enough for the Summary store to read GitHub again (catchUp reads at once and 5 s later).
+const MERGED_HIDE_MS = 10 * 60000;
+function createMergedMemo(ttlMs = MERGED_HIDE_MS) {
+  const at = new Map();
+  return {
+    mark(key, now) { if (key) at.set(key, now); },
+    keys(now) {
+      for (const [k, t] of at) if (now - t >= ttlMs) at.delete(k);
+      return [...at.keys()];
+    },
+  };
+}
+
 const CLOSED = { state: 'closed', since: null, mode: null, ended: null, dialogs: [] };
 
 // Gathers the input of buildAttention for one request. Scope: the members of ?room= plus cfg.attentionRepos (F1b: a repo outside the room, such as
 // repo-panel, joins the director's round), else cfg.attentionRepos, else the repos with an open (or dead) session.
-function collect({ cfg, room, host, store, lastOf, repoId, now }) {
+function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
   const all = cfg.groups.flatMap((g) => g.repos).map((r) => ({ id: repoId(r.path), name: r.name || path.basename(r.path) }));
   const sessionOf = (id) => {
     try { return typeof host.attentionOf === 'function' ? host.attentionOf(id) : { ...CLOSED, state: host.stateOf(id) }; } catch { return CLOSED; }
@@ -116,7 +135,7 @@ function collect({ cfg, room, host, store, lastOf, repoId, now }) {
     sessions[r.id] = sessionOf(r.id);
     if (sessions[r.id].state === 'idle') { try { last[r.id] = lastOf(r.id); } catch { last[r.id] = null; } }
   }
-  return { repos, sessions, prs, last, now, snoozed: cfg.snoozed || [], expectedMode: (cfg.pi && cfg.pi.permissionMode) || EXPECTED_MODE };
+  return { repos, sessions, prs, last, now, merged, snoozed: cfg.snoozed || [], expectedMode: (cfg.pi && cfg.pi.permissionMode) || EXPECTED_MODE };
 }
 
-module.exports = { buildAttention, nextLine, createSeq, collect, MAX_ITEMS, IDLE_MS, EXPECTED_MODE };
+module.exports = { buildAttention, nextLine, createSeq, collect, createMergedMemo, prKey, MAX_ITEMS, IDLE_MS, EXPECTED_MODE, MERGED_HIDE_MS };

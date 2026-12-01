@@ -76,6 +76,7 @@ No se trae: el transporte por Orca, el instalador, `sala init` ni los bloques de
 2. La causa de la caída de super-yolo no está reproducida. RP279 repone el modo sea cual sea la causa, y su registro es lo que la va a confirmar.
 3. Los datos de la bitácora de upen-ceo (191 latidos del 26-nov al 1-dic) muestran sesiones abiertas quietas la mitad de las muestras y 33 rachas de 30 minutos o más; 101 de las 142 muestras quietas tenían un PR abierto en el remoto del ERP. Es una estimación (una foto cada 30 minutos).
 4. No se comprobó la instalación local de Gentle Shell ni se corrieron pruebas para este replanteo.
+5. RP280 (A3) cerrada el 2026-12-01: la causa del `pr-green` falso era que un PR sin checks todavía (CI sin arrancar) contaba como listo; la atribución al clon ya era correcta. El `ready` de la fusión no cambió: un repo sin CI se sigue pudiendo fusionar. Falta la verificación independiente antes de fusionar.
 
 ## Piloto automático (RP296 a RP298, pedido urgente del 2026-12-01)
 
