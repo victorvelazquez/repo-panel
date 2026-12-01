@@ -125,7 +125,10 @@ const PANEL_BLOCKED = /^\/gentle:(desktop|mode|yolo)(?::\d+)?(?![\w:-])/i;
 const NOT_HERE = 'Permission and configuration commands (/gentle:desktop, /gentle:mode, /gentle:yolo) are not available from the panel: use the terminal';
 // RP215: a message that carries images may have no text; the text, when there is one, follows cleanText.
 const textWith = (value, pics) => (pics.length && typeof value === 'string' && !value.replace(CONTROLS, '').trim() ? '' : cleanText(value));
-const panelOnly = (message) => { if (PANEL_BLOCKED.test(message)) throw new HttpError(409, NOT_HERE); return message; };
+// RP277: the guard reads the text without its invisible characters (Default_Ignorable_Code_Point: U+2060, soft hyphen, fillers, tags…, wherever they are), which cleanText
+// may keep, and without leading spaces; pi gets the text as it was.
+const bareStart = (text) => text.replace(/\p{Default_Ignorable_Code_Point}/gu, '').trimStart();
+const panelOnly = (message) => { if (PANEL_BLOCKED.test(bareStart(message))) throw new HttpError(409, NOT_HERE); return message; };
 // F3: a saved text goes through the same guards as a new prompt (sent as a followUp unless it is the first); what they refuse is null and never reaches pi.
 function guarded(text, follow) {
   try { const message = panelOnly(cleanText(text)); return follow && message.startsWith('/') ? null : message; } catch { return null; }
