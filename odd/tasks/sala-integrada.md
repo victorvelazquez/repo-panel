@@ -87,3 +87,7 @@ No se trae: el transporte por Orca, el instalador, `sala init` ni los bloques de
 - **S14. Consumo.** «dejemos como lo recomiendas»: al 90 % de la ventana de 5 h no frena; no empieza una tarea ni una entrega nueva, termina lo que está en curso y retoma solo al reiniciarse la ventana.
 
 Cómo trabaja hoy la sala de upen-ceo, que es el modelo: la presencia (`ausente` da plazo 0, `presente` da 45 minutos) se anota en la bitácora; la clase 1 se decide sola, la clase 2 se aplica como provisoria con la recomendación al vencer el plazo, y la clase 3 se estaciona. Al volver se confirman o se revierten las provisorias.
+
+## Cerradas
+
+- **RP281 (A4, parte 1), 2026-12-01.** Reproducida con pruebas: la sesión muerta por sí sola deja `states` en `closed`, pero seguía adoptada, y `start` con `new:true` daba 409 por la regla de RP99. La persona eligió «solo bloquea una sesión viva o arrancando»: ahora la sesión nueva arranca y toma la adopción (`replaceAdopted`) solo cuando quedó arriba; si falla al arrancar, la adopción vieja no cambia. Pruebas: `test/rp281-limit-session.test.js` y h6 y r3 de `test/rp99-sessions-list.test.js` reescritas. Suite 4139/0/4, CRLF simulado y mutación 4 de 4. Pendiente: la verificación independiente de la zona crítica y quitar el rodeo de RP-17 en `panel.sh say` de upen-ceo.
