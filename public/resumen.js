@@ -635,7 +635,7 @@
   const TASK_OF = { 'En revisión': 'review', Lista: 'ready', 'En curso': 'progress', Pendiente: 'pending', Bloqueada: 'blocked', Completada: 'done' };
   // RP128, RP149 (S38, S39): the compact list of the right column, design A2 of design/panel-tareas. A summary (how many are done and in progress, with a thin bar); the groups In review, Ready, In progress,
   // Next, Pending, Blocked and Completed, each only when it has tasks, with ONE icon in its header (the rows have none); flat rows (the id and the title, the extra data at the right of the same line and below it
-  // only when it does not fit); Pending shows 5 and `ctx.more` shows all of them, the ones that wait for another task last; Completed is folded behind its header and shows the last completed one; and a freshness
+  // only when it does not fit); Pending shows 10 and `ctx.more` shows all of them, in the order `siguiente` takes them (RP299); Completed is folded behind its header and shows the last completed one; and a freshness
   // line with the refresh button (`ctx.readAt`, `ctx.now`, `ctx.refreshing`, `ctx.refreshFailed`). The same cap of rows as the full list; what does not fit is counted.
   const TK_SEGMENTS = [['done', 'rs-done', 'completed'], ['review', 'rs-pr', 'in review'], ['ready', 'tk-ready', 'ready'], ['progress', 'tk-prog', 'in progress'], ['pending', 'rs-pend', 'pending'], ['blocked', 'rs-blk', 'blocked']];
   const TK_NAME = { review: 'In review', ready: 'Ready', progress: 'In progress', next: 'Next', pending: 'Pending', blocked: 'Blocked', done: 'Completed' };
@@ -670,12 +670,18 @@
     const button = `<button type="button" class="tk-rf${ctx.refreshing ? ' busy' : ''}" data-act="tasks-refresh" aria-label="Refresh the task list" title="Fetch from GitHub, then read the list again"${ctx.refreshing ? ' disabled aria-busy="true"' : ''}>${TK_REFRESH_ICON}</button>`;
     // RP149: the freshness text and the refresh button live in the summary row, which stays under the tabs when the list scrolls (they were at the end of the list, out of reach).
     const sum = `<div class="tk-sum"><div class="tk-top${state}"><span class="tk-sl"><b>${done} of ${all.length} done</b>${progress ? ` · ${progress} in progress` : ''}</span>${ft}${button}</div>${bar}</div>`;
-    const waitsOf = (r) => (Array.isArray(r.dependsOn) ? r.dependsOn : []).filter((x) => byId.has(x) && byId.get(x).estado !== 'Completada');
+    // RP299: Pending follows the order in which `siguiente` takes the rows (view.js pendingSequence): a row that waits for another keeps its place
+    // with «after X», and the ones that can never be taken go last, dimmed, with what holds them.
+    const view = typeof module === 'object' && module.exports ? require('./view.js') : root.RepoPanelView;
+    const seq = new Map((view && view.pendingSequence ? view.pendingSequence(all, derived) : []).map((s, i) => [s.id, { ...s, i }]));
+    const seqOf = (r) => seq.get(r.id) || { after: [], stuck: [], i: Infinity };
+    const stuckOf = (r) => seqOf(r).stuck;
     const extraOf = (r, key) => {
       const d = derived[r.id] || {};
       if (key === 'review' && Number.isFinite(d.pr)) return `PR #${d.pr}`;
       if (key === 'ready' && d.branch) return String(d.branch);
-      if (key === 'pending' && waitsOf(r).length) return `waits for ${waitsOf(r).join(', ')}`;
+      if (key === 'pending' && stuckOf(r).length) return `stuck behind ${stuckOf(r).join(', ')}`;
+      if (key === 'pending' && seqOf(r).after.length) return `after ${seqOf(r).after.join(', ')}`;
       if (key === 'blocked' && r.notas) return String(r.notas);
       return '';
     };
@@ -684,7 +690,7 @@
     const rowHtml = (r, key) => {
       const extra = extraOf(r, key);
       const shown = key === 'blocked' && extra.length > TK_REASON_MAX ? `${extra.slice(0, TK_REASON_MAX)}…` : extra;
-      const cls = `${key === 'next' ? ' tk-next' : ''}${key === 'pending' && waitsOf(r).length ? ' tk-wait' : ''}${key === 'done' ? ' tk-done' : ''}`;
+      const cls = `${key === 'next' ? ' tk-next' : ''}${key === 'pending' && stuckOf(r).length ? ' tk-wait' : ''}${key === 'done' ? ' tk-done' : ''}`;
       return `<div class="tk-row${cls}"${key === 'next' ? ' aria-current="true"' : ''} title="${esc([`${r.id} · ${r.entrega ?? ''}`, extra].filter(Boolean).join(' · '))}"><span class="tk-t"><span class="tk-id mono">${esc(r.id)}</span>${esc(r.entrega ?? '')}</span>${shown ? `<span class="tk-x">${esc(shown)}</span>` : ''}</div>`;
     };
     const take = (list, key) => {
@@ -700,7 +706,7 @@
     }
     const pending = groups.get('pending');
     if (pending.length) {
-      const ordered = [...pending.filter((r) => !waitsOf(r).length), ...pending.filter((r) => waitsOf(r).length)];
+      const ordered = pending.map((r, i) => [r, i]).sort((a, b) => (seqOf(a[0]).i - seqOf(b[0]).i) || (a[1] - b[1])).map(([r]) => r);
       const more = !!ctx.more;
       parts.push(head('pending', pending.length), take(more ? ordered : ordered.slice(0, TK_PENDING_SHOWN), 'pending'));
       if (ordered.length > TK_PENDING_SHOWN) parts.push(`<button type="button" class="tk-fold tk-more" data-act="tasks-more" data-k="more" aria-expanded="${more}"><span class="chev" aria-hidden="true">${more ? '▾' : '▸'}</span>${more ? 'Show fewer' : `+${ordered.length - TK_PENDING_SHOWN} more`}</button>`);
