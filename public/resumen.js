@@ -1022,7 +1022,7 @@
   }
   // RP236b (B2): while the session works a command (a text that starts with /) is not a correction: pi would run it at once. The reason, or '' when the text may go.
   // RP237: the permission and configuration commands of the runtime stay in the terminal (the server refuses them too); the text stays in the box with the reason.
-  const panelRefusal = (text) => (typeof text === 'string' && /^\/gentle:(desktop|mode|yolo)(?::\d+)?(?![\w:-])/i.test(text.trim()) ? 'Permission and configuration commands (/gentle:desktop, /gentle:mode, /gentle:yolo) are not available from the panel: use the terminal' : '');
+  const panelRefusal = (text) => (typeof text === 'string' && /^\/gentle:(desktop|mode|yolo)(?::\d+)?(?![\w:-])/i.test(text.replace(/\p{Default_Ignorable_Code_Point}/gu, '').trim()) ? 'Permission and configuration commands (/gentle:desktop, /gentle:mode, /gentle:yolo) are not available from the panel: use the terminal' : '');
   const steerRefusal = (text) => (typeof text === 'string' && text.trimStart().startsWith('/') ? 'Commands wait until the session is free: send it when the run ends' : '');
   // RP236: the messages waiting for the session, above the box: each with its kind and its text (escaped, on one line), and Clear queue, which puts them back in the box.
   function queueRowHtml(q) {
