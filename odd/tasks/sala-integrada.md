@@ -1,0 +1,88 @@
+# Sala integrada en repo-panel y orden nuevo de lo pendiente
+
+Replanteo aprobado por la persona el 2026-12-01. Cierra RP255, invertida: sala-kit quedó archivado y el panel absorbe sus partes útiles. Rama base: main. Una tarea = un PR.
+
+## Specs
+
+- **S1. Objetivo.** «lo que queremos lograr es que la funcionalidad de la sala sea algo integral de repo-panel y también se pueda usar en cualquier repos sin depender de repo-panel, que pueda seguir funcionado igual solamente con las sesiones de gentle-shell.»
+- **S2. Super-yolo.** «a veces perdemos el estado de super-yolo y la sesión vuelve a estado normal y eso nos afecta con los avances cuando nos hace preguntas.»
+- **S3. Comunicación.** «muchas veces falla la comunicación y se tiene que recurrir a escribir en la bitácora y esperar que la sesión de operativa lo lea con el tiempo.»
+- **S4. Consumo.** «lo que se pueda se debe hacer mecánicamente y no con agentes. pero lo razonable y no perder funcionalidad.»
+- **S5. Nombres.** «`/sala-operar` (ordena, fusiona y vigila) y `/sala-planear` (conversa con vos) me gustan muchos.»
+- **S6. Varias sesiones por repo.** «podemos dejar nomas si es mucho trabajo.»
+- **S7. Scripts.** «debemos limpiar todos los scripts que no sean necesarios si llegamos a poder hacer ciertas cosas con las funcionalidades de gentle shell desktop.»
+- **S8. Lista de tareas de la sesión.** «podríamos hacer que la Lista de tareas (todo) de la sesión se muestre en el chat o algún otro lugar que te parezca mejor?»
+- **S9. Orden.** «reordena totalmente la lista de a implementar en repo-panel […] quiero empezar ya con las implementaciones en orden correcto y acompañar directamente con el roadmap de repo-panel los avances.»
+
+## Arquitectura
+
+| Capa | Qué tiene | Dónde corre |
+| --- | --- | --- |
+| 1. Transporte | Leer el estado de una sesión y mandarle acciones. Dos adaptadores con la misma interfaz: feed (archivos) y RPC (sesiones que hospeda el panel) | Módulo sin dependencias del servidor |
+| 2. Núcleo de sala | Miembros y carriles, atención, vigilancia sin modelo, bitácora, clases de autoridad, veredicto, plan en olas, pausa | El mismo módulo; el servidor lo importa y una CLI lo expone |
+| 3. Rol | Skills genéricas `/sala-operar` y `/sala-planear`; lo propio de cada proyecto queda en la carpeta de la sala | Cualquier sesión de Gentle Shell |
+| 4. Pantalla | Rooms, órdenes con aprobación, registro, For you | Solo repo-panel |
+
+El núcleo vive en una carpeta de este repo, sin dependencias del servidor. No es un repo aparte.
+
+## Regla de consumo (S4)
+
+Lo que no pide criterio corre en código, sin modelo. El modelo se despierta solo cuando hay algo que decidir y recibe un informe corto ya armado.
+
+| Sin modelo | Con modelo |
+| --- | --- |
+| Leer el estado de sesiones, PR y CI | Elegir la tarea siguiente |
+| Detectar pregunta, fin de turno, límite, PR en verde | Revisar un plan y decidir sus dudas |
+| Entregar la orden que ya estaba en cola | Contestar preguntas de opciones de un miembro |
+| Base después de fusionar, puerta de ciclo | Revisar una entrega antes de fusionar |
+| Reponer el modo de permisos, abrir la sesión antes de la orden | Clasificar una decisión y redactar la orden |
+| Veredicto, bitácora, latido, resúmenes | Conversar con la persona |
+
+## Lo que se sabe de Gentle Shell 5.1.0 (leído del tag `v5.1.0`, sin probar acá)
+
+- **Feed** (`docs/desktop-feed.md`): cada sesión interactiva de primer nivel publica `<agentDir>/desktop/sessions/<sessionId>.json` (`gentle-shell.desktop-feed/v1`) con identidad, proyecto, modelo, contexto, costo, uso, permiso, todo, cambios, agentes, trabajos, actividad, pregunta abierta y comandos. `agentDir` es `~/.gentle-shell/agent` o `~/.pi/agent`.
+- **Acciones** (`gentle-shell.desktop-action/v1`): un archivo en `<agentDir>/desktop/inbox/<session>/<id>.json`; la respuesta queda en `outbox`. Tipos: `send_prompt`, `answer_question`, `set_permission_mode`, `abort_turn`, `cancel_job`, `cancel_subagent`, `refresh_usage`, `apply_profile`. Un archivo de más de 60 s se rechaza (`stale`).
+- **Límites:** `send_prompt` no acepta comandos de extensión ni líneas de shell (`terminal_command`) y se rechaza con una pregunta abierta (`question_open`); nunca cuenta como consentimiento. Subir el modo se rechaza mientras la sesión trabaja (`escalation_while_busy`). Consentimientos y preguntas múltiples, solo en la terminal.
+- **RPC** (`docs/desktop-rpc.md`): con `GENTLE_SHELL_INTERACTIVE_HOST=1` y `--mode rpc`, `/gentle:desktop` ofrece `get_permission_mode`, `set_permission_mode`, `get_snapshot` con `sections`, `list_jobs`, `cancel_job`, `list_subagents`, `cancel_subagent`, `apply_profile`, entre otros, y los eventos `permission_mode_changed` y `session_snapshot`.
+- **Modo de permisos** (`lib/yolo-session-policy.ts`, `docs/permission-modes.md`): una sesión nueva toma el modo de `permission-mode.json`. En cada herramienta vuelve a capturar la identidad (sesión, carpeta y `git rev-parse --git-common-dir` con tope de 5 s); si falla o no coincide, pasa a `normal`, y como el id ya fue visto no vuelve a aplicar el guardado. Un reload también lo revoca.
+
+## Qué se trae de sala-kit (`C:\Users\victor\Developer\Tools\sala-kit`, archivado)
+
+| Qué | De dónde | Para qué fila |
+| --- | --- | --- |
+| Adaptador del feed | `src/feed.js`, `contrato/feed-v1/` | RP257 |
+| Veredicto sin modelo | `src/veredicto.js` | RP249 |
+| Plan en olas y carriles | `src/plan.js`, `src/proximo.js` | RP256, P8 |
+| Pausa y registro de órdenes | `src/pausa.js`, `src/enviar.js` | RP221 |
+| Contrato fijado de Gentle Shell | `contrato/gentle-shell.json` | RP257 |
+
+No se trae: el transporte por Orca, el instalador, `sala init` ni los bloques de miembro.
+
+## Qué se trae de upen-ceo (`.agents/skills/direccion*`)
+
+`bitacora.mjs` (RP285), `latido.mjs` y el resumen de `vigia.mjs` (RP286), la vigilancia que despierta solo con algo nuevo (RP223), las clases de decisión 1, 2 y 3 con el plazo por presencia (RP221b) y las tres skills (RP287). Cada fila dice en sus notas qué script de upen-ceo deja sin uso al cerrarse; retirarlo es trabajo de upen-ceo.
+
+## Orden (el de la tabla y el de `siguiente`)
+
+- **A. Destrabar:** RP277, RP279, RP280, P2, RP281, RP282, RP283, F3b.
+- **B. La sala dentro del panel:** RP257, RP284, RP259, RP260, RP221, RP221b, RP285, RP244, RP229, RP223, RP286, RP287, RP248, RP256, RP247, RP249, RP250, RP251, RP225.
+- **C. Defectos de uso:** P1, P4, P3, P5, P6, P7, P8, RP289, RP290, RP291, RP292, RP276.
+- **D. Interfaz:** UI0a a UI0g, UI1a a UI1f, UI2a a UI2c, UI3a a UI3f con RP242, RP263, RP293 y RP258, UI5a, UI5c, UI5b, UI4, UI7, UI6, UI8, RP270 a RP275.
+- **E. Para después:** RP261, RP262, RP243, RP265, RP294. Postergada: RP295.
+
+## Hallazgos
+
+1. RP247, RP249, RP250, RP251 y RP225 dependen de UI5b (dependencias anteriores a este replanteo, sin tocar): aunque están en el grupo B, `siguiente` las toma después de esa pantalla. Si conviene adelantarlas, la persona decide qué dependencia se quita.
+2. La causa de la caída de super-yolo no está reproducida. RP279 repone el modo sea cual sea la causa, y su registro es lo que la va a confirmar.
+3. Los datos de la bitácora de upen-ceo (191 latidos del 26-nov al 1-dic) muestran sesiones abiertas quietas la mitad de las muestras y 33 rachas de 30 minutos o más; 101 de las 142 muestras quietas tenían un PR abierto en el remoto del ERP. Es una estimación (una foto cada 30 minutos).
+4. No se comprobó la instalación local de Gentle Shell ni se corrieron pruebas para este replanteo.
+
+## Piloto automático (RP296 a RP298, pedido urgente del 2026-12-01)
+
+- **S10.** «este mismo repo de repo-panel quisiera que haga todo el ciclo de implementación en automático, que entregue todo solo sin preguntar nada y después de confirmar el merge y volviendo a base que ya siga con la siguiente tarea.»
+- **S11.** «Como podríamos hacer que eso sea una funcionalidad activable y desactivable tanto en repos individuales y en salas? para que no solo dependa del mensaje del chat? que tenga un boton o swicht en el chat?»
+- **S12. Pantallas.** La persona eligió que una tarea que toca pantallas deje el PR abierto y el ciclo siga con la siguiente fila que no dependa de ella.
+- **S13. Sin tope de tareas.** «prefiero sin topo de cantidad de tareas. solo debemos tener una opción de pedir un informe o resumen de lo que sucedió desde activar automático hasta desactivar.»
+- **S14. Consumo.** «dejemos como lo recomiendas»: al 90 % de la ventana de 5 h no frena; no empieza una tarea ni una entrega nueva, termina lo que está en curso y retoma solo al reiniciarse la ventana.
+
+Cómo trabaja hoy la sala de upen-ceo, que es el modelo: la presencia (`ausente` da plazo 0, `presente` da 45 minutos) se anota en la bitácora; la clase 1 se decide sola, la clase 2 se aplica como provisoria con la recomendación al vencer el plazo, y la clase 3 se estaciona. Al volver se confirman o se revierten las provisorias.
