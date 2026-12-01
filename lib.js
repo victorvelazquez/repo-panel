@@ -340,7 +340,7 @@ function parseRoadmap(markdown) {
 }
 
 // RP138: the matcher lives in view.js (the page needs it too); this is the same function.
-const { matchesUnitId, pickMergeMethod } = require('./public/view.js'); // RP227: pickMergeMethod is the one rule the page shows too
+const { matchesUnitId, pickMergeMethod, pendingSequence } = require('./public/view.js'); // RP227: pickMergeMethod is the one rule the page shows too; RP299: so is pendingSequence
 
 const DERIVED_ORDER = ['En revisión', 'Lista', 'En curso'];
 
@@ -469,5 +469,5 @@ module.exports = {
   PI_COMMANDS, piCommandName, pickMergeMethod,
   repoId, parseStatus, parseNumstat, parseGoneBranches, parseBaseBranch, staleBranch, statusLetter,
   summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, safeRelPath, roadmapSummary,
-  matchesUnitId, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED,
+  matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED,
 };

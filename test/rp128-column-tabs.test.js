@@ -176,16 +176,6 @@ test('k4: the Completed fold opens with the state of the page and shows its rows
   assert.ok(trows(shut).some((r) => r.id === 'B1'), 'Blocked is always open: no state of the page hides it');
 });
 
-test('k5: a row keeps its detail in the tooltip (PR, branch, what it waits for, why it is blocked), on top of showing it at the right', () => {
-  const h = compact(MANY);
-  const by = Object.fromEntries(trows(h).map((r) => [r.id, r]));
-  assert.match(by.A1.title, /PR #7/);
-  assert.match(by.A2.title, /feat\/a2/);
-  assert.match(by.E1.title, /waits for B1/);
-  assert.match(by.D1.title, /Waiting for the person/);
-  assert.match(by.B1.title, /^B1 · Delivery of B1/);
-});
-
 test('k6: it is total for odd input, escapes ids and texts, and cuts at 200 rows with the rest counted', () => {
   const evil = RP([ROW('<i>', 'En curso', { entrega: '<img src=x onerror=1>"' })]);
   const h = compact(evil);

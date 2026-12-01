@@ -403,6 +403,38 @@
   // RP138: the open pull requests that BELONG to a unit of the roadmap: its id is a whole token of the title or of the head branch (the rule deriveUnitStates uses for "En revisión"). Only those hold the
   // start of another unit back; the one release-please keeps open, or a bot's, is nobody's task. With no usable roadmap (no rows, or not an array) every pull request counts, as before.
   // Total: always a new array, and a malformed entry is skipped.
+  // RP299: the order in which `siguiente` takes the Pendiente rows when each one is merged before the next is asked for: the first row whose
+  // table dependencies are done is taken, counted as done, and the search starts again. The rows already in progress (En curso in the file, or
+  // a state in `derived`) count as merged first and are not listed. Each entry is { id, after, stuck }: `after` names the dependencies that are
+  // not Completada yet but come first; the rows that can never be taken (behind a Bloqueada row or a cycle) go last, with `stuck` naming the
+  // dependencies that hold them. Pure and total: odd input gives [], a repeated id counts once (the first row), an unknown dependency is ignored.
+  const SEQ_ACTIVE = ['En revisión', 'Lista', 'En curso'];
+  function pendingSequence(rows, derived) {
+    if (!Array.isArray(rows)) return [];
+    const d = derived && typeof derived === 'object' ? derived : {};
+    const byId = new Map();
+    for (const r of rows) if (r && typeof r.id === 'string' && r.id && !byId.has(r.id)) byId.set(r.id, r);
+    const depsOf = (r) => [...new Set((Array.isArray(r.dependsOn) ? r.dependsOn : []).filter((x) => byId.has(x) && x !== r.id))];
+    const activeState = (r) => Object.hasOwn(d, r.id) && d[r.id] && SEQ_ACTIVE.includes(d[r.id].state);
+    const done = new Set();
+    const waiting = [];
+    for (const r of byId.values()) {
+      if (r.estado === 'Completada' || r.estado === 'En curso' || activeState(r)) done.add(r.id);
+      else if (r.estado === 'Pendiente') waiting.push(r);
+    }
+    const out = [];
+    for (let i = 0; i < waiting.length;) {
+      const r = waiting[i];
+      if (!depsOf(r).every((x) => done.has(x))) { i++; continue; }
+      out.push({ id: r.id, after: depsOf(r).filter((x) => byId.get(x).estado !== 'Completada'), stuck: [] });
+      done.add(r.id);
+      waiting.splice(i, 1);
+      i = 0;
+    }
+    for (const r of waiting) out.push({ id: r.id, after: [], stuck: depsOf(r).filter((x) => !done.has(x)) });
+    return out;
+  }
+
   // True when `id` appears in `text` as a complete token, case-insensitive. Letters and digits are
   // token characters; a "." followed by one is too, so "p2" does not match "p2.1-x".
   function matchesUnitId(text, id) {
@@ -1267,5 +1299,5 @@
     const rows = Math.max(1, Math.round((sc - pd) / ln));
     return { height: Math.min(Math.max(sc, one), cap), scrolls: sc - cap > 1, rows, expandable: rows > 4 };
   };
-  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, matchesUnitId, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, columnTabOf, mergeRooms };
+  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, columnTabOf, mergeRooms };
 }));

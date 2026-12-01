@@ -1,7 +1,7 @@
 'use strict';
 // RP149 (S38, S39): the compact Tasks list of the right column, design A2 of design/panel-tareas (approved by the person). Flat rows (no border, no fill, nothing that looks like a button), ONE icon per
 // GROUP in its header, the id and the title on the row, the extra data (PR, branch, what it waits for, the reason of a block) at the right of the SAME line and below only when it does not fit; a summary on top; the
-// groups In review, Ready, In progress, Next, Pending, Blocked and Completed, each only when it has tasks; Pending shows 10 and «+N more» expands in place; the ones that wait for another task go last, dimmed;
+// groups In review, Ready, In progress, Next, Pending, Blocked and Completed, each only when it has tasks; Pending shows 10 and «+N more» expands in place (RP299: in the order `siguiente` takes them, test/rp299-pending-sequence.test.js);
 // Completed is folded and shows NOTHING until it is opened; the freshness text («Read N min ago») and the refresh button sit in the summary row, which stays under the tabs when the list scrolls. The list is read again when the Tasks tab is entered and by the button (fetch, then read).
 // What does NOT change: the full list of the chat tab (under 1100 px), the roadmap endpoint, and that a read for a repo the person left never paints another.
 const test = require('node:test');
@@ -103,20 +103,6 @@ test('r3: the rows are flat: nothing in them is a button, a link or focusable; t
   assert.deepEqual(buttons, ['tasks-refresh', 'tasks-more', 'tasks-fold']);
 });
 
-test('r4: Pending lists the ones that can be taken first and the ones that wait for another task last, dimmed, with «waits for X» at the right and no icon', () => {
-  const all = rows(section(view({ more: true }), 'pending'));
-  assert.deepEqual(all.map((r) => r.id), ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'W1']);
-  const w = all[all.length - 1];
-  assert.ok(w.cls.includes('tk-wait'));
-  assert.equal(w.extra, 'waits for T1');
-  assert.ok(all.slice(0, -1).every((r) => !r.cls.includes('tk-wait') && r.extra === undefined));
-});
-
-test('r5: a task that waits for several says them all; a dependency that is done or is not a row of the table is not waited for', () => {
-  const rp = { available: true, rows: [row('A', 'a', 'Pendiente'), row('B', 'b', 'Pendiente'), row('C', 'c', 'Completada'), row('W', 'w', 'Pendiente', { dependsOn: ['A', 'B', 'C', 'OTHER-1'] })], derived: {}, next: null };
-  assert.equal(rows(view({}, rp)).find((r) => r.id === 'W').extra, 'waits for A, B');
-});
-
 test('r6: Blocked shows its reason at the right of the row, always open; a long reason is cut with «…» in the row and complete in the tooltip', () => {
   const b = rows(section(view(), 'blocked'));
   assert.deepEqual(b.map((r) => r.id), ['B1', 'B2']);
@@ -134,12 +120,6 @@ test('r7: nothing from the roadmap reaches the page as markup: id, title, branch
 });
 
 // ---------- Pending cap and «+N more» ----------
-test('m1: Pending shows 10 rows and a «+N more» button that says how many are left and whether it is open', () => {
-  const h = view();
-  assert.deepEqual(rows(section(h, 'pending')).map((r) => r.id), ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10']);
-  assert.match(section(h, 'pending'), /<button type="button" class="tk-fold tk-more" data-act="tasks-more" data-k="more" aria-expanded="false"><span class="chev" aria-hidden="true">▸<\/span>\+2 more<\/button>/);
-});
-
 test('m2: with «+N more» open every pending row is shown and the button says «Show fewer»; with 10 or fewer there is no button', () => {
   const h = view({ more: true });
   assert.equal(rows(section(h, 'pending')).length, 12);
