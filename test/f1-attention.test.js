@@ -220,7 +220,7 @@ test('F2: through the route, the item follows pi.permissionMode of config.json',
 });
 
 test('f1-j: PRs: ready is pr-green with the clone whose branch is its head, failed checks are pr-red, a PR seen by two clones counts once', () => {
-  const green = { number: 7, title: 'F1 attention', url: 'u/7', head: 'feat/x', ready: true, checks: { state: 'passed' } };
+  const green = { number: 7, title: 'F1 attention', url: 'u/7', head: 'feat/x', ready: true, headOid: 'a1', checks: { state: 'success' } };
   const red = { number: 8, title: 'Broken', url: 'u/8', head: 'other', ready: false, checks: { state: 'failed' } };
   const wait = { number: 9, title: 'Pending', url: 'u/9', head: 'p', ready: false, checks: { state: 'pending' } };
   const out = buildAttention({ repos, sessions: { [IA]: quiet, [IB]: quiet }, prs: { [IA]: [green, red, wait], [IB]: [green, red] }, last: {}, now: NOW, stale: false });
@@ -231,7 +231,7 @@ test('f1-j: PRs: ready is pr-green with the clone whose branch is its head, fail
 });
 
 test('f1-k: order is asking, pr-green, waiting, then the rest; at most 20 items, with truncated:true when cut', () => {
-  const many = Array.from({ length: 25 }, (_, n) => ({ number: n + 1, title: `t${n}`, url: `u${n}`, head: `h${n}`, ready: true, checks: { state: 'passed' } }));
+  const many = Array.from({ length: 25 }, (_, n) => ({ number: n + 1, title: `t${n}`, url: `u${n}`, head: `h${n}`, ready: true, headOid: 'a1', checks: { state: 'success' } }));
   const out = buildAttention({ repos, sessions: { [IA]: { state: 'asking', since: NOW, mode: 'normal', ended: null, dialogs: [{ requestId: 'q', method: 'confirm', title: 'Sure?', options: [] }] }, [IB]: { state: 'idle', since: NOW, mode: 'super-yolo', ended: null, dialogs: [] } }, prs: { [IA]: many }, last: { [IB]: 'Siguiente: x' }, now: NOW, stale: true });
   assert.equal(MAX_ITEMS, 20);
   assert.equal(out.items.length, 20);
@@ -244,7 +244,7 @@ test('f1-k: order is asking, pr-green, waiting, then the rest; at most 20 items,
 
 test('f1-l: texts are cut (200, PR titles 90) and pass through redact', () => {
   const secret = 'ghp_' + 'a'.repeat(36);
-  const out = one({ state: 'asking', since: NOW, mode: 'super-yolo', ended: null, dialogs: [{ requestId: 'r', method: 'select', title: `key ${secret} ${'y'.repeat(300)}`, options: [`o ${secret}`, 'z'.repeat(300)] }] }, { prs: { [IA]: [{ number: 1, title: 'w'.repeat(200), url: 'u', head: 'h', ready: true, checks: {} }] } });
+  const out = one({ state: 'asking', since: NOW, mode: 'super-yolo', ended: null, dialogs: [{ requestId: 'r', method: 'select', title: `key ${secret} ${'y'.repeat(300)}`, options: [`o ${secret}`, 'z'.repeat(300)] }] }, { prs: { [IA]: [{ number: 1, title: 'w'.repeat(200), url: 'u', head: 'h', ready: true, headOid: 'a1', checks: { state: 'success' } }] } });
   const [ask, pr] = out.items;
   assert.ok(!JSON.stringify(out).includes(secret));
   assert.ok(ask.title.length <= 200 && ask.options[1].length <= 200);
@@ -325,19 +325,19 @@ test('f1-p: seq is kept per scope (alternating scopes with no change never move 
 });
 
 test('f1-q: the owner clone is only a clone that lists the same PR; an unrelated repo on a branch of the same name is not', () => {
-  const pr = { number: 3, title: 'x', url: 'alpha/3', head: 'feat/x', ready: true, checks: { state: 'passed' } };
+  const pr = { number: 3, title: 'x', url: 'alpha/3', head: 'feat/x', ready: true, headOid: 'a1', checks: { state: 'success' } };
   const out = buildAttention({ repos, sessions: {}, prs: { [IA]: [pr], [IB]: [] }, last: {}, now: NOW, stale: false });
   assert.deepEqual(out.items, [{ kind: 'pr-green', id: IA, name: 'alpha', number: 3, head: 'feat/x', title: 'x', clone: null }]);
 });
 
 test('f1-r: a snoozed PR is left out, like in the summary', () => {
-  const pr = { number: 4, title: 'parked', url: 'u/4', head: 'h', ready: true, checks: {} };
+  const pr = { number: 4, title: 'parked', url: 'u/4', head: 'h', ready: true, headOid: 'a1', checks: { state: 'success' } };
   const out = buildAttention({ repos, sessions: {}, prs: { [IA]: [pr] }, last: {}, now: NOW, stale: false, snoozed: [`${IA}:4`] });
   assert.deepEqual(out.items, []);
 });
 
 test('f1-s: a PR snoozed on any clone that lists it is left out, also when another clone lists it first', () => {
-  const pr = { number: 3, title: 'x', url: 'r/3', head: 'feat/x', ready: true, checks: {} };
+  const pr = { number: 3, title: 'x', url: 'r/3', head: 'feat/x', ready: true, headOid: 'a1', checks: { state: 'success' } };
   const out = buildAttention({ repos, sessions: {}, prs: { [IA]: [pr], [IB]: [pr] }, last: {}, now: NOW, stale: false, snoozed: [`${IB}:3`] });
   assert.deepEqual(out.items, []);
 });
