@@ -30,7 +30,7 @@ const { createSummaryStore } = require('./summarystore.js');
 const { createCodeWatch } = require('./codewatch.js'); // RP201
 const { createEventHub } = require('./events.js');
 const { createNotifier } = require('./notifier.js');
-const { createRpcHost, rpcApi } = require('./rpchost.js');
+const { createRpcHost, rpcApi, keptMode } = require('./rpchost.js');
 const { buildAttention, collect, createSeq } = require('./attention.js'); // F1
 const { terminalAnswer } = require('./terminal.js');
 const { readUsage, usageFile } = require('./usage.js');
@@ -39,6 +39,7 @@ const { readSettings, writeSetting } = require('./settings.js');
 const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
+const { createModeLog } = require('./modelog.js'); // RP279
 
 const ROOT = path.join(__dirname, '..');
 const TOKEN = crypto.randomBytes(24).toString('hex');
@@ -310,7 +311,7 @@ function createServer(port, deps = {}) {
   // RPC1b: the pi sessions live in this process (a restart ends them; they come back with the same --session-id). Their events go to the hub as `rpc`.
   // F3: their queues are saved in queues.json, next to config.json like push.json, so «Restart panel» does not lose them.
   const configDir = process.env.REPO_PANEL_CONFIG ? path.dirname(process.env.REPO_PANEL_CONFIG) : ROOT;
-  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => hub.emit('rpc', id, payload), adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }) });
+  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => hub.emit('rpc', id, payload), adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }), modeLog: createModeLog({ file: path.join(configDir, 'mode-log.jsonl') }), permissionMode: keptMode }); // RP279: the server keeps the mode
   // RPC2b-1: the session state of every repo is the host's (a synchronous read of memory); an injected host with no stateOf leaves the session `unknown`.
   if (!deps.sessionOf && typeof deps.rpcHost.stateOf === 'function') deps.sessionOf = (id) => deps.rpcHost.stateOf(id);
   deps.attentionSeq = createSeq(); // F1: one counter per server

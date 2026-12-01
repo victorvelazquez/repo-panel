@@ -117,6 +117,9 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
   let exited = false; // RP238: the child said exit or close: it is gone and never killed (its PID may already be another process)
   let gone = null; // RP238: resolves once the child is gone (it exited, or it was killed at the end of the grace)
   let onGone = () => {};
+  const desktopWaits = new Map(); // RP279: requestId -> resolve of the Desktop RPC request waiting for its answer
+  let desktopSeq = 0;
+  let desktopChain = Promise.resolve();
   const safe = (fn, arg) => { try { fn(arg); } catch { /* a listener must not break the client */ } };
   const emit = (e) => safe(onEvent, e);
 
@@ -212,6 +215,14 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
     if (rec.method === 'setStatus') {
       // RP245c: the permission mode of Gentle Shell (`gentle:mode`) is kept the same way; its `gentle:yolo` badge is not needed (the mode says it all).
       if (rec.statusKey === 'engram' || rec.statusKey === 'gentle:mode') emit({ kind: 'status', key: rec.statusKey, text: typeof rec.statusText === 'string' ? rec.statusText.slice(-STATUS_MAX) : '' });
+      return;
+    }
+    // RP279: Gentle Shell answers Desktop RPC (and sends its events) on the widget `gentle-desktop-rpc`; it goes to the host only, never to the page.
+    // An answer resolves only the request that waits for its requestId and is never emitted (an unknown one is dropped); events are emitted.
+    const desk = desktopOf(rec);
+    if (desk) {
+      if (desk.kind !== 'response') emit({ kind: 'desktop', msg: desk });
+      else if (typeof desk.requestId === 'string' && desktopWaits.has(desk.requestId)) desktopWaits.get(desk.requestId)(desk);
       return;
     }
     // The other notices (setWidget, notify...) need no answer and are dropped; only the four dialog methods block the agent.
@@ -350,6 +361,7 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
     outbox.length = 0;
     for (const d of dialogs.values()) clearTimeout(d.timer);
     dialogs.clear();
+    for (const done of [...desktopWaits.values()]) done(null);
     buf = '';
     gone = stop();
     safe(onExit, { reason });
@@ -405,6 +417,23 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
     return true;
   }
 
+  // RP279: a Desktop RPC request of the server, sent as the prompt `/gentle:desktop <json>` (pi runs it at once, so one at a time). It resolves with the answer of
+  // the same requestId, or null when there is none within timeoutMs, the prompt fails or the client closes. Only the host calls it; the page never reaches it.
+  function desktop(method, params, { timeoutMs = DESKTOP_MS } = {}) {
+    const run = () => new Promise((resolve) => {
+      if (closed) return resolve(null);
+      const requestId = `panel-${++desktopSeq}`;
+      const done = (msg) => { clearTimeout(timer); desktopWaits.delete(requestId); resolve(msg); };
+      const timer = setTimeout(() => done(null), timeoutMs);
+      if (timer.unref) timer.unref();
+      desktopWaits.set(requestId, done); // before the prompt goes, so a quick answer is never lost
+      return send('prompt', { message: `/gentle:desktop ${JSON.stringify({ schema: DESKTOP_SCHEMA, requestId, method, params })}` }, timeoutMs, false).catch(() => done(null));
+    });
+    const p = desktopChain.then(run);
+    desktopChain = p;
+    return p;
+  }
+
   return {
     start,
     request: (type, fields = {}, { timeoutMs = requestTimeoutMs } = {}) => send(type, fields, timeoutMs, false),
@@ -414,7 +443,21 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
     outcome: () => (closed || !outcome ? null : { ...outcome }), // RP228
     close: () => teardown('closed'), // RP238: resolves once the process is gone (bounded by graceMs)
     cause, // RP238b
+    desktop, // RP279
   };
 }
 
-module.exports = { createRpcClient, RpcError, START_MS, GRACE_MS, KILL_WAIT_MS, CAUSES, causeOf };
+// RP279: the one JSON message of a `gentle-desktop-rpc` widget with the v1 schema, or null (another widget, another schema, too long or not an object).
+const DESKTOP_SCHEMA = 'gentle-shell.desktop-rpc/v1';
+const DESKTOP_MAX = 64 * 1024;
+const DESKTOP_MS = 5000;
+function desktopOf(rec) {
+  if (!rec || rec.method !== 'setWidget' || rec.widgetKey !== 'gentle-desktop-rpc' || !Array.isArray(rec.widgetLines)) return null;
+  const line = rec.widgetLines[0];
+  if (typeof line !== 'string' || line.length > DESKTOP_MAX) return null;
+  let msg;
+  try { msg = JSON.parse(line); } catch { return null; }
+  return msg && typeof msg === 'object' && !Array.isArray(msg) && msg.schema === DESKTOP_SCHEMA ? msg : null;
+}
+
+module.exports = { createRpcClient, RpcError, START_MS, GRACE_MS, KILL_WAIT_MS, CAUSES, causeOf, desktopOf, DESKTOP_SCHEMA };

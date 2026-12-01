@@ -5,3 +5,5 @@ config.json.tmp
 push.json
 queues.json
 queues.json.tmp
+mode-log.jsonl
+mode-log.jsonl.1
