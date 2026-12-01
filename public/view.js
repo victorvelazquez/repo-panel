@@ -457,6 +457,16 @@
     if (!ids.length) return list;
     return list.filter((p) => (branch && p.head === branch) || ids.some((id) => matchesUnitId(p.title, id) || matchesUnitId(p.head, id)));
   }
+  // P2 (RP-9): clones of one remote list the same open PRs; a clone shows only its own. A PR leaves it when ANOTHER clone that lists that same PR (so, of
+  // the same remote) has its head checked out; a PR no clone has checked out stays on every clone that lists it. clones: [{ id, branch, prs }].
+  function clonePrs(id, clones) {
+    const all = Array.isArray(clones) ? clones.filter((c) => isObject(c)) : [];
+    const me = all.find((c) => c.id === id);
+    const list = me && Array.isArray(me.prs) ? me.prs.filter((p) => isObject(p)) : [];
+    const keyOf = (p) => p.url || `${p.number}|${p.head}`;
+    const owned = (p) => all.some((c) => c.id !== id && typeof c.branch === 'string' && c.branch && c.branch === p.head && Array.isArray(c.prs) && c.prs.some((x) => isObject(x) && keyOf(x) === keyOf(p)));
+    return list.filter((p) => p.head === me.branch || !owned(p));
+  }
   function queueFlags(local, stateData, verdict, { now = Date.now(), override = false } = {}) {
     const out = {};
     const manual = manualAction(local, local && local.base) || (verdict && verdict.state === 'attention' ? verdict.reason : null);
@@ -1299,5 +1309,5 @@
     const rows = Math.max(1, Math.round((sc - pd) / ln));
     return { height: Math.min(Math.max(sc, one), cap), scrolls: sc - cap > 1, rows, expandable: rows > 4 };
   };
-  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, columnTabOf, mergeRooms };
+  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, columnTabOf, mergeRooms };
 }));
