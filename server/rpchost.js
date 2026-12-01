@@ -444,12 +444,13 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     try { return await Promise.race([Promise.resolve().then(() => entry.client.request('get_commands', {})).then(commandNames, () => null), late]); } finally { clearTimeout(timer); }
   }
 
-  // RP99: `fresh` starts a NEW session with its own id. It is only for a repo with no session: a live one or an adopted one (live or not) is 409, and nothing is created.
+  // RP99: `fresh` starts a NEW session with its own id. RP281: only a live or starting session is 409 (what stateOf shows), and nothing is created; an adopted session that is not live
+  // (one that died by itself, for example at the session limit) does not block it: the new session takes the adoption once it is up, and the old one stays in the list.
   async function start(id, { fresh = false } = {}) {
     const repo = repoOf(id); // unknown repo: 404 before anything starts
     if (final) throw new HttpError(503, 'The panel is shutting down');
     const current = live.get(id);
-    if (fresh && (current || adoptedOf(id))) throw new HttpError(409, 'This repo already has a session: close it first');
+    if (fresh && current) throw new HttpError(409, 'This repo already has a session: close it first');
     if (current) { await current.ready; if (current.closed) throw new HttpError(409, SESSION_CLOSED); return statusOf(live.get(id)); } // RP98: a joiner of a session that was closed meanwhile fails like the others
     if (live.size >= max) throw new HttpError(409, `Too many live sessions (at most ${max})`);
     const entry = { client: null, sessionId: null, ready: null, fresh, pending: [] };
@@ -462,8 +463,8 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     });
     await entry.ready;
     if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // RP98: a session that was closed is never adopted, so the chat does not come back to it
-    // The session id it used becomes the adopted one when the repo has none (the history is read from the adopted id); never fails the start.
-    try { adopt(id, entry.sessionId); } catch { /* the chat shows no history until a session is adopted */ }
+    // The session id it used becomes the adopted one when the repo has none, or always for a new session (RP281); the history is read from the adopted id. Never fails the start.
+    try { if (fresh) replaceAdopted(id, entry.sessionId); else adopt(id, entry.sessionId); } catch { /* the chat shows no history until a session is adopted */ }
     deliver(id, entry); // F3 (S5): the saved queue goes first; the answer does not wait for it
     return statusOf(live.get(id));
   }

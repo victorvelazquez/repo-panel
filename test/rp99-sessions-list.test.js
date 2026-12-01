@@ -1,6 +1,6 @@
 'use strict';
 // RP99 (S2, S4, S6): the list of sessions of a repo with Open and New session. `POST /api/rpc/start { id, new: true }` starts a session with its OWN id (the id of RP97 plus a unique part, so "new" never
-// resumes an old one) and is refused with 409 when the repo already has a live or an adopted session; the list shows up to 20 sessions with Open (adopt, the process starts when the first message is sent)
+// resumes an old one) and is refused with 409 when the repo already has a live session (RP281: an adopted one that is not live no longer blocks it; the new one takes the adoption); the list shows up to 20 sessions with Open (adopt, the process starts when the first message is sent)
 // and New session; with the list in view the composer cannot send and says why (RP98 found that typing there started and adopted a new session without telling). No process is started.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ function hostWith(over = {}) {
   const createClient = (opts) => { const c = { opts, closed: 0, start: async () => ({}), request: async () => ({}), answerDialog: () => false, pendingDialogs: () => [], state: () => 'idle', close() { c.closed++; } }; made.push(c); return c; };
   const host = createRpcHost({
     resolve: async () => ({ active: ACTIVE }), repoOf, createClient, publish() {}, adoptedOf: (id) => adopted[id] || null,
-    adopt: (id, sid) => { if (!adopted[id]) adopted[id] = { id: sid }; }, ...over,
+    adopt: (id, sid) => { if (!adopted[id]) adopted[id] = { id: sid }; }, replaceAdopted: (id, sid) => { adopted[id] = { id: sid }; }, ...over,
   });
   return { host, made, adopted };
 }
@@ -100,11 +100,13 @@ test('h5b: also when the live session was never adopted (the adoption failed): t
   assert.equal(made.length, 1);
 });
 
-test('h6: a new session is refused with 409 when the repo has an adopted session (live or not), and nothing is created', async () => {
-  const { host, made } = hostWith({ adoptedOf: () => ({ id: 'mine-1' }) });
-  await assert.rejects(host.start('aaa', { fresh: true }), (e) => e.status === 409);
-  assert.equal(made.length, 0);
-  assert.equal(host.stateOf('aaa'), 'closed');
+test('h6: RP281: an adopted session that is not live does not block a new session: it starts with its own id and takes the adoption', async () => {
+  const { host, made, adopted } = hostWith({ suffix: () => 'abc123' });
+  adopted.aaa = { id: 'mine-1' };
+  await host.start('aaa', { fresh: true });
+  assert.equal(made.length, 1);
+  assert.equal(sidOf(made[0]), 'panel-alpha-aaa-abc123');
+  assert.deepEqual(adopted.aaa, { id: 'panel-alpha-aaa-abc123' });
 });
 
 test('h7: a start that is not new is as before: the adopted id, or the id of RP97, and `fresh: false` is the same as nothing', async () => {
@@ -178,16 +180,17 @@ test('r2: new must be exactly true or absent: another value is 400 and starts no
   });
 });
 
-test('r3: new while the repo has an adopted session is 409 and changes nothing; while it has a live one too', async () => {
+test('r3: RP281: new while the repo has only an adopted session starts it and takes the adoption; new while one is live is 409 and changes nothing', async () => {
   writeConfig({ [ID]: { id: 'mine-1', name: 'Mine', adoptedAt: '2026-01-01T00:00:00.000Z' } });
   await withServer(async ({ post, made }) => {
     const res = await post('start', { id: ID, new: true });
-    assert.equal(res.status, 409);
-    assert.equal(made.length, 0);
-    assert.equal(adoptedId(), 'mine-1');
-    await post('start', { id: ID });
+    assert.equal(res.status, 200);
+    assert.equal(made.length, 1);
+    assert.equal(adoptedId(), res.json.sessionId);
+    assert.notEqual(res.json.sessionId, 'mine-1');
     assert.equal((await post('start', { id: ID, new: true })).status, 409);
     assert.equal(made.length, 1);
+    assert.equal(adoptedId(), res.json.sessionId);
   });
 });
 
