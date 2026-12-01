@@ -226,7 +226,7 @@ function wire(e) {
   return e;
 }
 
-function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore(), permissionMode = null, modeLog = NO_LOG, desktopMs = 5000, reposeRetryMs = 2000 }) {
+function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore(), permissionMode = null, modeLog = NO_LOG, desktopMs = 5000, reposeRetryMs = 2000, limitOf = () => null, limitSlackMs = 60000 }) {
   const live = new Map(); // repo id -> { client, sessionId, ready }
   // F3: `held` (repo id -> { steering, followUp, confirmed }) is the saved queue that is not in pi: left by an earlier panel or by a session that ended without the person.
   // The store always holds, in order, pi's queue of the live session (`entry.queue`), what was sent to pi and pi has not shown it took (`entry.pending`), and `held`;
@@ -265,6 +265,16 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     const h = heldOf(id);
     if (entry.delivering || live.get(id) !== entry || entry.closed || !entry.up || entry.renewing || entry.compacting || entry.manual || entry.bashing || !heldCount(id) || entry.client.state() !== 'idle') return;
     if (!h.confirmed && [...h.steering, ...h.followUp].some((m) => Date.now() - m.at > OLD_MS || isCommand(m.text))) return;
+    // RP282: while the usage limit of the last failed turn holds (until its reset and a minute more), a delivery would only fail again: the queue stays saved and a timer
+    // tries again then. A limit that cannot be read holds nothing. Nothing here starts a session: a closed or dead one keeps the queue until someone starts it.
+    let until = null;
+    try { until = limitOf(id); } catch { until = null; }
+    if (Number.isFinite(until) && Date.now() < until + limitSlackMs) {
+      clearTimeout(entry.limitTimer);
+      entry.limitTimer = setTimeout(() => { entry.limitTimer = null; deliver(id, entry); }, Math.min(until + limitSlackMs - Date.now() + 5, 2 ** 31 - 1));
+      if (entry.limitTimer.unref) entry.limitTimer.unref();
+      return;
+    }
     cancel(entry);
     const run = entry.run;
     const going = () => live.get(id) === entry && !entry.closed && entry.run === run;
@@ -305,7 +315,7 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     closing.set(id, all);
     all.then(() => { if (closing.get(id) === all) closing.delete(id); });
   }
-  const stop = (id, entry) => { if (entry.client) track(id, entry.client.close()); };
+  const stop = (id, entry) => { clearTimeout(entry.limitTimer); entry.limitTimer = null; if (entry.client) track(id, entry.client.close()); }; // RP282: no wake-up outlives the session
 
   const closedStatus = { state: 'closed', pendingDialogs: [], sessionId: null };
   // A pending dialog is named `requestId` here as in the SSE `dialog` event.
