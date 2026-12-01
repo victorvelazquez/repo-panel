@@ -83,6 +83,8 @@ function buildCards() {
     if (key === 'idle') { if (!S.onlyProblems) idle.push(html); return; }
     if (attn) { problems++; cols[key].unshift(html); } else if (!S.onlyProblems) cols[key].push(html);
   };
+  // P2 (RP-9): every clone of a remote lists the same PRs; each card shows only its own (V.clonePrs), read against all the repos, filtered or not.
+  const clones = allRepos().map((x) => ({ id: x.id, branch: S.local[x.id] ? S.local[x.id].branch : null, prs: S.prs[x.id] && Array.isArray(S.prs[x.id].prs) ? S.prs[x.id].prs : null }));
   for (const r of visibleRepos()) {
     if (!S.local[r.id] || !S.prs[r.id]) continue; // first load still running
     const { l, p, prs } = info(r);
@@ -90,7 +92,7 @@ function buildCards() {
     const verdict = verdictOf(r);
     const place = placement(l, p, prs.length, verdict);
     if (place.column) add(place.column, place.row ? cleanRow(r) : l.error ? repoCard(r, true) : repoCard(r, place.attn, verdict), place.attn);
-    for (const pr of prs) {
+    for (const pr of V ? V.clonePrs(r.id, clones) : prs) {
       if (S.snoozed.has(snoozeKey(r.id, pr.number))) { if (!S.onlyProblems) parked.prs.push(snoozedRow(r, pr)); continue; }
       const attn = isProblem(pr);
       if (attn) problems++;
