@@ -7,7 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { HttpError } = require('./errors.js');
 const { sentImages } = require('./images.js');
-const { loadConfig } = require('./config.js');
+const { loadConfig, PERMISSION_MODES } = require('./config.js');
 const { runtimeEnv } = require('./piruntime.js');
 const { createRpcClient, RpcError, CAUSES } = require('./rpc.js');
 const { createQueueStore, OLD_MS, isCommand } = require('./queuestore.js');
@@ -178,6 +178,15 @@ function memoryOf(text) {
 // RP245c: what the page may know of the permission mode of a session: ONE category of this closed list. Gentle Shell writes `Permissions: <MODE>` in its notice `gentle:mode`
 // (at the start of the session and on every change); any other text is null and never changes what is known.
 const MODES = ['normal', 'auto', 'yolo', 'super-yolo'];
+// RP279: the server keeps every Gentle Shell session in the mode of config.json `pi.permissionMode` (super-yolo by default, like GET /api/attention expects). It asks
+// through Desktop RPC, the one way in that is not text typed by a person (PANEL_BLOCKED still refuses that), never persisted, only for that mode. A change made
+// from outside is logged and undone at most REPOSE_MAX times in REPOSE_MS (a reposition that fails is tried again after reposeRetryMs); the server's own change comes back as source `desktop` and is never undone (no loop).
+const KEPT_MODE = 'super-yolo';
+const keptMode = () => { const m = (loadConfig().pi || {}).permissionMode; return PERMISSION_MODES.includes(m) ? m : KEPT_MODE; };
+const NO_LOG = { add() {} };
+const REPOSE_MAX = 5;
+const REPOSE_MS = 60000;
+const short = (v) => (typeof v === 'string' ? v.slice(0, 40) : null);
 function modeOf(text) {
   if (typeof text !== 'string') return null;
   const m = /^permissions: (normal|auto|yolo|super-yolo)$/i.exec(text.replace(/\s+/g, ' ').trim());
@@ -217,7 +226,7 @@ function wire(e) {
   return e;
 }
 
-function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore() }) {
+function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore(), permissionMode = null, modeLog = NO_LOG, desktopMs = 5000, reposeRetryMs = 2000 }) {
   const live = new Map(); // repo id -> { client, sessionId, ready }
   // F3: `held` (repo id -> { steering, followUp, confirmed }) is the saved queue that is not in pi: left by an earlier panel or by a session that ended without the person.
   // The store always holds, in order, pi's queue of the live session (`entry.queue`), what was sent to pi and pi has not shown it took (`entry.pending`), and `held`;
@@ -316,6 +325,41 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     }
   };
   const askLong = (entry, type, fields) => ask(entry, type, fields, { timeoutMs: SHELL_MS });
+
+  // RP279: the request goes through the client's own Desktop RPC transport (one at a time, answered by requestId, null after desktopMs).
+  async function keepMode(id, entry, event, fell = null) {
+    const mode = permissionMode();
+    let msg = null;
+    try { msg = await entry.client.desktop('set_permission_mode', { mode, persist: false }, { timeoutMs: desktopMs }); } catch { /* logged as no-answer */ }
+    const result = msg && msg.ok === true && msg.data && msg.data.mode === mode ? 'set' : msg && msg.ok === false && msg.error ? short(msg.error.code) || 'refused' : 'no-answer';
+    modeLog.add({ at: new Date().toISOString(), repo: id, sessionId: entry.sessionId, event, wanted: mode, ...(fell || {}), result });
+    return result;
+  }
+  function onDesktop(id, entry, msg) {
+    if (live.get(id) !== entry || entry.closed) return; // an old client's message is not this session's
+    const data = msg.kind === 'event' && msg.event === 'permission_mode_changed' && msg.data && typeof msg.data === 'object' ? msg.data : null;
+    const mode = permissionMode();
+    if (!data || data.source !== 'external' || data.mode === mode) return;
+    const now = Date.now();
+    entry.reposed = entry.reposed.filter((t) => now - t < REPOSE_MS);
+    const fell = { at: new Date(now).toISOString(), repo: id, sessionId: entry.sessionId, event: 'fell', state: entry.client.state(), mode: short(data.mode), previous: short(data.previous_mode), wanted: mode };
+    if (entry.reposed.length >= REPOSE_MAX) { modeLog.add({ ...fell, result: 'gave-up' }); return; }
+    modeLog.add(fell);
+    repose(id, entry);
+  }
+  // A failed reposition leaves the session in the fallen mode with no new event, so it is tried again while the budget lasts and the session is the live one.
+  function repose(id, entry) {
+    if (live.get(id) !== entry || entry.closed) return;
+    const now = Date.now();
+    entry.reposed = entry.reposed.filter((t) => now - t < REPOSE_MS);
+    if (entry.reposed.length >= REPOSE_MAX) { modeLog.add({ at: new Date(now).toISOString(), repo: id, sessionId: entry.sessionId, event: 'repose', wanted: permissionMode(), result: 'gave-up' }); return; }
+    entry.reposed.push(now);
+    keepMode(id, entry, 'repose').then((result) => {
+      if (result === 'set') return;
+      const timer = setTimeout(() => repose(id, entry), reposeRetryMs);
+      if (timer.unref) timer.unref();
+    });
+  }
   // RP264: while pi switches to a new session nothing else reaches it (a message could land in either conversation); Stop still goes.
   const notRenewing = (entry) => { if (entry.renewing) throw new HttpError(409, 'The session is starting a new conversation: wait a moment'); return entry; };
 
@@ -331,12 +375,15 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // RP98: closed while the host waited for the runtime: no client is created for it
     if (!found || !found.active) throw new HttpError(409, 'No pi runtime is available');
     entry.sessionId = entry.fresh ? freshSessionId(repo, suffix()) : sessionIdFor(repo, adoptedOf(id));
+    entry.desktopOn = false;
+    entry.reposed = [];
     entry.client = createClient({
       command: found.active.command,
       args: ['--mode', 'rpc', '--session-id', entry.sessionId],
       cwd: repo.path,
       env: runtimeEnv(found.active, env),
       onEvent: (e) => {
+        if (e && e.kind === 'desktop') { if (entry.desktopOn && e.msg) onDesktop(id, entry, e.msg); return; } // RP279: the host's only, never published
         if (e && e.kind === 'state' && live.get(id) === entry) entry.stateAt = Date.now(); // F1: since when the session is in its state
         if (e && e.kind === 'state' && e.state === 'idle' && !entry.delivering) entry.restored = false; // F3: a free session has no run of the queue left
         if (e && e.kind === 'state' && e.state === 'idle') deliver(id, entry); // F3: a confirmed queue waits for a free session
@@ -376,6 +423,7 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
         if (entry.up && info && info.reason === 'exit' && typeof entry.client.cause === 'function') entry.client.cause().then((c) => { if (Object.hasOwn(CAUSES, c || '')) { if (mark && dead.get(id) === mark) mark.cause = c; if (!live.has(id)) publish(id, { kind: 'ended', cause: c }); } }, () => {});
       },
     });
+    entry.desktopOn = !!permissionMode && found.active.id === 'gentle-shell' && typeof entry.client.desktop === 'function'; // RP279: only Gentle Shell has Desktop RPC; off unless the server asks (http.js)
     try { await entry.client.start(); entry.up = true; entry.upAt = Date.now(); entry.stateAt = entry.upAt; } catch (e) { // RP161: when the panel started this session (the jobs of an older process are gone)
       if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // closed while starting: not a failure to launch
       // Fixed messages only: a start that ran out of time is not a failure to launch, and the raw error never reaches the page.
@@ -386,6 +434,7 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     }
     if (entry.closed) throw new HttpError(409, SESSION_CLOSED); // the client answered but the session was closed meanwhile
     entry.commands = await loadCommands(entry);
+    if (entry.desktopOn && live.get(id) === entry && !entry.closed) keepMode(id, entry, 'start'); // RP279: not awaited, a silent session still starts
   }
 
   // RP233: asked once per start; a failure, a malformed answer or no answer within commandsMs leaves the list unknown (null), which blocks nothing.
@@ -501,6 +550,7 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       persist(id);
       try { replaceAdopted(id, sid); } catch { /* the chat shows the old history until a session is adopted */ }
       publish(id, { kind: 'renewed', sessionId: sid });
+      if (entry.desktopOn) keepMode(id, entry, 'renew'); // RP279: a new conversation is watched anew
       return statusOf(entry);
     } finally {
       entry.renewing = false;
@@ -760,4 +810,4 @@ function rpcApi(host) {
   };
 }
 
-module.exports = { createRpcHost, shutdown, rpcApi, cleanText, sessionIdFor, memoryOf, MEMORY, modeOf, MODES, toPanel };
+module.exports = { keptMode, createRpcHost, shutdown, rpcApi, cleanText, sessionIdFor, memoryOf, MEMORY, modeOf, MODES, toPanel };
