@@ -400,7 +400,7 @@ test('opening a card shows the chat and the divider, marks the card, and reads s
   page.fetches.length = 0;
   page.run("ACTIONS['chat-open']({ dataset: { id: 'abc' } })");
   await page.tick();
-  assert.deepEqual(page.fetches.map((f) => f.url), ['/api/sessions?id=abc', '/api/chat?id=abc', '/api/rpc/status?id=abc'], 'the two reads of the history and the status of the live session');
+  assert.deepEqual(page.fetches.map((f) => f.url), ['/api/sessions?id=abc', '/api/chat?id=abc', '/api/rpc/status?id=abc', '/api/autopilot/requirements?id=abc'], 'the two reads of the history, the status of the live session and (RP296g) what the autopilot switch needs, read once');
   assert.equal(page.run('S.chat.id'), 'abc');
   assert.equal(page.get('#chat').hidden, false);
   assert.equal(page.get('#split').hidden, false);

@@ -190,6 +190,18 @@ function reqBlock(r) {
   return `<div class="conf-item">${name}${put}${reqResults(r.id, e.data)}</div>`;
 }
 
+// RP296g: the Autopilot group: what each repo still needs before its autopilot can turn on, and the hold list the person chose.
+// «Put in conditions» here asks only for the autopilot requirements the agent can apply (the server never names the hold list).
+function apBlock(r) {
+  const name = `<div class="conf-title">${esc(r.name)}</div>`;
+  const v = R.autopilotReqView(S.apReq[r.id]);
+  if (v.state === 'loading' || v.state === 'failed') return `<div class="conf-item">${name}<div class="conf-line">${v.state === 'failed' ? esc(v.blocked) : 'Checking the autopilot requirements…'}</div></div>`;
+  const put = v.canPut ? `<button class="conf-put" data-act="put-in-conditions" data-scope="autopilot" data-id="${esc(r.id)}"${S.sending[r.id] ? ' disabled' : ''} title="Asks the session of this repo to apply the autopilot requirements it can (never the hold list)">Put in conditions</button>` : '';
+  const a = S.autopilot[r.id];
+  const hold = a && Array.isArray(a.hold) ? `<div class="conf-line">Held for you: ${esc(a.hold.join(', ') || 'nothing')}${a.holdChosen ? '' : ' (until you choose a list)'}</div>` : '';
+  return `<div class="conf-item">${name}${put}${reqResults(`ap:${r.id}`, S.apReq[r.id].data)}${hold}</div>`;
+}
+
 // A room: its folder, its own requirements and the repos assigned to it.
 const REASON_OF = { idle: 'free', busy: 'working', starting: 'working', asking: 'waiting', closed: 'none' };
 function roomBlock(m) {
@@ -219,6 +231,7 @@ function roomsBlock() {
 
 function drawConformity() {
   refreshConformity();
+  if (S.tab === 'conformity') projectRepos().forEach((r) => ensureApRequirements(r.id)); // RP296g
   const v = V ? V.conformityView({ ...S.conf, req: reqSummary() }) : { state: 'error', summary: '', message: 'Could not compute the report (is the panel server out of date? restart it)', count: 0 };
   const n = v.count;
   $('#confBadge').hidden = !n;
@@ -228,7 +241,7 @@ function drawConformity() {
   const figs = v.figures && v.figures.length ? `<div class="conf-figs" aria-hidden="true">${v.figures.map((f) => `<span class="conf-fig"><b>${f.n}</b> ${esc(f.word)}</span>`).join('')}</div>` : '';
   const sum = v.summary ? `${figs}<div class="conf-sum">${esc(v.summary)}</div>` : '';
   const body = v.state === 'issues' ? S.conf.items.map(confBlock).join('') : `<div class="${v.state === 'error' ? 'conf-error' : 'empty'}">${esc(v.message)}</div>`;
-  const reqs = V ? `<div class="conf-heading">Requirements</div>${projectRepos().map(reqBlock).join('')}${roomsBlock()}` : '';
+  const reqs = V ? `<div class="conf-heading">Requirements</div>${projectRepos().map(reqBlock).join('')}${roomsBlock()}${R ? `<div class="conf-heading">Autopilot</div>${projectRepos().map(apBlock).join('')}` : ''}` : '';
   paint($('#conformityView'), sum + prereqBlock() + body + reqs);
 }
 
