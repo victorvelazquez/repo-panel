@@ -3,6 +3,7 @@
 // session is free: /flow-next <ID> (the server picks the row), /flow-ship, the merge once the CI is green, /flow-base, and again. It never answers a
 // question or a consent (it waits and warns once), never merges the PR of a high-risk row or one that touches `hold` (it leaves it open and goes on),
 // and pauses with a push notice on a fixed stop until the person sends the mode again. Every step goes to autopilot-log.jsonl next to config.json.
+// RP296e: each task after the first starts in a new conversation of the same pi process, and /flow-next carries the row the server picked.
 const fs = require('node:fs');
 const path = require('node:path');
 const lib = require('../lib.js');
@@ -49,15 +50,21 @@ function logFile() {
 }
 const appendLog = (entry) => { try { fs.appendFileSync(logFile(), `${JSON.stringify(entry)}\n`); } catch { /* the log never stops the cycle */ } };
 
+// The fields of the picked row that /flow-next carries to the session (RP296e).
+const rowOf = (r) => ({ id: r.id, entrega: String(r.entrega ?? ''), resultadoVisible: String(r.resultadoVisible ?? ''), notas: String(r.notas ?? ''), ficha: String(r.ficha ?? '') });
+
 const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, parked: [] });
 
-// deps: repos() (with `autopilot`), host { stateOf, outcomeOf }, send(repo, key, { unit, pr }), tree(repo) -> { current, base, dirty },
+// deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew }, send(repo, key, { unit, pr, row }), tree(repo) -> { current, base, dirty },
 // roadmap(repo) -> { available, rows, derived }, panelState(repo) -> { state }, prs(repo) -> { prs }, prFiles(repo, n) -> [path], merge(repo, n),
 // notify(id, notice), log(entry), now(); setTimer/clearTimer for start().
 function createAutopilot(deps) {
   const now = deps.now || Date.now;
   const log = deps.log || appendLog;
   const runs = new Map();
+  // RP296e: the repos whose closed task (merged or parked) still owes its new conversation. It outlives a run, so sending the mode again after a pause
+  // (a failed /flow-base turn or a failed new conversation; a fresh run starts at `pick`) renews before the next task instead of going on in the old one.
+  const owed = new Set();
   let ticking = false;
   let timer = null;
 
@@ -94,9 +101,22 @@ function createAutopilot(deps) {
     if (!unit) return pause(repo, run, 'no-row');
     if (unit !== run.unit) run.ciFails = 0;
     run.unit = unit;
-    run.risky = isHighRisk(rm.rows.find((r) => r.id === unit));
+    const r = rm.rows.find((x) => x.id === unit);
+    run.risky = isHighRisk(r);
     run.pr = null;
-    if (await send(repo, run, 'flow-next', { unit })) run.phase = 'next';
+    if (await send(repo, run, 'flow-next', { unit, row: rowOf(r) })) run.phase = 'next';
+  }
+
+  // RP296e: the task closed with /flow-base (merged or parked), so the next one opens in a new conversation of the same process (pi's new_session, RP264;
+  // the host gives it the permission mode again, RP279). Never mid-task. A failure pauses the run: the next task never goes on in the old conversation.
+  async function renew(repo, run) {
+    if (!live(repo, run)) return undefined;
+    owed.add(repo.id);
+    try { await deps.host.renew(repo.id); } catch (e) { record(repo, 'new-session-error', { unit: run.unit, error: String(e && e.message) }); return pause(repo, run, 'new-session-failed'); }
+    owed.delete(repo.id);
+    record(repo, 'new-session', { unit: run.unit });
+    run.phase = 'pick';
+    return undefined;
   }
 
   async function ci(repo, run, hold) {
@@ -123,6 +143,7 @@ function createAutopilot(deps) {
       try { await deps.merge(repo, run.pr); } catch (e) { record(repo, 'merge-error', { unit: run.unit, pr: run.pr, error: String(e && e.message) }); return pause(repo, run, 'merge-failed'); }
       record(repo, 'merged', { unit: run.unit, pr: run.pr });
     }
+    owed.add(repo.id); // the task is closed: the next one starts in a new conversation, whatever happens to /flow-base
     if (await send(repo, run, 'flow-base')) run.phase = 'base';
     return undefined;
   }
@@ -145,7 +166,8 @@ function createAutopilot(deps) {
       if (!o || !(o.at > run.sentAt)) return;
       if (o.kind !== 'done') { pause(repo, run, `turn-${o.kind}`); return; }
     }
-    if (run.phase === 'pick') await pick(repo, run);
+    if (run.phase === 'pick' && owed.has(repo.id)) await renew(repo, run);
+    else if (run.phase === 'pick') await pick(repo, run);
     else if (run.phase === 'next') {
       // Only a state written after the order counts: a ready-to-commit left from before is not this turn's.
       const ps = await deps.panelState(repo);
@@ -159,7 +181,7 @@ function createAutopilot(deps) {
       if (!pr) pause(repo, run, 'no-pr');
       else { run.pr = pr.number; run.checkedAt = 0; run.phase = 'ci'; record(repo, 'pr', { unit: run.unit, pr: pr.number }); }
     } else if (run.phase === 'ci') await ci(repo, run, repo.autopilot.hold);
-    else if (run.phase === 'base') run.phase = 'pick';
+    else if (run.phase === 'base') await renew(repo, run);
   }
 
   // One pass over the repos; a pass still running makes the next one wait (nothing is sent twice by two overlapping passes).

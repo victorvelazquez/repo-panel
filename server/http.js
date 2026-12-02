@@ -375,7 +375,7 @@ function createServer(port, deps = {}) {
     deps.autopilot = createAutopilot({
       repos: () => loadConfig().groups.flatMap((g) => g.repos).filter((r) => r.autopilot && r.autopilot.mode !== 'off').map((r) => ({ ...r, id: lib.repoId(r.path), name: path.basename(r.path) })),
       host: deps.rpcHost,
-      send: (repo, key, { unit, pr } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),
+      send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),
       tree: treeOf,
       roadmap: roadmapState,
       panelState: (repo) => readState(repo),
