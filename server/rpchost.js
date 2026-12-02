@@ -286,7 +286,11 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
           first = false;
         } catch (e) {
           // A timeout is not a refusal: pi may have taken it, so it stays saved until a run ends. A refusal puts it back (a death, a close or a clear already took it out).
-          if (e && e.message === 'The agent did not answer in time') { sent.unsure = true; first = false; break; }
+          // F3b: a first prompt that timed out on a session still free never started a run, so it goes back like a refusal and leaves the session free.
+          // A follow-up that timed out ends the run as `queued`: unless pi lists it in its queue first, it comes back when the run settles (at once if the run already
+          // settled and the session is free; a busy one after the settle means pi runs it, so it counts as taken).
+          const busy = entry.client.state() !== 'idle';
+          if (e && e.message === 'The agent did not answer in time' && (first ? busy : entry.restored || busy)) { sent.unsure = first || !entry.restored ? 'ran' : 'queued'; first = false; break; }
           const i = entry.pending.indexOf(sent);
           if (i >= 0) { entry.pending.splice(i, 1); h[kind].unshift(m); persist(id); }
           break;
@@ -398,7 +402,11 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
           entry.pending = entry.pending.filter((p) => !p.acked && !inPi.has(p.m)); // S8: an answered prompt was taken; one still on its way is taken once pi lists it
           persist(id);
         }
-        if (e && e.kind === 'event' && e.record && e.record.type === 'agent_settled' && live.get(id) === entry) { entry.restored = false; entry.pending = entry.pending.filter((p) => !p.acked && !p.unsure); persist(id); }
+        if (e && e.kind === 'event' && e.record && e.record.type === 'agent_settled' && live.get(id) === entry) {
+          const h = heldOf(id);
+          for (const p of entry.pending.filter((x) => x.unsure === 'queued').reverse()) h[p.kind].unshift(p.m); // F3b: a timed-out follow-up pi never queued is not lost
+          entry.restored = false; entry.pending = entry.pending.filter((p) => !p.acked && !p.unsure); persist(id);
+        }
         if (e && e.kind === 'event' && e.record && e.record.type === 'compaction_end') deliver(id, entry); // F3: a delivery waits for a compaction to end
         // RP140: the compaction mark follows the events of THIS session, so one that pi starts by itself (threshold, overflow) shows too.
         if (e && e.kind === 'event' && e.record && live.get(id) === entry && (e.record.type === 'compaction_start' || e.record.type === 'compaction_end')) entry.compacting = e.record.type === 'compaction_start';
