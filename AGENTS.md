@@ -144,6 +144,7 @@ Decisión de la persona (1 de diciembre de 2026, RP296). Prevalece sobre los blo
 - Con el piloto prendido, el panel fusiona en nombre de la persona el PR de la tarea cuando el CI terminó en verde.
 - El piloto nunca fusiona el PR de una fila de zona crítica o de riesgo alto, ni uno que toque `public/`: esos quedan abiertos para la persona.
 - No cambia: el agente no commitea ni fusiona por su cuenta, y ningún permiso ni consentimiento se contesta solo.
+- Preguntas (RP296c, 2 de diciembre de 2026). En toda pregunta con opciones (`ask_user_choice`), la opción recomendada va primera y su etiqueta termina en ` (Recomendada)`; ninguna otra lleva esa palabra. Si la decisión se puede deshacer sin perder nada (un nombre, un orden, una forma de presentar algo), el título empieza con `[reversible] `. Con el piloto prendido, el servidor contesta esa pregunta con la opción recomendada (al instante en `auto-nowait`, a los 45 minutos en `auto`) y la anota como provisoria en `autopilot-log.jsonl`. Nunca se marca `[reversible]`: una decisión de producto o de diseño, lo que borra o descarta datos, lo de la zona crítica, un permiso, un consentimiento ni una pregunta de entrega.
 
 <!-- sala-kit:miembro:inicio -->
 ## La sala
