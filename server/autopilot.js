@@ -6,11 +6,13 @@
 // RP296e: each task after the first starts in a new conversation of the same pi process, and /flow-next carries the row the server picked.
 // RP296c: a question the agent marked reversible is answered with its recommended option (at once in auto-nowait, after 45 minutes in auto) and logged
 // as provisional; any other dialog (a permission, a consent, an unmarked question) stays the person's.
+// RP296f: the autopilot turns on only in a repo that meets `autopilotRequirements` (requirements.json), and a running one pauses with `requirements`
+// before its next row when the repo stops meeting them.
 const fs = require('node:fs');
 const path = require('node:path');
 const lib = require('../lib.js');
 const { HttpError } = require('./errors.js');
-const { loadConfig, saveConfig, cleanAutopilot, badHold, AUTOPILOT_MODES } = require('./config.js');
+const { loadConfig, saveConfig, cleanAutopilot, holdOf, badHold, AUTOPILOT_MODES } = require('./config.js');
 const { redactText } = require('./redact.js');
 
 const INTERVAL_MS = 5000;
@@ -53,16 +55,36 @@ function pickUnit(rows, derived, parked) {
 }
 
 // POST /api/autopilot: the mode (and optionally the hold list) of one repo. An unknown mode or repo changes nothing.
-function setMode(id, mode, hold) {
+function modeTarget(id, mode, hold) {
   if (!AUTOPILOT_MODES.includes(mode)) throw new HttpError(400, `mode must be one of ${AUTOPILOT_MODES.join(', ')}`);
   if (hold !== undefined && !Array.isArray(hold)) throw new HttpError(400, 'hold must be a list of paths');
   if (hold !== undefined && badHold(hold).length) throw new HttpError(400, 'hold has entries that are not relative paths of the repo');
   const cfg = loadConfig();
   const repo = cfg.groups.flatMap((g) => g.repos).find((r) => lib.repoId(r.path) === id);
   if (!repo) throw new HttpError(404, 'Unknown repository');
+  return { cfg, repo };
+}
+function setMode(id, mode, hold) {
+  const { cfg, repo } = modeTarget(id, mode, hold);
+  // Without a hold list in the request, the one already written stays (or none: it is the person's to write).
   repo.autopilot = cleanAutopilot({ mode, hold: hold === undefined ? (repo.autopilot || {}).hold : hold });
   saveConfig(cfg);
   return repo.autopilot;
+}
+
+// RP296f: POST /api/autopilot. Turning the autopilot on asks `ready(repo)` -> { ready, missing } first and refuses with 409 a repo that does not
+// meet its requirements, or whose requirements cannot be read; turning it off never asks.
+async function setModeChecked(id, mode, hold, ready) {
+  const { repo } = modeTarget(id, mode, hold);
+  if (mode !== 'off') {
+    const target = { ...repo, id, autopilot: { ...(repo.autopilot || {}), ...(hold !== undefined ? { hold } : {}) } };
+    const r = await Promise.resolve().then(() => ready(target)).catch(() => null);
+    if (!r || r.ready !== true) {
+      const missing = r && Array.isArray(r.missing) && r.missing.length ? r.missing.join(', ') : 'they could not be read';
+      throw new HttpError(409, `This repo does not meet the autopilot requirements: ${missing}`);
+    }
+  }
+  return setMode(id, mode, hold);
 }
 
 function logFile() {
@@ -76,7 +98,8 @@ const rowOf = (r) => ({ id: r.id, entrega: String(r.entrega ?? ''), resultadoVis
 
 const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, question: null, parked: [] });
 
-// deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew, attentionOf, answer }, send(repo, key, { unit, pr, row }), tree(repo) -> { current, base, dirty },
+// deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew, attentionOf, answer }, send(repo, key, { unit, pr, row }), ready(repo) -> { ready } (RP296f;
+// absent: not asked), tree(repo) -> { current, base, dirty },
 // roadmap(repo) -> { available, rows, derived }, panelState(repo) -> { state }, prs(repo) -> { prs }, prFiles(repo, n) -> [path], merge(repo, n),
 // notify(id, notice), log(entry), now(); setTimer/clearTimer for start().
 function createAutopilot(deps) {
@@ -114,6 +137,10 @@ function createAutopilot(deps) {
   }
 
   async function pick(repo, run) {
+    if (deps.ready) {
+      const r = await Promise.resolve().then(() => deps.ready(repo)).catch(() => null);
+      if (!r || r.ready !== true) return pause(repo, run, 'requirements');
+    }
     const tree = await deps.tree(repo);
     if (!tree || tree.current !== tree.base || tree.dirty) return pause(repo, run, 'not-on-clean-base');
     const rm = await deps.roadmap(repo);
@@ -221,7 +248,7 @@ function createAutopilot(deps) {
       const pr = listed && Array.isArray(listed.prs) ? listed.prs.find((p) => lib.matchesUnitId(p.title, run.unit) || lib.matchesUnitId(p.head, run.unit)) : null;
       if (!pr) pause(repo, run, 'no-pr');
       else { run.pr = pr.number; run.checkedAt = 0; run.phase = 'ci'; record(repo, 'pr', { unit: run.unit, pr: pr.number }); }
-    } else if (run.phase === 'ci') await ci(repo, run, repo.autopilot.hold);
+    } else if (run.phase === 'ci') await ci(repo, run, holdOf(repo.autopilot));
     else if (run.phase === 'base') await renew(repo, run);
   }
 
@@ -260,4 +287,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, setMode, INTERVAL_MS, AUTO_ANSWER_MS };
+module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS };

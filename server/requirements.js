@@ -33,7 +33,7 @@ async function panelIgnored(repo, gitRun) {
 }
 
 // Reads the files of `paths` ({ role: relative path }) from the remote base branch and evaluates `list` of the registry.
-async function evaluateRepo(repo, paths, list, room, local = null) {
+async function evaluateRepo(repo, paths, list, room, local = null, extra = {}) {
   const reg = loadRegistry();
   const roles = Object.keys(paths);
   const read = await Promise.all(roles.map((role) => remoteFile(repo, paths[role])));
@@ -42,7 +42,7 @@ async function evaluateRepo(repo, paths, list, room, local = null) {
   const first = read[0];
   const status = first.reason === 'no-repo' || first.reason === 'no-base' ? first.reason : 'ok';
   const base = { status, name: first.base };
-  const { results, summary } = checks.evaluate(reg, { base, files, room, local }, list);
+  const { results, summary } = checks.evaluate(reg, { ...extra, base, files, room, local }, list);
   return { available: status === 'ok', base: first.base || null, results, summary };
 }
 
@@ -67,6 +67,16 @@ async function requirementsFor(repo, room, { git: gitRun = git, roomRepo } = {})
 function roomRequirementsFor(room) {
   const repo = { id: room.id || lib.repoId(room.path), path: room.path };
   return evaluateRepo(repo, { agents: 'AGENTS.md', enlaces: 'ENLACES.md', enlacesAlt: 'estrategia/ENLACES.md' }, 'roomRequirements', null);
+}
+
+// RP296f: what the repo needs before its autopilot turns on (`autopilotRequirements`): `ready` when the base branch was read and every required
+// one passes; `missing` names the required ids that do not. The hold list comes from config.json: the person writes it, never the agent.
+async function autopilotRequirementsFor(repo) {
+  const holdChosen = !!(repo.autopilot && Array.isArray(repo.autopilot.hold));
+  const paths = { agents: 'AGENTS.md', roadmap: repo.roadmap || 'docs/ROADMAP.md' };
+  const out = await evaluateRepo({ ...repo, id: repo.id || lib.repoId(repo.path) }, paths, 'autopilotRequirements', null, null, { autopilot: { holdChosen } });
+  const missing = out.results.filter((r) => r.level === 'required' && r.status !== 'pass').map((r) => r.id);
+  return { ...out, ready: out.available && out.summary.ready, missing, holdChosen };
 }
 
 const TOOLS = [
@@ -96,4 +106,4 @@ async function prerequisites(runner = run, resolve = () => resolveRuntime()) {
 // The version of the whole set of rules, written in requirements.json: the order cites it and each repo records it.
 const padronVersion = () => loadRegistry().padron || null;
 
-module.exports = { requirementsFor, roomRequirementsFor, prerequisites, padronVersion };
+module.exports = { requirementsFor, roomRequirementsFor, autopilotRequirementsFor, prerequisites, padronVersion };

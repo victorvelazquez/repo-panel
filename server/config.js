@@ -11,16 +11,23 @@ const CONFIG_PATH = process.env.REPO_PANEL_CONFIG || path.join(ROOT, 'config.jso
 // RP296: the autopilot of a repo, { mode, hold }. A mode the panel does not understand is off (it never turns on by a typo); `hold` keeps only
 // relative path prefixes (no absolute path, no `..`) whose PRs the autopilot leaves open for the person, written the Git way (`/`, no leading
 // `./` or `/`) so they match the paths of a PR. A repo with no hold list holds `public/` (the screens the person approves by looking), and so does
-// a list whose entries are all unusable: only an explicit `[]` holds nothing.
+// a list whose entries are all unusable: only an explicit `[]` holds nothing. RP296f: `hold` is kept only when someone wrote it (the person
+// chooses it; the autopilot requirement `autopilot-hold` reads that), so read it through holdOf, never `autopilot.hold`.
 const AUTOPILOT_MODES = ['off', 'auto', 'auto-nowait'];
 const DEFAULT_HOLD = ['public/'];
 const gitPath = (p) => (typeof p === 'string' ? p.replace(/\\/g, '/').replace(/^(\.\/|\/)+/, '') : p);
 const holdPath = (p) => typeof p === 'string' && p.length > 0 && p.length <= 200 && !/[\x00-\x1f]/.test(p) && !/^(\/|[A-Za-z]:)/.test(p) && !p.split('/').includes('..');
 function cleanAutopilot(v) {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  const hold = Array.isArray(o.hold) ? [...new Set(o.hold.map(gitPath).filter(holdPath))] : [];
-  return { mode: AUTOPILOT_MODES.includes(o.mode) ? o.mode : 'off', hold: hold.length || (Array.isArray(o.hold) && !o.hold.length) ? hold : [...DEFAULT_HOLD] };
+  const out = { mode: AUTOPILOT_MODES.includes(o.mode) ? o.mode : 'off' };
+  if (Array.isArray(o.hold)) {
+    const hold = [...new Set(o.hold.map(gitPath).filter(holdPath))];
+    if (hold.length || !o.hold.length) out.hold = hold;
+  }
+  return out;
 }
+// The paths the autopilot holds for a repo: its chosen list, or `public/` when there is none.
+const holdOf = (a) => (a && Array.isArray(a.hold) ? a.hold : [...DEFAULT_HOLD]);
 // The hold entries the panel cannot use (POST /api/autopilot refuses them instead of dropping them).
 const badHold = (list) => list.filter((p) => !holdPath(gitPath(p)));
 
@@ -219,4 +226,4 @@ function repoByPath(p) {
   return null;
 }
 
-module.exports = { loadConfig, saveConfig, findRepo, cleanAutopilot, badHold, AUTOPILOT_MODES, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };
+module.exports = { loadConfig, saveConfig, findRepo, cleanAutopilot, holdOf, badHold, AUTOPILOT_MODES, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };

@@ -50,6 +50,17 @@ Las tareas de este repositorio se crean y se gestionan con estas reglas. Si este
 **Al terminar.** Decile a la persona qué sigue (normalmente `/flow-commit`, o `/miembro-entregar` si la tarea la mandó la sala) y el ID de la tarea, para que lo lleve al título del PR o al nombre de la rama.
 <!-- /panel:entrega -->
 
+<!-- panel:piloto v1.0 -->
+## Panel: preguntas con el piloto automático
+
+Con el piloto automático del panel prendido para este repo, el servidor puede contestar solo algunas preguntas. Para eso, toda pregunta con opciones (`ask_user_choice`) sigue estas reglas:
+- La opción recomendada va primera y su etiqueta termina en ` (Recomendada)`; ninguna otra opción lleva esa palabra.
+- Si la decisión se puede deshacer sin perder nada (un nombre, un orden, una forma de presentar algo), el título empieza con `[reversible] `.
+- Nunca se marca `[reversible]`: una decisión de producto o de diseño, lo que borra o descarta datos, lo que este repo marca como zona crítica o riesgo alto, un permiso, un consentimiento ni una pregunta de entrega.
+
+Con el piloto prendido, el servidor contesta una pregunta `[reversible]` con la opción recomendada (al instante en `auto-nowait`, a los 45 minutos en `auto`) y la anota como provisoria en `autopilot-log.jsonl`. Las demás preguntas esperan a la persona.
+<!-- /panel:piloto -->
+
 <!-- orquestacion:ciclo v1.1 -->
 ## Orquestación: ciclo de entrega
 
@@ -144,7 +155,7 @@ Decisión de la persona (1 de diciembre de 2026, RP296). Prevalece sobre los blo
 - Con el piloto prendido, el panel fusiona en nombre de la persona el PR de la tarea cuando el CI terminó en verde.
 - El piloto nunca fusiona el PR de una fila de zona crítica o de riesgo alto, ni uno que toque `public/`: esos quedan abiertos para la persona.
 - No cambia: el agente no commitea ni fusiona por su cuenta, y ningún permiso ni consentimiento se contesta solo.
-- Preguntas (RP296c, 2 de diciembre de 2026). En toda pregunta con opciones (`ask_user_choice`), la opción recomendada va primera y su etiqueta termina en ` (Recomendada)`; ninguna otra lleva esa palabra. Si la decisión se puede deshacer sin perder nada (un nombre, un orden, una forma de presentar algo), el título empieza con `[reversible] `. Con el piloto prendido, el servidor contesta esa pregunta con la opción recomendada (al instante en `auto-nowait`, a los 45 minutos en `auto`) y la anota como provisoria en `autopilot-log.jsonl`. Nunca se marca `[reversible]`: una decisión de producto o de diseño, lo que borra o descarta datos, lo de la zona crítica, un permiso, un consentimiento ni una pregunta de entrega.
+- Preguntas (RP296c, 2 de diciembre de 2026). Las reglas de la opción recomendada y de la marca `[reversible]` están en el bloque `panel:piloto` de arriba (RP296f).
 
 <!-- sala-kit:miembro:inicio -->
 ## La sala

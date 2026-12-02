@@ -30,8 +30,10 @@ test('rp296-a: the autopilot of a repo survives a save, and a value the panel do
   ] }] }));
   const repos = loadConfig().groups[0].repos;
   assert.deepEqual(repos[0].autopilot, { mode: 'auto-nowait', hold: ['public/'] });
-  assert.deepEqual(repos[1].autopilot, { mode: 'off', hold: ['public/'] });
-  assert.deepEqual(repos[2].autopilot, { mode: 'off', hold: ['public/'] });
+  // RP296f: a hold list nobody wrote stays unwritten; the autopilot still holds public/ (holdOf).
+  assert.deepEqual(repos[1].autopilot, { mode: 'off' });
+  assert.deepEqual(repos[2].autopilot, { mode: 'off' });
+  assert.deepEqual(ap.holdOf(repos[1].autopilot), ['public/']);
   assert.equal(repos[3].autopilot, undefined);
   saveConfig(loadConfig());
   assert.deepEqual(loadConfig().groups[0].repos[0].autopilot, { mode: 'auto-nowait', hold: ['public/'] });
@@ -251,9 +253,9 @@ test('rp296-n (abuse): the mode turned off while a pass reads GitHub or the road
 test('rp296-o: hold prefixes are written the Git way, and a repo with no hold holds public/', () => {
   const { cleanAutopilot } = require('../server/config.js');
   assert.deepEqual(cleanAutopilot({ mode: 'auto', hold: ['public\\', './public/', 'docs\\img\\'] }).hold, ['public/', 'docs/img/']);
-  assert.deepEqual(cleanAutopilot({ mode: 'auto' }).hold, ['public/']);
-  assert.deepEqual(cleanAutopilot('auto').hold, ['public/']);
-  assert.deepEqual(cleanAutopilot({ mode: 'auto', hold: [] }).hold, []);
+  assert.deepEqual(ap.holdOf(cleanAutopilot({ mode: 'auto' })), ['public/']);
+  assert.deepEqual(ap.holdOf(cleanAutopilot('auto')), ['public/']);
+  assert.deepEqual(ap.holdOf(cleanAutopilot({ mode: 'auto', hold: [] })), []);
 });
 
 test('rp296-p: autopilot-log.jsonl is ignored by Git, so the log never dirties the tree the autopilot needs clean', () => {
@@ -286,7 +288,7 @@ test('rp296-s (abuse): a hold list the panel cannot use is refused, never saved 
   assert.deepEqual(ap.setMode(id, 'auto', []).hold, []);
   // By hand: a non-empty list that cleans down to nothing holds public/.
   const { cleanAutopilot } = require('../server/config.js');
-  assert.deepEqual(cleanAutopilot({ mode: 'auto', hold: [7, 'C:/x'] }).hold, ['public/']);
+  assert.deepEqual(ap.holdOf(cleanAutopilot({ mode: 'auto', hold: [7, 'C:/x'] })), ['public/']);
 });
 
 test('rp296-t: hold matches without case (Public/ holds public/) and zona-crítica is high risk', () => {

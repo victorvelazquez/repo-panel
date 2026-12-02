@@ -10,7 +10,7 @@ const { HttpError } = require('./errors.js');
 const { firstLine, withContext, withPriority, singleFlight, stats, git, gh } = require('./exec.js');
 const { createPerf } = require('./perf.js');
 const { fetchRepo } = require('./fetcher.js');
-const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot } = require('./config.js');
+const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot, holdOf } = require('./config.js');
 const { resolveRuntime, handshake } = require('./piruntime.js');
 const { localState, diffText } = require('./local.js');
 const { listFiles, readFile, readImage } = require('./files.js');
@@ -20,7 +20,7 @@ const { roadmapState } = require('./roadmap.js');
 const { addRepo, removeRepo, setSnoozed, setDismissed, scanFolder } = require('./repos.js');
 const { piSend, rpcPiStatus, sendLock } = require('./pi.js');
 const { readState } = require('./state.js');
-const { requirementsFor, prerequisites } = require('./requirements.js');
+const { requirementsFor, autopilotRequirementsFor, prerequisites } = require('./requirements.js');
 const { roomsState, createRoom, removeRoom, assignRoom } = require('./rooms.js');
 const { queueFor, conformityFor } = require('./queue.js');
 const { summaryFor } = require('./summary.js');
@@ -40,7 +40,7 @@ const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
-const { createAutopilot, setMode } = require('./autopilot.js'); // RP296
+const { createAutopilot, setModeChecked } = require('./autopilot.js'); // RP296
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -211,10 +211,14 @@ const routes = {
   // RP280: a merged PR leaves GET /api/attention at once: its key (from the cached list of that repo) is remembered until the store reads GitHub again.
   'POST /api/merge': (q, b, d) => mergeAndMark(d, findRepo(b.id), Number(b.number), b.method, !!b.deleteBranch),
   // RP296: the autopilot of every configured repo (mode, hold and where its run is), and the mode of one repo; sending the mode again clears a pause.
-  'GET /api/autopilot': (q, b, d) => ({ repos: Object.fromEntries(loadConfig().groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); return [id, { ...(r.autopilot || cleanAutopilot()), ...d.autopilot.status(id) }]; })) }),
-  'POST /api/autopilot': (q, b, d) => {
+  // RP296f: `hold` is what the autopilot holds (public/ until the person writes a list) and `holdChosen` whether they did.
+  'GET /api/autopilot': (q, b, d) => ({ repos: Object.fromEntries(loadConfig().groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); const a = r.autopilot || cleanAutopilot(); return [id, { ...a, hold: holdOf(a), holdChosen: Array.isArray(a.hold), ...d.autopilot.status(id) }]; })) }),
+  // RP296f: what one repo needs before its autopilot turns on ({ ready, missing, results, summary }).
+  'GET /api/autopilot/requirements': (q, b, d) => d.autopilotReady(findRepo(q.id)),
+  // RP296f: turning the autopilot on in a repo that does not meet its requirements is refused with 409; off always works.
+  'POST /api/autopilot': async (q, b, d) => {
     const id = b && b.id;
-    const autopilot = setMode(id, b && b.mode, b && b.hold);
+    const autopilot = await setModeChecked(id, b && b.mode, b && b.hold, d.autopilotReady);
     d.autopilot.reset(id);
     return { autopilot, ...d.autopilot.status(id) };
   },
@@ -374,8 +378,10 @@ function createServer(port, deps = {}) {
   const pusher = push.createPusher({ store: push.createPushStore({ file: pushFile, now: deps.now }), post: deps.pushPost || push.post, now: deps.now, sub: () => { const r = remoteCfg(); return r ? `https://${r.host}` : undefined; } });
   deps.pusher = pusher;
   // RP296: started by server.js with the store, so a test server runs no timer; tests may inject their own.
+  if (!deps.autopilotReady) deps.autopilotReady = autopilotRequirementsFor; // RP296f
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
+      ready: (repo) => deps.autopilotReady(repo),
       repos: () => loadConfig().groups.flatMap((g) => g.repos).filter((r) => r.autopilot && r.autopilot.mode !== 'off').map((r) => ({ ...r, id: lib.repoId(r.path), name: path.basename(r.path) })),
       host: deps.rpcHost,
       send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),

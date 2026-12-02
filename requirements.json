@@ -2,6 +2,7 @@
   "version": 1,
   "padron": "1.4",
   "blocks": { "registro": "1.0", "ciclo": "1.0", "estado": "1.0", "tareas": "1.3", "entrega": "1.0" },
+  "autopilotBlocks": { "piloto": "1.0" },
   "requirements": [
     {
       "id": "base-branch",
@@ -167,6 +168,40 @@
         ]
       },
       "remedy": "Give the link map one markdown heading for each of: Proyectos, Contratos, Dependencias, Cola (de órdenes) and (último) barrido."
+    }
+  ],
+  "autopilotRequirements": [
+    {
+      "id": "roadmap-table",
+      "title": "Roadmap units table without errors",
+      "category": "verificable",
+      "level": "required",
+      "check": { "type": "roadmap-table", "file": "roadmap" },
+      "remedy": "Fix the units table in the roadmap so it has no errors (required columns, one-word states, unique IDs): rename any header that does not match so the table has exactly `ID`, `Entrega`, `Depende de` and `Estado` (a column called `Unidad` or `Dependencias` is not recognised); the panel's Conformity drawer lists the problems. If the repo already tracks tasks in another path or format, migrate them into this table instead of keeping a second system (requirements/INSTALL.md step 7)."
+    },
+    {
+      "id": "entrega-block",
+      "title": "Panel 'entrega' block in AGENTS.md",
+      "category": "verificable",
+      "level": "required",
+      "check": { "type": "block", "file": "agents", "name": "entrega", "namespace": "panel" },
+      "remedy": "Add the panel 'entrega' block to AGENTS.md exactly as in requirements/blocks/entrega.md, between its opening and closing markers (a block already there with an older version is replaced where it stands), and remove from AGENTS.md every instruction about branches, commits and pull requests for day-to-day work (requirements/INSTALL.md step 8): the new mechanism replaces them. Nothing commits but /flow-commit."
+    },
+    {
+      "id": "piloto-block",
+      "title": "Panel 'piloto' block in AGENTS.md",
+      "category": "verificable",
+      "level": "required",
+      "check": { "type": "block", "file": "agents", "name": "piloto", "namespace": "panel" },
+      "remedy": "Add the panel 'piloto' block to AGENTS.md exactly as in requirements/blocks/piloto.md, between its opening and closing markers, right after the panel 'entrega' block (a block already there with an older version is replaced where it stands). If AGENTS.md already says how questions with options are asked and the block contradicts it, stop, quote both rules and ask the user which one wins."
+    },
+    {
+      "id": "autopilot-hold",
+      "title": "Hold list chosen by the person",
+      "category": "verificable",
+      "level": "recommended",
+      "check": { "type": "autopilot-hold" },
+      "remedy": "Do not choose it: the person picks, in the panel, the paths whose pull requests the autopilot must leave open for them to approve by looking (the screens, for example public/). Until they do, the autopilot holds public/."
     }
   ]
 }
