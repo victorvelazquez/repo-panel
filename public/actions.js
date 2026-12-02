@@ -104,6 +104,14 @@ const ACTIONS = {
   'changes-file': (el) => { const p = el.dataset.path || ''; if (!p) { draw(); return; } S.chat.dfile = p; S.chat.ffile = ''; if (narrowOn()) { loadChanges(); showDetail('diff'); } else setChatTab('diff'); }, // RP130: the viewer tab is ONE, a diff or a file; RP196: under 760 px it is the detail screen of the column
   'diff-split': () => setPref('split', !S.prefs.split), // RP66c: the side-by-side diff on or off, kept with the other preferences
   'md-source': (el) => setPref('mdSource', el.dataset.v === 'source'), // RP269: a Markdown file rendered or as its source, remembered for the next one
+  // RP296b: the mode of the autopilot of the open chat's repo; sending a mode again clears a pause.
+  'autopilot-set': async (el) => {
+    const id = S.chat.id; const mode = el.dataset.mode;
+    if (!id || S.apBusy[id]) return;
+    S.apBusy[id] = true; draw();
+    try { const r = await api('/api/autopilot', { id, mode }); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); }
+    delete S.apBusy[id]; draw();
+  },
   'ch-menu': () => { S.chat.menu = !S.chat.menu; S.chat.menuFocus = S.chat.menu ? 'item' : 'btn'; draw(); }, // RP195: the ⋮ menu of the head of the chat
   'detail-close': () => { S.chat.detail = ''; draw(); }, // RP196: the arrow of the detail screen of the column: back to its list
   'diff-close': () => { S.chat.dfile = ''; S.chat.ffile = ''; if (S.chat.tab === 'diff' || S.chat.tab === 'file') S.chat.tab = 'chat'; draw(); },
@@ -548,6 +556,15 @@ const ACTIONS = {
 
 // RP62 (S61, S77): the Claude usage bar. A request that fails, or an answer without a boolean `available` (api() turns a broken body into
 // { error }), changes nothing: the last painted value stays, with no toast; before the first good answer the bar stays hidden.
+// RP296b: the autopilot of every repo; a failed read keeps what was known.
+async function loadAutopilot() {
+  let a;
+  try { a = await api('/api/autopilot'); } catch { return; }
+  if (!a || !a.repos || typeof a.repos !== 'object') return;
+  const before = JSON.stringify(S.autopilot);
+  S.autopilot = a.repos;
+  if (JSON.stringify(S.autopilot) !== before) draw();
+}
 async function loadUsage() {
   let u;
   try { u = await api('/api/usage'); } catch { return; }
