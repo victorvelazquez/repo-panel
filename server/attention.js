@@ -16,7 +16,7 @@ const EXPECTED_MODE = 'super-yolo'; // the default; F2: pi.permissionMode of con
 // F2: the panel never sets a mode (RP237); the person sets the default once and a session takes it when it starts again.
 const fixFor = (mode) => `Set the default permission mode to ${mode} in a terminal, then restart this session`;
 // The order a director attends to them (the strategy's round): questions, green PRs, idle lanes with their next step, then the rest.
-const ORDER = ['asking', 'queue-lost', 'pr-green', 'turn-failed', 'waiting', 'idle-no-order', 'session-limit', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
+const ORDER = ['asking', 'queue-lost', 'pr-green', 'turn-failed', 'waiting', 'idle-no-order', 'session-start-failed', 'session-limit', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
 
 // `scrub` runs on the raw text, before redact and the cut: a secret cut in half would no longer be found whole.
 const cutWith = (scrub) => (s, n = TEXT_MAX) => redact(scrub(String(s == null ? '' : s))).slice(0, n);
@@ -70,6 +70,8 @@ function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, sno
       if (next) items.push({ kind: 'waiting', ...who, next, since: isoOf(s.since) });
       else if (Number.isFinite(s.since) && now - s.since > IDLE_MS) items.push({ kind: 'idle-no-order', ...who, since: isoOf(s.since) });
     }
+    // RP283: a start that never came up; its cause is 'timeout', a category of the closed list or null.
+    if (s.state === 'closed' && s.startFailed) items.push({ kind: 'session-start-failed', ...who, cause: s.startFailed.cause ? cut(s.startFailed.cause) : null, since: isoOf(s.startFailed.at) });
     if (s.state === 'closed' && s.ended && !limit) items.push({ kind: 'session-dead', ...who, cause: s.ended.cause ? cut(s.ended.cause) : null, since: isoOf(s.ended.at) });
     if (s.state !== 'closed' && s.mode && s.mode !== expectedMode) items.push({ kind: 'mode-not-super-yolo', ...who, mode: cut(s.mode), expected: expectedMode, fix: fixFor(expectedMode) });
   }
@@ -125,7 +127,7 @@ function createMergedMemo(ttlMs = MERGED_HIDE_MS) {
 const CLOSED = { state: 'closed', since: null, mode: null, ended: null, dialogs: [] };
 
 // Gathers the input of buildAttention for one request. Scope: the members of ?room= plus cfg.attentionRepos (F1b: a repo outside the room, such as
-// repo-panel, joins the director's round), else cfg.attentionRepos, else the repos with an open (or dead) session.
+// repo-panel, joins the director's round), else cfg.attentionRepos, else the repos with an open (or dead, or failed to start) session.
 function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
   const all = cfg.groups.flatMap((g) => g.repos).map((r) => ({ id: repoId(r.path), name: r.name || path.basename(r.path) }));
   const sessionOf = (id) => {
@@ -138,7 +140,7 @@ function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
     if (!found) throw new HttpError(404, 'Unknown room');
     ids = new Set([...found.repos, ...listed]);
   } else if (listed.length) ids = new Set(listed);
-  else ids = new Set(all.filter((r) => { const s = sessionOf(r.id); return s.state !== 'closed' || !!s.ended || !!(s.queued && s.queued.length); }).map((r) => r.id));
+  else ids = new Set(all.filter((r) => { const s = sessionOf(r.id); return s.state !== 'closed' || !!s.ended || !!s.startFailed || !!(s.queued && s.queued.length); }).map((r) => r.id));
   const repos = [];
   const sessions = {};
   const prs = {};

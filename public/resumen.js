@@ -445,6 +445,42 @@
     return `<span class="mem mode ${cls}" title="${esc(title)}" aria-label="${esc(title)}"><i class="mem-ic" aria-hidden="true">⚡</i> <span class="mem-word">${r.mode}</span></span>`;
   };
 
+  // RP296b: what the page says about the autopilot of a repo, from GET /api/autopilot ({ mode, phase, unit, pr, paused, parked }). Anything but auto or auto-nowait is off and says nothing.
+  const AUTOPILOT_MODES = [['off', 'Manual'], ['auto', 'Auto'], ['auto-nowait', 'Auto, no wait']];
+  const AUTOPILOT_REASONS = {
+    'not-on-clean-base': 'the tree is not clean on the base branch', 'no-roadmap': 'docs/ROADMAP.md cannot be read', 'no-row': 'no row is ready',
+    'pr-not-open': 'the PR is not open', 'ci-failed-twice': 'the CI failed twice', 'not-mergeable': 'the PR cannot be merged', 'merge-failed': 'the merge failed',
+    'send-failed': 'a command could not be sent', 'not-confirmed': 'the session did not take the command', 'not-ready-to-commit': 'the task did not end ready to commit',
+    'no-pr': 'no PR was found for the row', 'turn-failed': 'the turn failed', 'turn-limit': 'the session hit the usage limit', error: 'an error',
+  };
+  function autopilotView(a) {
+    const x = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+    const known = AUTOPILOT_MODES.find(([m]) => m !== 'off' && m === x.mode);
+    if (!known) return { mode: 'off', on: false, paused: false, label: 'Manual', line: '' };
+    const [mode, label] = known;
+    const unit = typeof x.unit === 'string' && x.unit ? x.unit : '';
+    const pr = Number.isSafeInteger(x.pr) && x.pr > 0 ? x.pr : 0;
+    const of = unit ? ` (${unit})` : '';
+    if (typeof x.paused === 'string' && x.paused) {
+      const why = Object.hasOwn(AUTOPILOT_REASONS, x.paused) ? AUTOPILOT_REASONS[x.paused] : x.paused;
+      return { mode, on: true, paused: true, label, line: `Autopilot paused: ${why}${of}. Choose a mode again to resume` };
+    }
+    const doing = {
+      pick: 'picking the next row', next: unit ? `working on ${unit}` : 'working', ship: unit ? `delivering ${unit}` : 'delivering',
+      ci: pr ? `waiting for the CI of #${pr}${of}` : 'waiting for the CI', fix: pr ? `fixing the CI of #${pr}${of}` : 'fixing the CI', base: 'back to the base branch',
+    };
+    const n = Array.isArray(x.parked) ? x.parked.length : 0;
+    const left = n ? ` · ${n} ${n === 1 ? 'PR' : 'PRs'} left open for you` : '';
+    return { mode, on: true, paused: false, label, line: `Autopilot ${label}: ${Object.hasOwn(doing, x.phase) ? doing[x.phase] : 'starting'}${left}` };
+  }
+  // RP296b: the switch of the chat head (Manual, Auto, Auto, no wait); choosing a mode again clears a pause.
+  function autopilotSwitchHtml(a, busy = false) {
+    const v = autopilotView(a);
+    const btns = AUTOPILOT_MODES.map(([m, label]) => `<button type="button" class="ap-opt" data-act="autopilot-set" data-mode="${m}" aria-pressed="${v.mode === m}"${busy ? ' disabled' : ''}>${label}</button>`).join('');
+    const tip = v.line || 'Autopilot off: every step waits for you';
+    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}</span>`;
+  }
+
   // RP139: the share of the context window the session uses, as a chip next to the memory one. c.rpc.ctx holds three validated numbers (V.rpcWithContext); unknown (null) reads `ctx —`, never 0.
   // Quiet below 70%, warning from 70%, strong warning from 90%: icon + number + words in the help, never colour alone. Nothing is drawn while the session is closed or starting, or before the first reading.
   const kTokens = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
@@ -599,14 +635,15 @@
     const backBtn = `<button type="button" class="ch-back" data-act="chat-back" aria-label="Back to the list of repos" title="Back to the list">${svgIcon('<path d="M10 3L5 8l5 5"/>', 20)}</button>`;
     const closeBtn = '<button type="button" class="x" data-act="chat-close" aria-label="Close the chat" title="Close the chat (Esc)">✕</button>';
     const tabsHtml = `<div class="ch-tabs" role="tablist" aria-label="Panel">${tabs}${dtab}</div>`;
+    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true) : ''; // RP296b
     if (narrow) {
       // RP198: ONE block of a fixed 57 px: the arrow, the central block (two rows, ONE button that opens Repo) and the actions (the panel button, the ⋮)
       const br = st.branch ? `<span class="ch-br" title="${esc(st.branch)}">${ICON_TAB.status}<span class="ch-brn">${esc(st.branch)}</span></span>` : '';
       const info = phoneInfoHtml(ctx.session, ctx.ci, st.ahead);
-      return `<div class="ch-row ch-phone">${backBtn}<button type="button" class="ch-mid" data-act="zone-set" data-zone="repo" aria-label="${esc(st.label)}" title="Open the repo"><span class="ch-l1">${nameB}${br}</span>${info}</button><span class="ch-acts">${repoBtn}${ctx.menu ? chatMenuHtml(ctx.menu) : ''}${closeBtn}</span></div>${tabsHtml}`;
+      return `<div class="ch-row ch-phone">${backBtn}<button type="button" class="ch-mid" data-act="zone-set" data-zone="repo" aria-label="${esc(st.label)}" title="Open the repo"><span class="ch-l1">${nameB}${br}</span>${info}</button><span class="ch-acts">${repoBtn}${ctx.menu ? chatMenuHtml(ctx.menu) : ''}${closeBtn}</span></div>${apHtml ? `<div class="ch-ap">${apHtml}</div>` : ''}${tabsHtml}`;
     }
     const chips = ctx.session ? headChipsHtml(ctx.session, ctx.ci) : ''; // RP197: the context, and what is wrong, in the head
-    return `<div class="ch-row">${backBtn}${nameB}${chips ? `<span class="ch-chips">${chips}</span>` : ""}${ctx.menu ? chatMenuHtml(ctx.menu) : ""}${repoBtn}${closeBtn}</div>${tabsHtml}`;
+    return `<div class="ch-row">${backBtn}${nameB}${chips ? `<span class="ch-chips">${chips}</span>` : ""}${apHtml}${ctx.menu ? chatMenuHtml(ctx.menu) : ""}${repoBtn}${closeBtn}</div>${tabsHtml}`;
   }
 
   // The Notes tab (RP93b, S8): the notepad of a repo (`.panel/notas.md`), one textarea and a status line apart so the page can repaint the status without touching the text.
@@ -1676,5 +1713,5 @@
     return `${ctx.failed ? '<div class="rs-note" role="status">⚠ Summary unavailable: showing the last data we have.</div>' : ''}<div class="rs-list">${body}</div>`;
   }
 
-  return { fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  return { autopilotView, autopilotSwitchHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));

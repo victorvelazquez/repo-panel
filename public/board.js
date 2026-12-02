@@ -262,6 +262,13 @@ function roadmapBlock(r) {
 }
 
 // Clean repos have nothing to do, so they collapse to a single line.
+// RP296b: whether the autopilot of the repo is on or paused, and why; nothing while it is off.
+function autopilotRow(r) {
+  if (!R) return '';
+  const v = R.autopilotView(S.autopilot[r.id]);
+  return v.on ? `<div class="ap-row${v.paused ? ' paused' : ''}" title="${esc(v.line)}">${v.paused ? '⏸' : '⟳'} ${esc(v.line)}</div>` : '';
+}
+
 function cleanRow(r) {
   const { l, p } = info(r);
   const behind = l.behind ? `<span class="behind" title="${l.behind} commit${l.behind === 1 ? '' : 's'} behind the remote — time to pull">↓${l.behind}</span>` : '';
@@ -336,7 +343,7 @@ function repoCard(r, attn = false, verdict = null) {
       reqWarn(r),
     ],
     branch: { text: branchLabel(l), title: l.branch || '' },
-    between: [stateRow(r), roadmapBlock(r)],
+    between: [stateRow(r), autopilotRow(r), roadmapBlock(r)],
     chips: chips.join(''),
     after: [
       l.error ? `<div class="err">${esc(l.error)}</div>` : '',

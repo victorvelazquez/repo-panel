@@ -7,10 +7,10 @@ const crypto = require('node:crypto');
 const lib = require('../lib.js');
 const view = require('../public/view.js');
 const { HttpError } = require('./errors.js');
-const { firstLine, withContext, withPriority, singleFlight, stats } = require('./exec.js');
+const { firstLine, withContext, withPriority, singleFlight, stats, git, gh } = require('./exec.js');
 const { createPerf } = require('./perf.js');
 const { fetchRepo } = require('./fetcher.js');
-const { loadConfig, saveConfig, findRepo, roomIssues } = require('./config.js');
+const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot } = require('./config.js');
 const { resolveRuntime, handshake } = require('./piruntime.js');
 const { localState, diffText } = require('./local.js');
 const { listFiles, readFile, readImage } = require('./files.js');
@@ -40,6 +40,8 @@ const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
+const { createAutopilot, setMode } = require('./autopilot.js'); // RP296
+const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
 const TOKEN = crypto.randomBytes(24).toString('hex');
@@ -59,6 +61,35 @@ const lastAgentItem = (id, base) => { const items = chatState(id, undefined, 5, 
 // RP282: until when (ms) the usage limit named by the last failed turn of a repo holds, or null; the host holds its saved queue until then.
 const limitUntil = (id, base) => { const l = limitOf(lastAgentItem(id, base), Date.now(), 60000); return l ? l.resetsAt : null; }; // through the host's minute after the reset
 const query = (u) => Object.fromEntries(new URL(u, 'http://x').searchParams);
+
+// RP280: a merged PR leaves GET /api/attention at once: its key (from the cached list of that repo) is remembered until the store reads GitHub again.
+// RP296: the autopilot merges through here too.
+async function mergeAndMark(d, repo, number, method, deleteBranch) {
+  const out = await (d.mergePr || mergePr)(repo, number, method, deleteBranch);
+  let cached = null;
+  try { cached = d.summaryStore && typeof d.summaryStore.cachedOf === 'function' ? d.summaryStore.cachedOf(repo.id) : null; } catch { cached = null; }
+  const p = cached && Array.isArray(cached.prs) ? cached.prs.find((x) => x.number === number) : null;
+  if (p) d.mergedPrs.mark(prKey(p), Date.now());
+  return out;
+}
+
+// RP296: the branch and cleanliness of a repo's working tree for the autopilot; the panel's own `.panel/` never counts as a change.
+async function treeOf(repo) {
+  const [cur, st, base] = await Promise.all([git(repo.path, ['symbolic-ref', '--short', '-q', 'HEAD']), git(repo.path, ['status', '--porcelain']), baseBranchOf(repo)]);
+  if (cur.code !== 0 || st.code !== 0) return null;
+  const dirty = st.stdout.split('\n').map((l) => l.slice(3).replace(/^"/, '')).some((p) => p && !p.startsWith('.panel/'));
+  return { current: cur.stdout.trim(), base, dirty };
+}
+
+// RP296: the files a PR changes, for the autopilot's `hold` rule; a failure throws, so the PR is never merged on a guess.
+async function prFilesOf(repo, number) {
+  const r = await gh(repo.path, ['pr', 'view', String(number), '--json', 'files'], { timeout: 20000 });
+  if (r.code !== 0) throw new Error('gh pr view failed');
+  const files = JSON.parse(r.stdout).files;
+  // gh gives at most the first 100 files: a list that long may hide a held one, so it is never read as complete.
+  if (!Array.isArray(files) || files.length >= 100) throw new Error('gh pr view gave no complete list of files');
+  return files.map((f) => f.path);
+}
 
 // What the page may know of the runtimes: ids, labels, versions and state; never a command or a folder.
 const piState = (r) => ({
@@ -178,15 +209,14 @@ const routes = {
     return { ok: true };
   },
   // RP280: a merged PR leaves GET /api/attention at once: its key (from the cached list of that repo) is remembered until the store reads GitHub again.
-  'POST /api/merge': async (q, b, d) => {
-    const repo = findRepo(b.id);
-    const number = Number(b.number);
-    const out = await (d.mergePr || mergePr)(repo, number, b.method, !!b.deleteBranch);
-    let cached = null;
-    try { cached = d.summaryStore && typeof d.summaryStore.cachedOf === 'function' ? d.summaryStore.cachedOf(repo.id) : null; } catch { cached = null; }
-    const p = cached && Array.isArray(cached.prs) ? cached.prs.find((x) => x.number === number) : null;
-    if (p) d.mergedPrs.mark(prKey(p), Date.now());
-    return out;
+  'POST /api/merge': (q, b, d) => mergeAndMark(d, findRepo(b.id), Number(b.number), b.method, !!b.deleteBranch),
+  // RP296: the autopilot of every configured repo (mode, hold and where its run is), and the mode of one repo; sending the mode again clears a pause.
+  'GET /api/autopilot': (q, b, d) => ({ repos: Object.fromEntries(loadConfig().groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); return [id, { ...(r.autopilot || cleanAutopilot()), ...d.autopilot.status(id) }]; })) }),
+  'POST /api/autopilot': (q, b, d) => {
+    const id = b && b.id;
+    const autopilot = setMode(id, b && b.mode, b && b.hold);
+    d.autopilot.reset(id);
+    return { autopilot, ...d.autopilot.status(id) };
   },
   'POST /api/rerun': (q, b) => rerunFailed(findRepo(b.id), Number(b.number)),
   'POST /api/snooze': (q, b) => setSnoozed(b.id, Number(b.number), !!b.on, !!b.wasReady),
@@ -343,6 +373,21 @@ function createServer(port, deps = {}) {
   const pushFile = path.join(configDir, 'push.json');
   const pusher = push.createPusher({ store: push.createPushStore({ file: pushFile, now: deps.now }), post: deps.pushPost || push.post, now: deps.now, sub: () => { const r = remoteCfg(); return r ? `https://${r.host}` : undefined; } });
   deps.pusher = pusher;
+  // RP296: started by server.js with the store, so a test server runs no timer; tests may inject their own.
+  if (!deps.autopilot) {
+    deps.autopilot = createAutopilot({
+      repos: () => loadConfig().groups.flatMap((g) => g.repos).filter((r) => r.autopilot && r.autopilot.mode !== 'off').map((r) => ({ ...r, id: lib.repoId(r.path), name: path.basename(r.path) })),
+      host: deps.rpcHost,
+      send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),
+      tree: treeOf,
+      roadmap: roadmapState,
+      panelState: (repo) => readState(repo),
+      prs: (repo) => (deps.prs || prState)(repo),
+      prFiles: prFilesOf,
+      merge: (repo, number) => mergeAndMark(deps, repo, number, 'squash', true),
+      notify: (id, n) => { const notice = { ...n, at: new Date().toISOString() }; hub.emit('notify', id, notice); pusher.notify(id, notice); },
+    });
+  }
   const notifier = deps.summaryStore ? createNotifier({ store: deps.summaryStore, hub, hasSubscribers: () => pusher.store.count() > 0, onNotice: (id, n) => { pusher.notify(id, n); } }) : null;
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url.split('?')[0] === '/api/events') return openStream(req, res);
@@ -424,6 +469,7 @@ function createServer(port, deps = {}) {
   // RP238: the callback waits for the pi sessions too (each one gets its grace to exit by itself).
   server.close = (cb) => {
     if (notifier) notifier.stop();
+    deps.autopilot.stop();
     hub.closeAll();
     const gone = Promise.resolve(deps.rpcHost.closeAll({ final: true })).catch(() => {});
     if (deps.summaryStore) deps.summaryStore.stop();
@@ -433,6 +479,7 @@ function createServer(port, deps = {}) {
   server.rpcHost = deps.rpcHost;
   server.summaryStore = deps.summaryStore;
   server.notifier = notifier;
+  server.autopilot = deps.autopilot;
   server.pusher = pusher;
   return server;
 }

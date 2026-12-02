@@ -1116,3 +1116,16 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .att-x { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 1; font-size: 15px; background: rgba(0, 0, 0, .65); color: #fff; border: 0; }
 .c-attach { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .c-attach:hover { color: var(--text); }
+/* RP296b: the autopilot switch of the chat head (Manual, Auto, Auto, no wait) and its line on the repo card */
+.ap-switch { display: inline-flex; align-items: center; flex: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12px; }
+.ap-switch .ap-tag { padding: 0 6px; color: var(--muted); }
+.ap-switch.paused { border-color: #53410f; }
+.ap-switch.paused .ap-tag { color: var(--yellow); }
+.ap-opt { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 8px; background: transparent; color: var(--muted); white-space: nowrap; }
+.ap-opt[aria-pressed="true"] { background: var(--panel2); color: var(--text); font-weight: 600; }
+.ap-opt[aria-pressed="true"][data-mode="auto"], .ap-opt[aria-pressed="true"][data-mode="auto-nowait"] { color: var(--blue); }
+.ch-ap { display: flex; padding: 0 14px 6px; }
+.ch-ap .ap-switch { flex: 1 1 auto; }
+.ch-ap .ap-opt { flex: 1 1 0; min-height: 32px; }
+.ap-row { margin: 4px 0; font-size: 12px; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-row.paused { color: var(--yellow); }
