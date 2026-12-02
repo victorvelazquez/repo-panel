@@ -96,12 +96,23 @@ const appendLog = (entry) => { try { fs.appendFileSync(logFile(), `${JSON.string
 // The fields of the picked row that /flow-next carries to the session (RP296e).
 const rowOf = (r) => ({ id: r.id, entrega: String(r.entrega ?? ''), resultadoVisible: String(r.resultadoVisible ?? ''), notas: String(r.notas ?? ''), ficha: String(r.ficha ?? '') });
 
-const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, question: null, parked: [] });
+const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, question: null, parked: [], usageUntil: null });
+
+// RP296d (S14): the usage of GET /api/usage (RP62). While its 5 h window is at USAGE_HOLD % or more and not reset yet, the reset time (ms); else null.
+// Anything unknown (no file, no window, no percent, bad numbers, a reset further than the window itself) holds nothing: the autopilot behaves as before.
+// readUsage rounds the percent, so 89.5 already holds.
+const USAGE_HOLD = 90;
+const USAGE_WINDOW_MS = 5 * 60 * 60 * 1000;
+function usageHold(u, now) {
+  const w = u && u.available === true ? u.five : null;
+  if (!w || w.expired === true || typeof w.percent !== 'number' || !(w.percent >= USAGE_HOLD)) return null;
+  return Number.isFinite(w.resetAt) && w.resetAt > now && w.resetAt - now <= USAGE_WINDOW_MS ? w.resetAt : null;
+}
 
 // deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew, attentionOf, answer }, send(repo, key, { unit, pr, row }), ready(repo) -> { ready } (RP296f;
 // absent: not asked), tree(repo) -> { current, base, dirty },
 // roadmap(repo) -> { available, rows, derived }, panelState(repo) -> { state }, prs(repo) -> { prs }, prFiles(repo, n) -> [path], merge(repo, n),
-// notify(id, notice), log(entry), now(); setTimer/clearTimer for start().
+// notify(id, notice), log(entry), now(); usage() -> the shape of readUsage (RP296d; absent: never holds); setTimer/clearTimer for start().
 function createAutopilot(deps) {
   const now = deps.now || Date.now;
   const log = deps.log || appendLog;
@@ -136,7 +147,23 @@ function createAutopilot(deps) {
     return true;
   }
 
+  // RP296d: true while the usage window holds a new task or a new delivery back. A wait, not a pause: it goes on by itself at the reset.
+  async function usageHeld(repo, run) {
+    if (!deps.usage) return false;
+    const u = await Promise.resolve().then(() => deps.usage(repo)).catch(() => null);
+    if (!live(repo, run)) return true; // turned off or reset during the read: this pass acts and logs for nobody
+    const until = usageHold(u, now());
+    if (until !== null) {
+      if (run.usageUntil === null) record(repo, 'usage-wait', { unit: run.unit, phase: run.phase, percent: u.five.percent, resetsAt: new Date(until).toISOString() });
+      run.usageUntil = until;
+      return true;
+    }
+    if (run.usageUntil !== null) { run.usageUntil = null; record(repo, 'usage-resume', { unit: run.unit, phase: run.phase }); }
+    return false;
+  }
+
   async function pick(repo, run) {
+    if (await usageHeld(repo, run)) return undefined;
     if (deps.ready) {
       const r = await Promise.resolve().then(() => deps.ready(repo)).catch(() => null);
       if (!r || r.ready !== true) return pause(repo, run, 'requirements');
@@ -240,6 +267,7 @@ function createAutopilot(deps) {
       // Only a state written after the order counts: a ready-to-commit left from before is not this turn's.
       const ps = await deps.panelState(repo);
       if (!ps || ps.state !== 'ready-to-commit' || !(Date.parse(ps.at) >= run.sentAt)) pause(repo, run, 'not-ready-to-commit');
+      else if (await usageHeld(repo, run)) return;
       else if (await send(repo, run, 'flow-ship')) run.phase = 'ship';
     } else if (run.phase === 'fix') {
       if (await send(repo, run, 'flow-ship')) run.phase = 'ship';
@@ -268,7 +296,8 @@ function createAutopilot(deps) {
 
   function status(id) {
     const run = runs.get(id);
-    return run ? { phase: run.phase, unit: run.unit, pr: run.pr, paused: run.paused, parked: [...run.parked] } : { phase: null, unit: null, pr: null, paused: null, parked: [] };
+    const usageUntil = run && run.usageUntil !== null ? new Date(run.usageUntil).toISOString() : null;
+    return run ? { phase: run.phase, unit: run.unit, pr: run.pr, paused: run.paused, parked: [...run.parked], usageUntil } : { phase: null, unit: null, pr: null, paused: null, parked: [], usageUntil };
   }
 
   const setTimer = deps.setTimer || setTimeout;
@@ -287,4 +316,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS };
+module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
