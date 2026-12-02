@@ -315,7 +315,8 @@ It **never answers a question or a consent**: while the session asks, it waits a
 - `GET /api/autopilot`: `{ repos: { <id>: { mode, hold, phase, unit, pr, paused, parked } } }`.
 - `POST /api/autopilot` `{ id, mode, hold? }`: saves the mode (`off`, `auto` or `auto-nowait`; anything else is a 400) and restarts the run, clearing a pause. Without `hold`, the saved one is kept. `hold` prefixes are Git paths (`public\` and `./public/` are saved as `public/`); `Public/` holds `public/` too (no case). An entry that is not a relative path of the repo (`C:/x`, `../x`, a number, an empty text) is a 400 and nothing is saved. A repo with no `hold` holds `public/`, and so does a hand-written list whose entries are all unusable; only an explicit `[]` holds nothing.
 - Every step is appended to `autopilot-log.jsonl`, next to `config.json` (the report of RP297 reads it).
-- In this part `auto` and `auto-nowait` behave the same; they differ once the autopilot answers reversible questions (RP296c). The switch on screen is RP296b.
+- In this part `auto` and `auto-nowait` behave the same; they differ once the autopilot answers reversible questions (RP296c).
+- On screen (RP296b): the chat head carries the switch (Manual, Auto, Auto, no wait) of the open repo, on its own row on a phone; choosing a mode sends `POST /api/autopilot`, so choosing it again clears a pause. While the autopilot is on, the repo card says what it is doing (the phase, the row and the PR) or that it is paused and why, and how many PRs it left open for you. The page reads `GET /api/autopilot` every 5 s while it is visible.
 
 ## Merge behaviour
 

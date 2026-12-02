@@ -27,6 +27,7 @@ const S = {
   // F4: since when each read of the page keeps failing (null while it answers), and what the server said of its Summary (null = unknown).
   failSince: { summary: null, board: null }, serverOk: null,
   groups: [], local: {}, prs: {}, roadmap: {}, rmOpen: {}, loading: {}, busy: {},
+  autopilot: {}, apBusy: {}, // RP296b: GET /api/autopilot by repo id, and the repos whose mode is being sent
   snoozed: new Set(), keepSnoozed: new Set(), snoozedOpen: {}, onlyProblems: false,
   dismissed: new Set(), menu: null, reqPassOpen: {},
   group: '', q: '', queue: [], queueKey: '', queueSeq: 0,
@@ -195,6 +196,8 @@ if (typeof addEventListener === 'function') {
   addEventListener('online', comeBack);
 }
 setInterval(() => { if (!document.hidden) loadUsage(); }, 30000);
+setInterval(() => { if (!document.hidden) loadAutopilot(); }, 5000); // RP296b: the run moves every 5 s on the server
+loadAutopilot();
 // RP96: Escape on the focused usage element closes its popover (the focus leaves it).
 document.addEventListener('keydown', (e) => { const el = $('#usage'); if (e.key === 'Escape' && el && document.activeElement === el && el.blur) el.blur(); });
 loadUsage();
