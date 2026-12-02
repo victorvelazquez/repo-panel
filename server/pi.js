@@ -73,8 +73,12 @@ async function fixPrOrderFor(repo, number, prs) {
   return fixPrOrder(pr);
 }
 
+// RP296: the roadmap ID /flow-next may carry (the autopilot picks the row): the ID grammar of the roadmap, one word, never an option or a second line.
+const UNIT_RE = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
+
 async function orderText(repo, key, requirements, extra) {
   if (key === FIX_PR) return fixPrOrderFor(repo, extra.pr, extra.prs);
+  if (extra.unit !== undefined) return `${lib.PI_COMMANDS[key]} ${extra.unit}`;
   if (key === PUT_IN_CONDITIONS) {
     const req = await requirements(repo);
     if (!req.available) throw new HttpError(409, 'The requirements could not be evaluated (is the base branch available?)');
@@ -92,10 +96,12 @@ const REFUSALS = { closed: 'The session is not started', starting: 'The session 
 
 // `extra` is { pr, prs, lock, jobs }: the PR number of fix-pr, the provider of the repo's open PRs (injectable for tests), the lock of sendLock (the HTTP
 // server always passes one; without it nothing is refused as a repeat) and the count of background jobs per repo id. `host` is the rpc host (status, prompt).
-async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null } = {}) {
+// `unit` (RP296) is the roadmap ID of /flow-next only.
+async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null, unit } = {}) {
   if (typeof key !== 'string' || (key !== PUT_IN_CONDITIONS && key !== FIX_PR && !Object.hasOwn(lib.PI_COMMANDS, key))) throw new HttpError(400, 'Unknown command');
   if (key === FIX_PR && !(Number.isInteger(pr) && pr > 0)) throw new HttpError(400, 'fix-pr needs the pr number of an open pull request (a positive integer)');
-  const text = await orderText(repo, key, requirements, { pr, prs });
+  if (unit !== undefined && (key !== 'flow-next' || typeof unit !== 'string' || !UNIT_RE.test(unit))) throw new HttpError(400, 'Only flow-next takes a unit, and it must be a roadmap ID');
+  const text = await orderText(repo, key, requirements, { pr, prs, unit });
   // RP233: a fixed command the session did not load would reach the model as plain chat. An unknown list (null) blocks nothing.
   const name = lib.piCommandName(key);
   const loaded = name && typeof host.commandsOf === 'function' ? host.commandsOf(repo.id) : null;

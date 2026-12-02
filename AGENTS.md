@@ -137,6 +137,14 @@ En la zona crítica:
 - que la persona apruebe cada pantalla mirándola;
 - el CI en verde antes de fusionar.
 
+## Piloto automático
+
+Decisión de la persona (1 de diciembre de 2026, RP296). Prevalece sobre los bloques `entrega` y `ciclo` solo en esto:
+- Con el piloto automático prendido por la persona para este repo (`autopilot` en `config.json`: `auto` o `auto-nowait`), las órdenes `/flow-next`, `/flow-ship` y `/flow-base` que manda el servidor del panel cuentan como si las diera la persona.
+- Con el piloto prendido, el panel fusiona en nombre de la persona el PR de la tarea cuando el CI terminó en verde.
+- El piloto nunca fusiona el PR de una fila de zona crítica o de riesgo alto, ni uno que toque `public/`: esos quedan abiertos para la persona.
+- No cambia: el agente no commitea ni fusiona por su cuenta, y ningún permiso ni consentimiento se contesta solo.
+
 <!-- sala-kit:miembro:inicio -->
 ## La sala
 

@@ -8,7 +8,23 @@ const { HttpError } = require('./errors.js');
 const ROOT = path.join(__dirname, '..');
 const CONFIG_PATH = process.env.REPO_PANEL_CONFIG || path.join(ROOT, 'config.json');
 
-// Keeps per-repo settings ("base": the branch work is merged into; "roadmap": its plan file) across a save.
+// RP296: the autopilot of a repo, { mode, hold }. A mode the panel does not understand is off (it never turns on by a typo); `hold` keeps only
+// relative path prefixes (no absolute path, no `..`) whose PRs the autopilot leaves open for the person, written the Git way (`/`, no leading
+// `./` or `/`) so they match the paths of a PR. A repo with no hold list holds `public/` (the screens the person approves by looking), and so does
+// a list whose entries are all unusable: only an explicit `[]` holds nothing.
+const AUTOPILOT_MODES = ['off', 'auto', 'auto-nowait'];
+const DEFAULT_HOLD = ['public/'];
+const gitPath = (p) => (typeof p === 'string' ? p.replace(/\\/g, '/').replace(/^(\.\/|\/)+/, '') : p);
+const holdPath = (p) => typeof p === 'string' && p.length > 0 && p.length <= 200 && !/[\x00-\x1f]/.test(p) && !/^(\/|[A-Za-z]:)/.test(p) && !p.split('/').includes('..');
+function cleanAutopilot(v) {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const hold = Array.isArray(o.hold) ? [...new Set(o.hold.map(gitPath).filter(holdPath))] : [];
+  return { mode: AUTOPILOT_MODES.includes(o.mode) ? o.mode : 'off', hold: hold.length || (Array.isArray(o.hold) && !o.hold.length) ? hold : [...DEFAULT_HOLD] };
+}
+// The hold entries the panel cannot use (POST /api/autopilot refuses them instead of dropping them).
+const badHold = (list) => list.filter((p) => !holdPath(gitPath(p)));
+
+// Keeps per-repo settings ("base": the branch work is merged into; "roadmap": its plan file; "autopilot", RP296) across a save.
 function loadRepo(r) {
   if (typeof r === 'string') return { path: r };
   const roadmap = lib.safeRelPath(r.roadmap);
@@ -16,6 +32,7 @@ function loadRepo(r) {
     path: r.path,
     ...(typeof r.base === 'string' && r.base ? { base: r.base } : {}),
     ...(roadmap ? { roadmap } : {}),
+    ...(r.autopilot !== undefined ? { autopilot: cleanAutopilot(r.autopilot) } : {}),
   };
 }
 
@@ -202,4 +219,4 @@ function repoByPath(p) {
   return null;
 }
 
-module.exports = { loadConfig, saveConfig, findRepo, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };
+module.exports = { loadConfig, saveConfig, findRepo, cleanAutopilot, badHold, AUTOPILOT_MODES, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };
