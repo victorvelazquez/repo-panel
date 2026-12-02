@@ -142,7 +142,7 @@ You can also create `config.json` by hand; copy `config.example.json` as a start
 | `dismissed` | Optional list of repo ids whose "requirements missing" warning is hidden; written by the panel (`POST /api/dismiss` `{ id, on }`), invalid entries and duplicates ignored | none |
 | `sessions` | Optional map of the session the panel adopted, `{ "<repoId>" or "room:<name>": { "id", "name", "adoptedAt" } }`; written by `POST /api/sessions/adopt` and `/start`, cleared by `/release`; entries with an invalid id (only `A-Za-z0-9._-`, 1 to 80 characters) are ignored | none |
 | `rooms` | Optional list of rooms, `[{ "name", "path", "repos": [repoId] }]`; written by the panel's **+ Room** screen and the card menu, or by hand (see Rooms) | none |
-| `groups` | Named groups of repos (`{ "name", "repos": [{ "path", "base", "roadmap" }] }`); `base` and `roadmap` are optional | `[]` |
+| `groups` | Named groups of repos (`{ "name", "repos": [{ "path", "base", "roadmap", "autopilot" }] }`); `base`, `roadmap` and `autopilot` are optional (see Autopilot) | `[]` |
 
 `POST /api/queue` takes the per-repo facts from the browser (it does not rerun any git or gh command) and orders them: repos in `priority` first, then merge, branch, deliver and start, keeping board order within each kind. `POST /api/conformity` takes each repo's roadmap availability and problems and returns the repos that do not conform.
 
@@ -300,6 +300,22 @@ The data comes from a small file that an extension of the agent writes (`~/.gent
 - **A malformed URL answers 400** (and a wrong Host 403) and never takes the server down.
 - **Known limits.** The background lane has no aging: an endless chain of interactive requests would delay it (human clicks never do). With the default limit of 8 the wait of an interactive request for a process slot is about 0 ms.
 - **`scripts/measure-panel.js`.** `node scripts/measure-panel.js [--port 4398] [--json]` starts its own temporary panel on its own port (a copy of your config, no browser polling it) and times the Summary, each per-repo route, a full refresh and the wait of an interactive read during it. It only sends GET requests: it never runs an action or sends anything to a session.
+
+## Autopilot (RP296)
+
+A repo with `"autopilot": { "mode": "auto" | "auto-nowait", "hold": ["public/"] }` in its `groups` entry runs its delivery cycle without anyone typing. Every 5 s, when the repo's session is idle, the server (no model involved) sends the next step through the same guarded path as the chat buttons (`POST /api/pi`):
+
+1. On a clean base branch it picks the row: the first `Pendiente` row whose table dependencies are `Completada`, skipping rows with an open PR or branch, rows whose `Notas` start with «Migrada; sin verificar» and rows it parked. It sends `/flow-next <ID>`.
+2. When that turn ends done and `.panel/state.json` says `ready-to-commit` (written after the order), it sends `/flow-ship`, then finds the PR whose title or branch carries the ID.
+3. It reads the PR's checks at most once a minute. Green and mergeable: it merges (squash, branch deleted) and sends `/flow-base`. A row whose `Notas` say «ZONA CRÍTICA» or «RIESGO ALTO», or a PR that touches a `hold` prefix (or lists 100 files or more, which `gh` may cut), is **parked**: the PR stays open for you and the cycle goes on with a row that does not depend on it. Red once: it sends the Fix CI order and ships again.
+4. After `/flow-base` it starts over at 1. There is no cap on the number of rows.
+
+It **never answers a question or a consent**: while the session asks, it waits and sends one push notice (`autopilot-question`). It **pauses** with a push notice (`autopilot-paused`) on a fixed stop: CI red twice in the same task, no row left, not on a clean base, a turn that did not end done, no `ready-to-commit`, no PR, a PR that is not mergeable, a refused order, or an order pi queued instead of starting. A pause holds until the mode is sent again; it lives in memory, so a restart of the panel starts the run over (from a clean base only). Turning the mode off takes effect at once, also in the middle of a pass that is reading GitHub, and also when done by editing `config.json`: on again, the run starts over.
+
+- `GET /api/autopilot`: `{ repos: { <id>: { mode, hold, phase, unit, pr, paused, parked } } }`.
+- `POST /api/autopilot` `{ id, mode, hold? }`: saves the mode (`off`, `auto` or `auto-nowait`; anything else is a 400) and restarts the run, clearing a pause. Without `hold`, the saved one is kept. `hold` prefixes are Git paths (`public\` and `./public/` are saved as `public/`); `Public/` holds `public/` too (no case). An entry that is not a relative path of the repo (`C:/x`, `../x`, a number, an empty text) is a 400 and nothing is saved. A repo with no `hold` holds `public/`, and so does a hand-written list whose entries are all unusable; only an explicit `[]` holds nothing.
+- Every step is appended to `autopilot-log.jsonl`, next to `config.json` (the report of RP297 reads it).
+- In this part `auto` and `auto-nowait` behave the same; they differ once the autopilot answers reversible questions (RP296c). The switch on screen is RP296b.
 
 ## Merge behaviour
 
