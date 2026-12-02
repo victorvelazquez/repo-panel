@@ -4,11 +4,14 @@
 // question or a consent (it waits and warns once), never merges the PR of a high-risk row or one that touches `hold` (it leaves it open and goes on),
 // and pauses with a push notice on a fixed stop until the person sends the mode again. Every step goes to autopilot-log.jsonl next to config.json.
 // RP296e: each task after the first starts in a new conversation of the same pi process, and /flow-next carries the row the server picked.
+// RP296c: a question the agent marked reversible is answered with its recommended option (at once in auto-nowait, after 45 minutes in auto) and logged
+// as provisional; any other dialog (a permission, a consent, an unmarked question) stays the person's.
 const fs = require('node:fs');
 const path = require('node:path');
 const lib = require('../lib.js');
 const { HttpError } = require('./errors.js');
 const { loadConfig, saveConfig, cleanAutopilot, badHold, AUTOPILOT_MODES } = require('./config.js');
+const { redactText } = require('./redact.js');
 
 const INTERVAL_MS = 5000;
 const CI_EVERY_MS = 60000; // GitHub is read at most once a minute per repo while the autopilot waits for the CI
@@ -16,6 +19,24 @@ const MIGRATED = 'Migrada; sin verificar';
 const RISK_RE = /ZONA[\s-]+CR[IÍ]TICA|RIESGO\s*:?\s*ALTO/i;
 // The phases that wait for the turn the autopilot sent to end.
 const AFTER_TURN = new Set(['next', 'ship', 'fix', 'base']);
+const AUTO_ANSWER_MS = 45 * 60000; // in `auto`, a reversible question waits this long for the person before the autopilot answers it
+// RP296c: the mark of a question the autopilot may answer, checked raw (nothing normalized, so an invisible or look-alike character breaks it): a
+// `select` whose title starts with `[reversible] ` and whose first option, and no other, ends with ` (Recomendada)`. pi gives no way to tell a
+// permission or a consent from a question, so this is an allow list: everything else waits for the person.
+// What follows the mark, and the label of the recommended option, must show something: not a space, a format (direction) mark, an invisible, a
+// next line or braille blank, a combining mark alone or a lone surrogate.
+const SHOWN = /[^\s\u0085\u2800\p{Cf}\p{Default_Ignorable_Code_Point}\p{M}\p{Cs}]/u;
+const MARK_RE = new RegExp(`^\\[reversible\\] ${SHOWN.source}`, 'u');
+const RECOMMENDED = ' (Recomendada)';
+function reversibleChoice(d) {
+  if (!d || d.method !== 'select' || typeof d.title !== 'string' || !MARK_RE.test(d.title)) return null;
+  const opts = d.options;
+  if (!Array.isArray(opts) || !opts.length || !opts.every((o) => typeof o === 'string')) return null;
+  const [first, ...rest] = opts;
+  if (!first.endsWith(RECOMMENDED) || !SHOWN.test(first.slice(0, -RECOMMENDED.length))) return null;
+  if (rest.some((o) => /recomendada/i.test(o))) return null; // no other option carries the word, in any case or brackets
+  return first;
+}
 
 const isHighRisk = (row) => !!row && RISK_RE.test(String(row.notas || '').normalize('NFC'));
 // Without case: a held folder typed `Public/` still holds `public/` (erring toward leaving the PR to the person).
@@ -53,9 +74,9 @@ const appendLog = (entry) => { try { fs.appendFileSync(logFile(), `${JSON.string
 // The fields of the picked row that /flow-next carries to the session (RP296e).
 const rowOf = (r) => ({ id: r.id, entrega: String(r.entrega ?? ''), resultadoVisible: String(r.resultadoVisible ?? ''), notas: String(r.notas ?? ''), ficha: String(r.ficha ?? '') });
 
-const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, parked: [] });
+const freshRun = () => ({ phase: 'pick', unit: null, risky: false, pr: null, sentAt: 0, ciFails: 0, checkedAt: 0, paused: null, asked: false, question: null, parked: [] });
 
-// deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew }, send(repo, key, { unit, pr, row }), tree(repo) -> { current, base, dirty },
+// deps: repos() (with `autopilot`), host { stateOf, outcomeOf, renew, attentionOf, answer }, send(repo, key, { unit, pr, row }), tree(repo) -> { current, base, dirty },
 // roadmap(repo) -> { available, rows, derived }, panelState(repo) -> { state }, prs(repo) -> { prs }, prFiles(repo, n) -> [path], merge(repo, n),
 // notify(id, notice), log(entry), now(); setTimer/clearTimer for start().
 function createAutopilot(deps) {
@@ -119,6 +140,29 @@ function createAutopilot(deps) {
     return undefined;
   }
 
+  // RP296c: an open dialog. Only one marked reversible question, alone, is answered; the clock of `auto` starts when that question is first seen.
+  async function asking(repo, run) {
+    const open = deps.host.attentionOf ? ((deps.host.attentionOf(repo.id) || {}).dialogs || []) : [];
+    const d = open.length === 1 ? open[0] : null;
+    const choice = reversibleChoice(d);
+    if (choice && (!run.question || run.question.id !== d.requestId)) run.question = { id: d.requestId, at: now() };
+    const wait = repo.autopilot.mode === 'auto' ? AUTO_ANSWER_MS : 0;
+    if (choice && now() - run.question.at >= wait) return answer(repo, run, d, choice);
+    if (!run.asked) { run.asked = true; record(repo, 'question', { unit: run.unit }); deps.notify(repo.id, { kind: 'autopilot-question', title: `Autopilot waits for you: ${repo.name || repo.id}`, body: 'A question is open in the session' }); }
+    return undefined;
+  }
+
+  async function answer(repo, run, d, choice) {
+    if (!live(repo, run)) return undefined;
+    const after = now() - run.question.at;
+    try { await deps.host.answer(repo.id, d.requestId, { value: choice }); } catch (e) { record(repo, 'answer-error', { unit: run.unit, requestId: d.requestId, error: String(e && e.message) }); return pause(repo, run, 'answer-failed'); }
+    // The next dialog (often a permission of the tool the answer lets run) is a new one: the person is warned about it again.
+    run.question = null;
+    run.asked = false;
+    record(repo, 'provisional', { unit: run.unit, requestId: d.requestId, question: redactText(d.title), options: d.options.map((o) => redactText(o)), answer: redactText(choice), after });
+    return undefined;
+  }
+
   async function ci(repo, run, hold) {
     if (now() - run.checkedAt < CI_EVERY_MS) return;
     run.checkedAt = now();
@@ -154,12 +198,9 @@ function createAutopilot(deps) {
     const run = runOf(repo.id);
     if (run.paused) return;
     const state = deps.host.stateOf(repo.id);
-    if (state === 'asking') {
-      // A question or a consent is the person's: never answered here (RP296c may answer a marked reversible one).
-      if (!run.asked) { run.asked = true; record(repo, 'question', { unit: run.unit }); deps.notify(repo.id, { kind: 'autopilot-question', title: `Autopilot waits for you: ${repo.name || repo.id}`, body: 'A question is open in the session' }); }
-      return;
-    }
+    if (state === 'asking') { await asking(repo, run); return; }
     run.asked = false;
+    run.question = null;
     if (state !== 'idle') return;
     if (AFTER_TURN.has(run.phase)) {
       const o = deps.host.outcomeOf(repo.id);
@@ -219,4 +260,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, setMode, INTERVAL_MS };
+module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, setMode, INTERVAL_MS, AUTO_ANSWER_MS };
