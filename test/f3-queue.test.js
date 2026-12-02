@@ -521,6 +521,126 @@ test('f3-q3 (D3): a delivered prompt that times out is not sent again: pi may ha
   await host.closeAll();
 });
 
+test('f3-r1 (F3b, N1): a first saved prompt that timed out on a session that stayed idle leaves commands free and is not dropped', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  c.pend.shift().fail(new RpcError('The agent did not answer in time')); // pi never started a run: it stays idle
+  await tick();
+  assert.deepEqual(textsIn(file), { steering: [], followUp: ['a'] }); // still saved: pi never took it
+  assert.deepEqual(lostOf(host), ['a']); // and shown, so it is not lost in silence
+  const renewed = host.renew(IA); // no 409: no run of the queue is waited for
+  await tick();
+  await step(c);
+  await step(c);
+  await renewed;
+  assert.deepEqual(c.reqs, [['prompt', 'a', null], ['new_session'], ['get_state']]);
+  await host.closeAll();
+});
+
+test('f3-r2 (F3b, N4): a follow-up that timed out and pi never queued is kept after the run settles; one pi ran is not', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a', 'b'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  await step(c); // 'a' starts the run
+  c.pend.shift().fail(new RpcError('The agent did not answer in time')); // 'b' never reached pi's queue
+  await tick();
+  c.settle();
+  await tick();
+  assert.deepEqual(textsIn(file), { steering: [], followUp: ['b'] }); // not lost in silence
+  assert.equal(c.reqs.filter(([t, m]) => t === 'prompt' && m === 'a').length, 1); // what ran is never sent again
+  await host.closeAll();
+});
+
+const timedOut = () => new RpcError('The agent did not answer in time');
+const sentOf = (c) => c.reqs.filter(([t]) => t === 'prompt').map(([, m, b]) => `${m}:${b || '-'}`);
+
+test('f3-r3 (F3b): a timed-out follow-up comes back in order with the rest of the saved queue', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a', 'b', 'c'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  await step(c);
+  c.pend.shift().fail(timedOut());
+  await tick();
+  c.settle();
+  await tick();
+  assert.deepEqual(textsIn(file), { steering: [], followUp: ['b', 'c'] });
+  assert.deepEqual(sentOf(c), ['a:-', 'b:followUp', 'b:-']);
+  await host.closeAll();
+});
+
+test('f3-r4 (F3b): a timed-out follow-up pi lists later is not sent again', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a', 'b'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  await step(c);
+  c.pend.shift().fail(timedOut());
+  await tick();
+  c.q.followUp.push('b');
+  c.emit({ type: 'queue_update', ...c.q });
+  await tick();
+  c.settle();
+  await tick();
+  assert.equal(textsIn(file), null);
+  assert.deepEqual(sentOf(c), ['a:-', 'b:followUp']);
+  await host.closeAll();
+});
+
+test('f3-r5 (F3b): a follow-up that times out after its run settled still goes before the rest and before a new message', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a', 'b', 'c'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  await step(c);
+  c.settle();
+  await tick();
+  c.pend.shift().fail(timedOut());
+  await tick();
+  assert.deepEqual(lostOf(host), ['b', 'c']);
+  const p = host.prompt(IA, 'new');
+  await tick();
+  while (c.pend.length) await step(c);
+  await p;
+  assert.deepEqual(sentOf(c), ['a:-', 'b:followUp', 'b:-', 'c:followUp', 'new:followUp']);
+  await host.closeAll();
+});
+
+test('f3-r6 (F3b): a follow-up pi started as its own run after the queue settled is not sent again', async () => {
+  const file = fileIn();
+  fixture(file, [], fresh('a', 'b'));
+  const pi = fakePi({ hold: true });
+  const host = hostOn(file, pi);
+  await host.start(IA);
+  const c = pi.made[0];
+  await step(c);
+  c.settle();
+  await tick();
+  c.st = 'busy'; // pi took b late and runs it
+  c.emit({ type: 'agent_start' });
+  c.pend.shift().fail(timedOut());
+  await tick();
+  c.settle();
+  await tick();
+  while (c.pend.length) await step(c);
+  assert.equal(c.reqs.filter(([t, m]) => t === 'prompt' && m === 'b').length, 1);
+  assert.equal(textsIn(file), null);
+  await host.closeAll();
+});
+
 test('f3-q4 (E1): a delivered follow-up pi refuses during a clear-queue comes back in its answer, in order', async () => {
   const file = fileIn();
   fixture(file, [], fresh('a', 'b', 'c'));
