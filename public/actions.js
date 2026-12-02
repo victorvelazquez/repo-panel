@@ -109,7 +109,7 @@ const ACTIONS = {
     const id = S.chat.id; const mode = el.dataset.mode;
     if (!id || S.apBusy[id]) return;
     S.apBusy[id] = true; draw();
-    try { const r = await api('/api/autopilot', { id, mode }); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); }
+    try { const r = await api('/api/autopilot', { id, mode }); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); if (e.status === 409) loadApRequirements(id); } // RP296g: a refused mode re-reads what is missing
     delete S.apBusy[id]; draw();
   },
   'ch-menu': () => { S.chat.menu = !S.chat.menu; S.chat.menuFocus = S.chat.menu ? 'item' : 'btn'; draw(); }, // RP195: the ⋮ menu of the head of the chat
@@ -119,7 +119,7 @@ const ACTIONS = {
   'files-open': (el) => { const p = el.dataset.path || ''; if (!p) return; if (columnOn()) { S.chat.ffile = p; S.chat.dfile = ''; if (narrowOn()) showDetail('file'); else setChatTab('file'); } loadFile(p); }, // RP196: under 760 px it is the detail screen of the column
   // The button says what the person SEES (data-open): the default is open only when a changed file is inside, so toggling flips that.
   'files-dir': (el) => { (S.filesOpen[S.chat.id] ||= {})[el.dataset.path || ''] = el.dataset.open !== 'true'; if (columnOn()) S.chat.colFocus = { act: 'files-dir', key: 'path', val: el.dataset.path || '' }; draw(); },
-  'tab': (el) => { if (['summary', 'work', 'conformity', 'settings'].includes(el.dataset.tab)) setTab(el.dataset.tab); },
+  'tab': (el) => { if (['summary', 'work', 'conformity', 'settings'].includes(el.dataset.tab)) { if (el.dataset.tab === 'conformity') projectRepos().forEach((r) => loadApRequirements(r.id)); setTab(el.dataset.tab); } }, // RP296g: opening Conformity reads the autopilot requirements again
   // RP111b: an option of the PANEL. The key must be one the page knows (it is checked again by the server against its closed list); the new value is the opposite of the one read.
   'setting-toggle': async (el) => {
     const key = el.dataset && el.dataset.key;
@@ -506,7 +506,8 @@ const ACTIONS = {
     draw();
     try {
       if (rpcNeedsStart(id)) await ensureRpcStarted(id);
-      const d = await api('/api/pi', { id, command: 'put-in-conditions' });
+      const autopilot = el.dataset.scope === 'autopilot'; // RP296g: the Autopilot group asks only for the autopilot requirements the agent can apply
+      const d = await api('/api/pi', { id, command: 'put-in-conditions', ...(autopilot ? { scope: 'autopilot' } : {}) });
       if (d.sent) startSent(id, { cmd: 'put-in-conditions', at: Date.now() });
       const note = V.sentToast('the put-in-conditions order', d);
       toast(note.text, note.tone);

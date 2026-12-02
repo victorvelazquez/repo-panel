@@ -164,6 +164,18 @@ function refreshRepo(id, { poll = true, catchUp = false } = {}) {
   ]);
 }
 
+// RP296g: the autopilot requirements of a repo, with the same rule against late answers. Read on demand (not on every refresh): when Conformity
+// is drawn or opened, for the repo of the open chat, and after the switch is refused; what was known stays while a new read is on its way.
+function loadApRequirements(id) {
+  const seq = S.apReqSeq[id] = (S.apReqSeq[id] || 0) + 1;
+  if (!S.apReq[id]) S.apReq[id] = { state: 'loading' };
+  return pooled(() => api(`/api/autopilot/requirements?id=${id}`)).then(
+    (d) => { if (seq === S.apReqSeq[id]) { S.apReq[id] = { state: 'loaded', data: d }; draw(); } },
+    () => { if (seq === S.apReqSeq[id]) { S.apReq[id] = { state: 'failed' }; draw(); } },
+  );
+}
+const ensureApRequirements = (id) => { if (id && !S.apReq[id]) loadApRequirements(id); };
+
 // A late answer from an older request never overwrites a newer one. Until one arrives the repo is unverified.
 function loadRequirements(id) {
   const seq = S.reqSeq[id] = (S.reqSeq[id] || 0) + 1;

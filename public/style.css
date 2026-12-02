@@ -1125,6 +1125,8 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .ap-opt[aria-pressed="true"] { background: var(--panel2); color: var(--text); font-weight: 600; }
 .ap-opt[aria-pressed="true"][data-mode="auto"], .ap-opt[aria-pressed="true"][data-mode="auto-nowait"] { color: var(--blue); }
 .ch-ap { display: flex; padding: 0 14px 6px; }
+.ap-opt:disabled { opacity: .45; cursor: not-allowed; }
+.ap-why { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 8px; background: transparent; color: var(--yellow); white-space: nowrap; text-decoration: underline dotted; }
 .ch-ap .ap-switch { flex: 1 1 auto; }
 .ch-ap .ap-opt { flex: 1 1 0; min-height: 32px; }
 .ap-row { margin: 4px 0; font-size: 12px; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

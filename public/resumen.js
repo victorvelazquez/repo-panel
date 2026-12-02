@@ -452,7 +452,21 @@
     'pr-not-open': 'the PR is not open', 'ci-failed-twice': 'the CI failed twice', 'not-mergeable': 'the PR cannot be merged', 'merge-failed': 'the merge failed',
     'send-failed': 'a command could not be sent', 'not-confirmed': 'the session did not take the command', 'not-ready-to-commit': 'the task did not end ready to commit',
     'no-pr': 'no PR was found for the row', 'turn-failed': 'the turn failed', 'turn-limit': 'the session hit the usage limit', error: 'an error',
+    requirements: 'the repo no longer meets the autopilot requirements (see Conformity)', // RP296f
   };
+  // RP296g: the autopilot requirements of a repo (GET /api/autopilot/requirements, as { state, data }): what is open, whether the agent can apply
+  // any of it (never the hold list, which the person chooses) and why the switch cannot turn the autopilot on. Loading holds nothing: the server checks anyway.
+  const AP_PERSON_ONLY = ['autopilot-hold'];
+  function autopilotReqView(e) {
+    if (!e || e.state === 'loading' || (e.state !== 'loaded' && e.state !== 'failed')) return { state: 'loading', open: [], canPut: false, blocked: '' };
+    const d = e.state === 'loaded' && e.data && typeof e.data === 'object' ? e.data : null;
+    if (!d || d.available !== true || !Array.isArray(d.results)) return { state: 'failed', open: [], canPut: false, blocked: 'The autopilot requirements could not be read' };
+    const open = d.results.filter((r) => r && r.status !== 'pass');
+    const required = open.filter((r) => r.level === 'required');
+    const canPut = open.some((r) => !AP_PERSON_ONLY.includes(r.id));
+    if (!required.length) return { state: 'ready', open, canPut, blocked: '' };
+    return { state: 'missing', open, canPut, blocked: `This repo does not meet the autopilot requirements: ${required.map((r) => r.title || r.id).join(', ')}. See Conformity` };
+  }
   function autopilotView(a) {
     const x = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
     const known = AUTOPILOT_MODES.find(([m]) => m !== 'off' && m === x.mode);
@@ -474,11 +488,20 @@
     return { mode, on: true, paused: false, label, line: `Autopilot ${label}: ${Object.hasOwn(doing, x.phase) ? doing[x.phase] : 'starting'}${left}` };
   }
   // RP296b: the switch of the chat head (Manual, Auto, Auto, no wait); choosing a mode again clears a pause.
-  function autopilotSwitchHtml(a, busy = false) {
+  // RP296g: `blocked` (autopilotReqView) disables the modes that turn it on, with the reason as their help; Manual always works.
+  function autopilotModes(a, busy = false, blocked = '') {
     const v = autopilotView(a);
-    const btns = AUTOPILOT_MODES.map(([m, label]) => `<button type="button" class="ap-opt" data-act="autopilot-set" data-mode="${m}" aria-pressed="${v.mode === m}"${busy ? ' disabled' : ''}>${label}</button>`).join('');
-    const tip = v.line || 'Autopilot off: every step waits for you';
-    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}</span>`;
+    return AUTOPILOT_MODES.map(([mode, label]) => {
+      const held = !!blocked && mode !== 'off';
+      return { mode, label, pressed: v.mode === mode, disabled: busy || held, title: held ? blocked : '' };
+    });
+  }
+  function autopilotSwitchHtml(a, busy = false, blocked = '') {
+    const v = autopilotView(a);
+    const btns = autopilotModes(a, busy, blocked).map((m) => `<button type="button" class="ap-opt" data-act="autopilot-set" data-mode="${m.mode}" aria-pressed="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
+    const why = blocked && v.mode === 'off' ? `<button type="button" class="ap-why" data-act="tab" data-tab="conformity" title="${esc(blocked)}" aria-label="${esc(blocked)}">Not ready</button>` : '';
+    const tip = v.line || blocked || 'Autopilot off: every step waits for you';
+    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}${why}</span>`;
   }
 
   // RP139: the share of the context window the session uses, as a chip next to the memory one. c.rpc.ctx holds three validated numbers (V.rpcWithContext); unknown (null) reads `ctx —`, never 0.
@@ -635,7 +658,7 @@
     const backBtn = `<button type="button" class="ch-back" data-act="chat-back" aria-label="Back to the list of repos" title="Back to the list">${svgIcon('<path d="M10 3L5 8l5 5"/>', 20)}</button>`;
     const closeBtn = '<button type="button" class="x" data-act="chat-close" aria-label="Close the chat" title="Close the chat (Esc)">✕</button>';
     const tabsHtml = `<div class="ch-tabs" role="tablist" aria-label="Panel">${tabs}${dtab}</div>`;
-    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true) : ''; // RP296b
+    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true, typeof ctx.apBlocked === 'string' ? ctx.apBlocked : '') : ''; // RP296b, RP296g
     if (narrow) {
       // RP198: ONE block of a fixed 57 px: the arrow, the central block (two rows, ONE button that opens Repo) and the actions (the panel button, the ⋮)
       const br = st.branch ? `<span class="ch-br" title="${esc(st.branch)}">${ICON_TAB.status}<span class="ch-brn">${esc(st.branch)}</span></span>` : '';
@@ -1713,5 +1736,5 @@
     return `${ctx.failed ? '<div class="rs-note" role="status">⚠ Summary unavailable: showing the last data we have.</div>' : ''}<div class="rs-list">${body}</div>`;
   }
 
-  return { autopilotView, autopilotSwitchHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  return { autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));
