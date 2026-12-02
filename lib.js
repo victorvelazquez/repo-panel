@@ -465,7 +465,36 @@ const PI_COMMANDS = { 'flow-ship': '/flow-ship', 'flow-ship-unstage': '/flow-shi
 // RP233: the name pi lists for the command of a key (`/flow-ship --unstage` is the command flow-ship), or null for a key that is not a fixed command.
 const piCommandName = (key) => (Object.hasOwn(PI_COMMANDS, key) ? PI_COMMANDS[key].split(' ')[0].slice(1) : null);
 
+// RP282: when a usage limit ends. pi saves the limit as the text of the failed turn: «You've hit your session limit · resets 4:10pm (America/Asuncion)». Answers the first
+// instant after `at` (ms) whose wall clock is that hour, in the named zone, else (no zone, or one Intl does not know) in local time; null when the text says no such hour.
+function limitResetAt(text, at) {
+  if (typeof text !== 'string' || !Number.isFinite(at)) return null;
+  const m = /\bresets (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)\s]+)\))?/i.exec(text);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = m[2] === undefined ? 0 : Number(m[2]);
+  const half = m[3] && m[3].toLowerCase();
+  if (min > 59 || (half ? h < 1 || h > 12 : h > 23 || m[2] === undefined)) return null;
+  if (half) h = (h % 12) + (half === 'pm' ? 12 : 0);
+  let parts = null;
+  if (m[4]) { try { parts = new Intl.DateTimeFormat('en-US', { timeZone: m[4], hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); } catch { parts = null; } }
+  // The wall clock of an instant in the zone, read back as if it were UTC: its difference with the instant is the zone's offset then.
+  const wall = (t) => { const o = Object.fromEntries(parts.formatToParts(new Date(t)).map((p) => [p.type, Number(p.value)])); return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute, o.second); };
+  const at0 = parts ? new Date(wall(at)) : new Date(at);
+  for (let d = 0; d < 3; d += 1) {
+    let t;
+    if (parts) {
+      const want = Date.UTC(at0.getUTCFullYear(), at0.getUTCMonth(), at0.getUTCDate() + d, h, min);
+      t = want - (wall(want) - want);
+      t -= wall(t) - want; // once more, for a day when the offset changes
+    } else t = new Date(at0.getFullYear(), at0.getMonth(), at0.getDate() + d, h, min).getTime();
+    if (t > at) return t;
+  }
+  return null;
+}
+
 module.exports = {
+  limitResetAt,
   PI_COMMANDS, piCommandName, pickMergeMethod,
   repoId, parseStatus, parseNumstat, parseGoneBranches, parseBaseBranch, staleBranch, statusLetter,
   summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, safeRelPath, roadmapSummary,

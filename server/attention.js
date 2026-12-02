@@ -6,6 +6,7 @@ const path = require('node:path');
 const { redact } = require('./redact.js');
 const { HttpError } = require('./errors.js');
 const { OLD_MS, isCommand } = require('./queuestore.js');
+const { limitResetAt } = require('../lib.js');
 
 const MAX_ITEMS = 20;
 const TEXT_MAX = 200;
@@ -15,7 +16,7 @@ const EXPECTED_MODE = 'super-yolo'; // the default; F2: pi.permissionMode of con
 // F2: the panel never sets a mode (RP237); the person sets the default once and a session takes it when it starts again.
 const fixFor = (mode) => `Set the default permission mode to ${mode} in a terminal, then restart this session`;
 // The order a director attends to them (the strategy's round): questions, green PRs, idle lanes with their next step, then the rest.
-const ORDER = ['asking', 'queue-lost', 'pr-green', 'waiting', 'idle-no-order', 'session-start-failed', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
+const ORDER = ['asking', 'queue-lost', 'pr-green', 'turn-failed', 'waiting', 'idle-no-order', 'session-start-failed', 'session-limit', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
 
 // `scrub` runs on the raw text, before redact and the cut: a secret cut in half would no longer be found whole.
 const cutWith = (scrub) => (s, n = TEXT_MAX) => redact(scrub(String(s == null ? '' : s))).slice(0, n);
@@ -31,7 +32,16 @@ function nextLine(text) {
   return lines.length ? cut(lines[lines.length - 1]) : null;
 }
 
-// repos: [{ id, name, branch }] in scope order; sessions: id -> attentionOf(id); prs: id -> enriched PRs (or null); last: id -> last agent text;
+// RP282: the limit a failed last turn names, as { resetsAt, since } while it has not reset yet, else null. Only a failed turn counts: an answer that quotes the text is not one.
+// `grace` (ms) keeps it that much past the reset: the host waits a minute more before it delivers.
+function limitOf(item, now, grace = 0) {
+  if (!item || typeof item !== 'object' || item.stop !== 'error') return null;
+  const since = Number.isFinite(item.at) ? item.at : null;
+  const until = limitResetAt(item.text, since ?? now);
+  return until !== null && until + grace > now ? { resetsAt: until, since } : null;
+}
+
+// repos: [{ id, name, branch }] in scope order; sessions: id -> attentionOf(id); prs: id -> enriched PRs (or null); last: id -> the last agent item { text, stop, at } (or its text);
 // snoozed: "<repoId>:<number>" keys the person parked; scrub: applied to every text first (the server replaces its token there).
 // merged: keys (prKey) of the PRs the panel merged a moment ago, gone from attention before the cached lists catch up (RP280).
 function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, snoozed = [], merged = [], scrub = (s) => s, expectedMode = EXPECTED_MODE }) {
@@ -49,14 +59,20 @@ function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, sno
     // F3 (S3, S6): a saved queue that is not in pi yet, with the first line of each message; one older than 12 h or a command waits for queue-confirm.
     const queued = Array.isArray(s.queued) ? s.queued : [];
     if (queued.length) items.push({ kind: 'queue-lost', ...who, count: queued.length, lines: queued.map((m) => ({ text: cut(String(m.text).split('\n')[0]), ...(now - m.at > OLD_MS ? { old: true } : {}), ...(isCommand(m.text) ? { command: true } : {}) })) });
-    if (s.state === 'idle') {
-      const next = typeof last[r.id] === 'string' ? nextLine(scrub(last[r.id])) : null;
+    const item = last[r.id];
+    const text = typeof item === 'string' ? item : item && typeof item.text === 'string' ? item.text : null;
+    // RP282: the limit says when the lane goes on by itself; a failed turn (no text of it travels: it can hold the raw answer of an API) needs someone.
+    const limit = (s.state === 'idle' || (s.state === 'closed' && s.ended)) ? limitOf(item, now) : null;
+    if (limit) items.push({ kind: 'session-limit', ...who, resetsAt: isoOf(limit.resetsAt), since: isoOf(limit.since) });
+    else if (s.state === 'idle' && item && item.stop === 'error') items.push({ kind: 'turn-failed', ...who, since: isoOf(Number.isFinite(item.at) ? item.at : s.since) });
+    else if (s.state === 'idle') {
+      const next = text !== null ? nextLine(scrub(text)) : null;
       if (next) items.push({ kind: 'waiting', ...who, next, since: isoOf(s.since) });
       else if (Number.isFinite(s.since) && now - s.since > IDLE_MS) items.push({ kind: 'idle-no-order', ...who, since: isoOf(s.since) });
     }
     // RP283: a start that never came up; its cause is 'timeout', a category of the closed list or null.
     if (s.state === 'closed' && s.startFailed) items.push({ kind: 'session-start-failed', ...who, cause: s.startFailed.cause ? cut(s.startFailed.cause) : null, since: isoOf(s.startFailed.at) });
-    if (s.state === 'closed' && s.ended) items.push({ kind: 'session-dead', ...who, cause: s.ended.cause ? cut(s.ended.cause) : null, since: isoOf(s.ended.at) });
+    if (s.state === 'closed' && s.ended && !limit) items.push({ kind: 'session-dead', ...who, cause: s.ended.cause ? cut(s.ended.cause) : null, since: isoOf(s.ended.at) });
     if (s.state !== 'closed' && s.mode && s.mode !== expectedMode) items.push({ kind: 'mode-not-super-yolo', ...who, mode: cut(s.mode), expected: expectedMode, fix: fixFor(expectedMode) });
   }
   // Clones of one remote list the same PRs: each counts once, under the clone whose branch is its head when there is one.
@@ -135,9 +151,9 @@ function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
     repos.push({ ...r, branch: cached ? cached.branch : null });
     prs[r.id] = cached ? cached.prs : null;
     sessions[r.id] = sessionOf(r.id);
-    if (sessions[r.id].state === 'idle') { try { last[r.id] = lastOf(r.id); } catch { last[r.id] = null; } }
+    if (sessions[r.id].state === 'idle' || (sessions[r.id].state === 'closed' && sessions[r.id].ended)) { try { last[r.id] = lastOf(r.id); } catch { last[r.id] = null; } } // RP282: a dead one too, for the limit
   }
   return { repos, sessions, prs, last, now, merged, snoozed: cfg.snoozed || [], expectedMode: (cfg.pi && cfg.pi.permissionMode) || EXPECTED_MODE };
 }
 
-module.exports = { buildAttention, nextLine, createSeq, collect, createMergedMemo, prKey, MAX_ITEMS, IDLE_MS, EXPECTED_MODE, MERGED_HIDE_MS };
+module.exports = { buildAttention, nextLine, limitOf, createSeq, collect, createMergedMemo, prKey, MAX_ITEMS, IDLE_MS, EXPECTED_MODE, MERGED_HIDE_MS };

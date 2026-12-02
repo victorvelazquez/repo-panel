@@ -31,7 +31,7 @@ const { createCodeWatch } = require('./codewatch.js'); // RP201
 const { createEventHub } = require('./events.js');
 const { createNotifier } = require('./notifier.js');
 const { createRpcHost, rpcApi, keptMode } = require('./rpchost.js');
-const { buildAttention, collect, createSeq, createMergedMemo, prKey } = require('./attention.js'); // F1
+const { buildAttention, collect, createSeq, createMergedMemo, prKey, limitOf } = require('./attention.js'); // F1
 const { terminalAnswer } = require('./terminal.js');
 const { readUsage, usageFile } = require('./usage.js');
 const { sessionsState, chatState, chatResult, chatImage, adoptSession, releaseSession, adoptIfNone, replaceAdopted } = require('./sessions.js');
@@ -56,7 +56,10 @@ const CATCH_UP_POSTS = new Set(['POST /api/merge', 'POST /api/rerun', 'POST /api
 // No client, no work: a store that has never been asked (awake() false) is left alone; a store without awake() is always called.
 const catchUp = (store, id) => { if (store && (typeof store.awake !== 'function' || store.awake())) Promise.resolve().then(() => store.catchUp(id)).catch(() => {}); };
 // F1: the text of the last agent message of a repo's chat, or null.
-const lastAgentText = (id, base) => { const items = chatState(id, undefined, 5, base).items || []; for (let i = items.length - 1; i >= 0; i -= 1) if (items[i].role === 'assistant') return items[i].text; return null; };
+// The last agent item of the adopted session: { text, stop, at } (at in ms), or null. RP282: `stop` says whether that turn failed, `at` when.
+const lastAgentItem = (id, base) => { const items = chatState(id, undefined, 5, base).items || []; for (let i = items.length - 1; i >= 0; i -= 1) if (items[i].role === 'assistant') { const it = items[i]; const at = Date.parse(it.at); return { text: it.text, stop: it.stop || null, at: Number.isFinite(at) ? at : null }; } return null; };
+// RP282: until when (ms) the usage limit named by the last failed turn of a repo holds, or null; the host holds its saved queue until then.
+const limitUntil = (id, base) => { const l = limitOf(lastAgentItem(id, base), Date.now(), 60000); return l ? l.resetsAt : null; }; // through the host's minute after the reset
 const query = (u) => Object.fromEntries(new URL(u, 'http://x').searchParams);
 
 // RP280: a merged PR leaves GET /api/attention at once: its key (from the cached list of that repo) is remembered until the store reads GitHub again.
@@ -117,7 +120,7 @@ const routes = {
   // F1: everything a director must act on in one call, from memory only. The token is scrubbed from the answer, even when a session printed it.
   'GET /api/attention': (q, b, d) => {
     const now = Date.now();
-    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentText(id, d.sessionsDir), repoId: lib.repoId, now, merged: d.mergedPrs.keys(now) });
+    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentItem(id, d.sessionsDir), repoId: lib.repoId, now, merged: d.mergedPrs.keys(now) });
     const content = JSON.parse(scrub(JSON.stringify(buildAttention({ ...input, stale: d.codeWatch.stale() === true, ok: storeOk(d.summaryStore), scrub }))));
     return { seq: d.attentionSeq(content, q.room === undefined ? '' : `room:${q.room}`), at: new Date().toISOString(), ...content };
   },
@@ -352,7 +355,7 @@ function createServer(port, deps = {}) {
   // RPC1b: the pi sessions live in this process (a restart ends them; they come back with the same --session-id). Their events go to the hub as `rpc`.
   // F3: their queues are saved in queues.json, next to config.json like push.json, so «Restart panel» does not lose them.
   const configDir = process.env.REPO_PANEL_CONFIG ? path.dirname(process.env.REPO_PANEL_CONFIG) : ROOT;
-  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => hub.emit('rpc', id, payload), adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }), modeLog: createModeLog({ file: path.join(configDir, 'mode-log.jsonl') }), permissionMode: keptMode }); // RP279: the server keeps the mode
+  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => hub.emit('rpc', id, payload), adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }), modeLog: createModeLog({ file: path.join(configDir, 'mode-log.jsonl') }), permissionMode: keptMode, limitOf: (id) => limitUntil(id, deps.sessionsDir) }); // RP282: limitOf holds the saved queue // RP279: the server keeps the mode
   // RPC2b-1: the session state of every repo is the host's (a synchronous read of memory); an injected host with no stateOf leaves the session `unknown`.
   if (!deps.sessionOf && typeof deps.rpcHost.stateOf === 'function') deps.sessionOf = (id) => deps.rpcHost.stateOf(id);
   deps.attentionSeq = createSeq(); // F1: one counter per server
