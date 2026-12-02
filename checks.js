@@ -7,8 +7,10 @@
 //                                                           // enlaces, enlacesAlt (a room); the shape is what
 //   room:  { name } | null,                                 // server/roadmap.js remoteFile returns; the room the
 //                                                           // repo belongs to (null or absent: none)
-//   local: { panelIgnored: { available, ignored, reason } } // from the local worktree, not the base branch: whether
-// };                                                        // Git ignores .panel/state.json (absent: not read)
+//   local: { panelIgnored: { available, ignored, reason } }, // from the local worktree, not the base branch: whether
+//                                                           // Git ignores .panel/state.json (absent: not read)
+//   autopilot: { holdChosen }                               // RP296f, from config.json: whether the person wrote the
+// };                                                        // repo's hold list (absent: not read)
 const lib = require('./lib.js');
 
 const stripBom = (t) => (typeof t === 'string' ? t : '').replace(/^\uFEFF/, '');
@@ -59,7 +61,7 @@ const headingLines = (text) => stripBom(text).split(/\r?\n/).map((l) => /^#{1,6}
 // Titles of sections the installed blocks already say (RP50); one that survives outside the blocks is a manual leftover.
 const LEFTOVER_TITLES = new Set(['estados', 'comando siguiente', 'al terminar una unidad', 'memoria', 'avisos a dirección', 'órdenes de dirección', 'órdenes y pases de dirección', 'tamaño', 'verificación según el riesgo', 'contratos entre proyectos', 'comandos del propietario', 'comandos de la persona', 'informar en pantalla', 'reporte de unidad', 'orquestación']);
 const LEFTOVER_PREFIXES = ['puerta', 'antes de escribir el primer archivo'];
-const BLOCK_REGION = /<!-- (orquestacion|panel):(registro|ciclo|estado|tareas|entrega) v\d+(?:\.\d+)* -->[\s\S]*?<!-- \/\1:\2 -->/g;
+const BLOCK_REGION = /<!-- (orquestacion|panel):(registro|ciclo|estado|tareas|entrega|piloto) v\d+(?:\.\d+)* -->[\s\S]*?<!-- \/\1:\2 -->/g;
 
 // What AGENTS.md keeps outside the block regions that a block already says: level 2 to 4 headings and `/flow-branch`.
 function leftovers(text) {
@@ -152,7 +154,8 @@ const TYPES = {
     const f = fileOf(facts, c.file);
     if (f.result) return f.result;
     if (f.absent) return unavailable('missing');
-    const expected = registry.blocks && registry.blocks[c.name];
+    // RP296f: the autopilot blocks are versioned apart, so the padrón and the repo requirements do not change with them.
+    const expected = (registry.blocks && registry.blocks[c.name]) || (registry.autopilotBlocks && registry.autopilotBlocks[c.name]);
     const b = parseBlock(f.text, c.name, expected, c.namespace);
     if (b.status === 'ok') return make('pass', `${c.name} block version ${b.version}`);
     const detail = BLOCK_DETAIL[b.status]({ ...b, expected });
@@ -186,6 +189,12 @@ const TYPES = {
     const f = facts.local && facts.local.panelIgnored;
     if (!f || f.available !== true) return unavailable((f && f.reason) || 'not-read');
     return f.ignored ? make('pass', '.panel/state.json is ignored by Git') : make('fail', '.panel/state.json is not ignored by Git');
+  },
+  // RP296f: a config fact, not a file: the hold list is the person's choice, so the agent can never make this pass.
+  'autopilot-hold': (c, facts) => {
+    const a = facts.autopilot;
+    if (!a || typeof a.holdChosen !== 'boolean') return unavailable('not-read');
+    return a.holdChosen ? make('pass', 'the hold list is set in config.json') : make('fail', 'no hold list chosen yet; public/ is held meanwhile');
   },
   'roadmap-header': (c, facts) => {
     const f = fileOf(facts, c.file);

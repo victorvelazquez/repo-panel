@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..');
 const lf = (text) => text.replace(/\r\n/g, '\n');
 const REGISTRY = JSON.parse(lf(fs.readFileSync(path.join(ROOT, 'requirements.json'), 'utf8')));
 const LOCK_PATH = path.join(ROOT, 'requirements', 'blocks.lock.json');
-const NAMESPACE = { estado: 'panel', tareas: 'panel', entrega: 'panel' }; // every other block lives in the orquestacion namespace
+const NAMESPACE = { estado: 'panel', tareas: 'panel', entrega: 'panel', piloto: 'panel' }; // every other block lives in the orquestacion namespace
 
 const blockText = (name) => lf(fs.readFileSync(path.join(ROOT, 'requirements', 'blocks', `${name}.md`), 'utf8'));
 // The padrón covers the procedure the agent reads: INSTALL.md and its worked examples.
@@ -27,7 +27,9 @@ const padronText = () => ['INSTALL.md', 'EXAMPLES.md'].map((f) => lf(fs.readFile
 const readAny = (name) => (name === 'padron' ? padronText() : blockText(name));
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 function current(registry = REGISTRY, read = readAny) {
-  const out = Object.fromEntries(Object.keys(registry.blocks).map((n) => [n, { version: registry.blocks[n], sha256: sha(read(n)) }]));
+  // RP296f: the autopilot blocks (autopilotBlocks) are locked the same way.
+  const all = { ...registry.blocks, ...(registry.autopilotBlocks || {}) };
+  const out = Object.fromEntries(Object.keys(all).map((n) => [n, { version: all[n], sha256: sha(read(n)) }]));
   if (registry.padron) out.padron = { version: registry.padron, sha256: sha(read('padron')) };
   return out;
 }
@@ -52,15 +54,16 @@ function lockProblems(now, lock) {
 
 // ---------- the real blocks ----------
 test('every block file carries the version the registry asks for, in its own namespace', () => {
-  for (const name of Object.keys(REGISTRY.blocks)) {
-    const r = parseBlock(blockText(name), name, REGISTRY.blocks[name], NAMESPACE[name] || 'orquestacion');
-    assert.deepEqual(r, { status: 'ok', version: REGISTRY.blocks[name] }, `${name}.md`);
+  const all = { ...REGISTRY.blocks, ...REGISTRY.autopilotBlocks };
+  for (const name of Object.keys(all)) {
+    const r = parseBlock(blockText(name), name, all[name], NAMESPACE[name] || 'orquestacion');
+    assert.deepEqual(r, { status: 'ok', version: all[name] }, `${name}.md`);
   }
 });
 
 test('the registry and the block files list the same blocks', () => {
   const files = fs.readdirSync(path.join(ROOT, 'requirements', 'blocks')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort();
-  assert.deepEqual(Object.keys(REGISTRY.blocks).sort(), files);
+  assert.deepEqual(Object.keys({ ...REGISTRY.blocks, ...REGISTRY.autopilotBlocks }).sort(), files);
 });
 
 test('requirements/blocks.lock.json matches the blocks and the padrón as they are now', () => {

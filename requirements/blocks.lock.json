@@ -19,6 +19,10 @@
     "version": "1.0",
     "sha256": "819e7544b863a6c74a09eca88ebd8835c2b14c2bd2d96cfb12edf174ee7444a3"
   },
+  "piloto": {
+    "version": "1.0",
+    "sha256": "5d23349f7baebb6ec12dc8fe272c3a33e1ef377b7960879da87ea9f9f95973e7"
+  },
   "padron": {
     "version": "1.4",
     "sha256": "d8e9b172fd51ddc0a3ac1b2d9275b8e5eb7ae1e124df3f72ef69eaf893914729"
