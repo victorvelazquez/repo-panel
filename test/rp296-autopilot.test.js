@@ -100,7 +100,7 @@ function world(o = {}) {
   w.ap = ap.createAutopilot({
     // Like the server: a repo whose mode is off is not listed at all.
     repos: () => (w.mode === 'off' ? [] : [{ id: ID, path: 'C:\\dev\\a', name: 'a', autopilot: { mode: w.mode, hold: w.hold } }]),
-    host: { stateOf: () => w.state, outcomeOf: () => w.outcome, dialog: () => { w.dialogs++; } },
+    host: { stateOf: () => w.state, outcomeOf: () => w.outcome, dialog: () => { w.dialogs++; }, renew: async () => ({}) },
     send: async (repo, key, opts = {}) => { if (w.sendFails) throw Object.assign(new Error(w.sendFails), { status: 409 }); w.sends.push(opts.unit ? `${key} ${opts.unit}` : opts.pr ? `${key} #${opts.pr}` : key); w.state = 'busy'; return w.sendResult || { sent: true, confirmed: true }; },
     tree: async () => w.tree,
     // `gate`: a promise the GitHub and roadmap reads wait for, to turn the mode off while a pass is reading.
