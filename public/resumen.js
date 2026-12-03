@@ -506,6 +506,7 @@
   }
 
   // RP297a: the report of the last automatic period (GET /api/autopilot/report), as HTML for its dialog. «Confirm» only marks a provisional decision as seen.
+  // RP297b: «Revert to …», one per other option, sends the session a correction (or only logs it when the task was already delivered).
   function autopilotReportHtml(r, name = '') {
     const when = (iso) => { const t = Date.parse(iso); return Number.isNaN(t) ? '—' : new Date(t).toLocaleString(); };
     const head = `<h2>Autopilot report${name ? `: ${esc(name)}` : ''}</h2>`;
@@ -517,7 +518,11 @@
     const reason = (k) => esc(AUTOPILOT_REASONS[k] || k || 'no reason given');
     const prov = (d) => {
       const others = (Array.isArray(d.options) ? d.options : []).filter((o) => o !== d.answer);
-      const act = d.seen ? '<span class="ap-rep-seen">✓ Confirmed</span>' : `<button type="button" class="primary" data-act="autopilot-seen" data-request="${esc(d.requestId)}">Confirm</button>`;
+      const rv = d.reverted;
+      const revert = others.map((o) => `<button type="button" data-act="autopilot-revert" data-request="${esc(d.requestId)}" data-option="${esc(o)}">Revert to ${esc(o)}</button>`).join(' ');
+      const act = rv ? `<span class="ap-rep-reverted">↩ Reverted to <strong>${esc(rv.option)}</strong>${rv.delivered ? ' (already delivered: fix it by hand or in a new task)' : ' (the session got the correction)'}</span>`
+        : d.seen ? '<span class="ap-rep-seen">✓ Confirmed</span>'
+        : `<button type="button" class="primary" data-act="autopilot-seen" data-request="${esc(d.requestId)}">Confirm</button> ${revert}`;
       return `<div class="ap-rep-q">${unit(d.unit)} ${esc(d.question)}</div><div>Answered: <strong>${esc(d.answer)}</strong>${others.length ? ` <span class="muted">(other options: ${others.map(esc).join(', ')})</span>` : ''}</div><div class="muted">${esc(when(d.at))} ${act}</div>`;
     };
     return head + span

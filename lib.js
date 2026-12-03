@@ -496,7 +496,7 @@ function limitResetAt(text, at) {
 // RP297a: the report of the last automatic period of one repo, folded from the entries of autopilot-log.jsonl (no model). The period starts at a
 // `mode` entry that turns the autopilot on from off (or at the repo's first entry, in a log written before the mode was logged) and ends at the next
 // `mode` off; without one it is still open. Error texts never reach the report, only the kind of error. A `seen` entry marks a provisional decision
-// as seen even after the period ended.
+// as seen even after the period ended. RP297b: a `reverted` entry marks it as reverted ({ at, option, delivered }) the same way.
 function autopilotReport(entries, repoId) {
   const mine = (entries || []).filter((x) => x && typeof x === 'object' && x.repo === repoId && typeof x.event === 'string');
   const report = { period: null, taken: [], prs: [], provisional: [], parked: [], stops: [], errors: [], usage: [] };
@@ -515,12 +515,13 @@ function autopilotReport(entries, repoId) {
   const modes = span.filter((x) => x.event === 'mode');
   report.period = { from: first.at, to: last ? last.at : null, open: !last, mode: modes.length ? modes[modes.length - 1].mode : null };
   const seen = new Set(mine.slice(start).filter((x) => x.event === 'seen').map((x) => x.requestId));
+  const reverted = new Map(mine.slice(start).filter((x) => x.event === 'reverted').map((x) => [x.requestId, { at: x.at, option: x.option ?? null, delivered: x.delivered === true }]));
   const prs = new Map();
   for (const x of span) {
     if (x.event === 'sent' && x.key === 'flow-next' && x.unit) report.taken.push(x.unit);
     else if (x.event === 'pr') prs.set(x.pr, { pr: x.pr, unit: x.unit ?? null, merged: false });
     else if (x.event === 'merged') prs.set(x.pr, { ...(prs.get(x.pr) || { pr: x.pr, unit: x.unit ?? null }), merged: true });
-    else if (x.event === 'provisional') report.provisional.push({ at: x.at, unit: x.unit ?? null, requestId: x.requestId, question: x.question, options: x.options, answer: x.answer, seen: seen.has(x.requestId) });
+    else if (x.event === 'provisional') report.provisional.push({ at: x.at, unit: x.unit ?? null, requestId: x.requestId, question: x.question, options: x.options, answer: x.answer, seen: seen.has(x.requestId), reverted: reverted.get(x.requestId) || null });
     else if (x.event === 'parked') report.parked.push({ unit: x.unit ?? null, pr: x.pr ?? null, reason: x.reason ?? null });
     else if (x.event === 'paused') report.stops.push({ at: x.at, unit: x.unit ?? null, reason: x.reason ?? null });
     else if (x.event === 'error' || x.event.endsWith('-error')) report.errors.push({ at: x.at, event: x.event, unit: x.unit ?? null });

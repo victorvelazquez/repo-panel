@@ -51,7 +51,7 @@ test('each kind of entry lands in its list; error texts never reach the report; 
   const r = lib.autopilotReport(entries, 'r1');
   assert.deepEqual(r.taken, ['T1', 'T2']);
   assert.deepEqual(r.prs, [{ pr: 7, unit: 'T1', merged: true }, { pr: 8, unit: 'T2', merged: false }]);
-  assert.deepEqual(r.provisional, [{ at: e(8, 'x').at, unit: 'T2', requestId: 'q1', question: PROV.question, options: PROV.options, answer: PROV.answer, seen: false }]);
+  assert.deepEqual(r.provisional, [{ at: e(8, 'x').at, unit: 'T2', requestId: 'q1', question: PROV.question, options: PROV.options, answer: PROV.answer, seen: false, reverted: null }]);
   assert.deepEqual(r.parked, [{ unit: 'T2', pr: 8, reason: 'hold' }]);
   assert.deepEqual(r.usage, [{ at: e(11, 'x').at, percent: 91, resetsAt: '2026-12-03T13:00:00.000Z', resumedAt: e(12, 'x').at }]);
   assert.deepEqual(r.errors, [{ at: e(13, 'x').at, event: 'merge-error', unit: 'T3' }]);

@@ -116,8 +116,46 @@ function markSeen(id, requestId) {
   const mine = readLog().filter((x) => x && x.repo === id && x.requestId === requestId);
   if (!mine.some((x) => x.event === 'provisional')) throw new HttpError(404, 'No provisional decision with that id');
   if (mine.some((x) => x.event === 'seen')) throw new HttpError(409, 'That decision was already confirmed');
+  if (mine.some((x) => x.event === 'reverted')) throw new HttpError(409, 'That decision was already reverted');
   appendLog({ at: new Date().toISOString(), repo: id, event: 'seen', requestId });
   return { seen: requestId };
+}
+
+// RP297b: POST /api/autopilot/revert. «Revert» of a provisional decision of that repo, not confirmed nor reverted yet, for another of its options
+// (named, unless only one is left). The task already delivered (a PR of its unit opened, merged or parked after the decision): only logged. Else the
+// live session gets one fixed correction, as a followUp, quoting the question and the options as JSON strings (data: one line, no way out of the
+// quotes); a session that is not alive is refused and nothing is logged. The log is written only after the correction went out.
+const LIVE_STATES = new Set(['idle', 'busy', 'asking']);
+const DELIVERED = new Set(['pr', 'merged', 'parked']);
+const reverting = new Set(); // repo + requestId of the reverts on their way: a second click meanwhile is refused, so one correction goes
+const correction = (question, answer, option) => `Corrección del piloto: en la pregunta ${JSON.stringify(String(question))}, la respuesta ${JSON.stringify(String(answer))} fue provisoria; la persona eligió ${JSON.stringify(option)}. Si algo dependía de la respuesta vieja, deshacelo.`;
+async function revertDecision(id, requestId, option, host) {
+  if (typeof requestId !== 'string' || !requestId) throw new HttpError(400, 'requestId must be a string');
+  if (option !== undefined && typeof option !== 'string') throw new HttpError(400, 'option must be a string');
+  knownRepo(id);
+  const key = JSON.stringify([id, requestId]);
+  if (reverting.has(key)) throw new HttpError(409, 'That decision is being reverted');
+  const log = readLog().filter((x) => x && x.repo === id);
+  const at = log.findIndex((x) => x.event === 'provisional' && x.requestId === requestId);
+  if (at < 0) throw new HttpError(404, 'No provisional decision with that id');
+  const d = log[at];
+  const mine = log.filter((x) => x.requestId === requestId);
+  if (mine.some((x) => x.event === 'reverted')) throw new HttpError(409, 'That decision was already reverted');
+  if (mine.some((x) => x.event === 'seen')) throw new HttpError(409, 'That decision was already confirmed');
+  const others = (Array.isArray(d.options) ? d.options : []).filter((o) => typeof o === 'string' && o !== d.answer);
+  const chosen = option === undefined && others.length === 1 ? others[0] : option;
+  if (chosen === undefined) throw new HttpError(400, 'Name the option to revert to');
+  if (!others.includes(chosen)) throw new HttpError(400, 'option must be another option of that question');
+  const delivered = !!d.unit && log.slice(at + 1).some((x) => DELIVERED.has(x.event) && x.unit === d.unit);
+  reverting.add(key);
+  try {
+    if (!delivered) {
+      if (!LIVE_STATES.has(host.stateOf(id))) throw new HttpError(409, 'The session is not alive: the correction cannot be sent');
+      await host.prompt(id, correction(d.question, d.answer, chosen), { behavior: 'followUp' });
+    }
+    appendLog({ at: new Date().toISOString(), repo: id, event: 'reverted', requestId, unit: d.unit ?? null, option: chosen, delivered, sent: !delivered });
+  } finally { reverting.delete(key); }
+  return { reverted: requestId, option: chosen, delivered, sent: !delivered };
 }
 
 // The fields of the picked row that /flow-next carries to the session (RP296e).
@@ -343,4 +381,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, reportFor, markSeen, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
+module.exports = { createAutopilot, reportFor, markSeen, revertDecision, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
