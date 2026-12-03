@@ -91,6 +91,18 @@ async function createRoom() {
 }
 
 // The commands whose result is judged from Git: the page reads a fresh baseline of the repo before sending them.
+// RP297a: open (or refresh) the dialog with the report of the last automatic period of a repo.
+async function openApReport(id) {
+  if (!R) return;
+  S.apReportId = id;
+  const dlg = $('#apReportDialog');
+  let r;
+  try { r = await api(`/api/autopilot/report?id=${encodeURIComponent(id)}`); } catch (e) { toast(`Autopilot report: ${e.message}`, 'bad'); return; }
+  if (S.apReportId !== id) return;
+  $('#apReportBody').innerHTML = R.autopilotReportHtml(r, nameOf(id));
+  if (!dlg.open) dlg.showModal();
+}
+
 const JUDGED_CMDS = ['flow-ship', 'flow-ship-unstage', 'flow-commit', 'flow-commit-unstage', 'flow-pr', 'flow-base', 'flow-base-stash'];
 
 // RP140: how long the page waits for a compaction (it calls the model): a little more than the server's ten minutes.
@@ -109,7 +121,8 @@ const ACTIONS = {
     const id = S.chat.id; const mode = el.dataset.mode;
     if (!id || S.apBusy[id]) return;
     S.apBusy[id] = true; draw();
-    try { const r = await api('/api/autopilot', { id, mode }); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); if (e.status === 409) loadApRequirements(id); } // RP296g: a refused mode re-reads what is missing
+    const wasOn = !!S.autopilot[id] && S.autopilot[id].mode !== undefined && S.autopilot[id].mode !== 'off';
+    try { const r = await api('/api/autopilot', { id, mode }); if (wasOn && mode === 'off') openApReport(id); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); if (e.status === 409) loadApRequirements(id); } // RP296g: a refused mode re-reads what is missing
     delete S.apBusy[id]; draw();
   },
   'ch-menu': () => { S.chat.menu = !S.chat.menu; S.chat.menuFocus = S.chat.menu ? 'item' : 'btn'; draw(); }, // RP195: the ⋮ menu of the head of the chat
@@ -539,6 +552,16 @@ const ACTIONS = {
   },
   'add-dialog': () => { $('#scanResults').innerHTML = ''; $('#addSelected').hidden = true; $('#addDialog').showModal(); },
   'close-dialog': () => $('#addDialog').close(),
+  // RP297a: the report of the autopilot of the open chat's repo, and «Confirm» of one provisional decision (only marks it as seen).
+  'autopilot-report': () => { if (S.chat.id) openApReport(S.chat.id); },
+  'close-ap-report': () => $('#apReportDialog').close(),
+  'autopilot-seen': async (el) => {
+    const id = S.apReportId; const requestId = el.dataset.request;
+    if (!id || !requestId) return;
+    el.disabled = true;
+    try { await api('/api/autopilot/seen', { id, requestId }); } catch (e) { toast(`Confirm: ${e.message}`, 'bad'); }
+    openApReport(id);
+  },
   'add-one': async () => { const p = $('#addPath').value.trim(); if (p) { await addRepos([p]); $('#addPath').value = ''; } },
   'scan': async () => {
     const dir = $('#addPath').value.trim();

@@ -501,7 +501,33 @@
     const btns = autopilotModes(a, busy, blocked).map((m) => `<button type="button" class="ap-opt" data-act="autopilot-set" data-mode="${m.mode}" aria-pressed="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
     const why = blocked && v.mode === 'off' ? `<button type="button" class="ap-why" data-act="tab" data-tab="conformity" title="${esc(blocked)}" aria-label="${esc(blocked)}">Not ready</button>` : '';
     const tip = v.line || blocked || 'Autopilot off: every step waits for you';
-    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}${why}</span>`;
+    const report = '<button type="button" class="ap-why ap-report" data-act="autopilot-report" title="What the autopilot did since it was turned on">Report</button>'; // RP297a
+    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}${why}${report}</span>`;
+  }
+
+  // RP297a: the report of the last automatic period (GET /api/autopilot/report), as HTML for its dialog. «Confirm» only marks a provisional decision as seen.
+  function autopilotReportHtml(r, name = '') {
+    const when = (iso) => { const t = Date.parse(iso); return Number.isNaN(t) ? '—' : new Date(t).toLocaleString(); };
+    const head = `<h2>Autopilot report${name ? `: ${esc(name)}` : ''}</h2>`;
+    if (!r || !r.period) return `${head}<p class="muted">The autopilot has not run in this repo yet.</p>`;
+    const p = r.period;
+    const span = `<p class="muted">${p.open ? `On since ${esc(when(p.from))}` : `From ${esc(when(p.from))} to ${esc(when(p.to))}`}</p>`;
+    const list = (title, items, row) => `<section class="ap-rep-sec"><h3>${title} <span class="muted">(${items.length})</span></h3>${items.length ? `<ul>${items.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}</section>`;
+    const unit = (u) => (u ? `<code>${esc(u)}</code>` : '—');
+    const reason = (k) => esc(AUTOPILOT_REASONS[k] || k || 'no reason given');
+    const prov = (d) => {
+      const others = (Array.isArray(d.options) ? d.options : []).filter((o) => o !== d.answer);
+      const act = d.seen ? '<span class="ap-rep-seen">✓ Confirmed</span>' : `<button type="button" class="primary" data-act="autopilot-seen" data-request="${esc(d.requestId)}">Confirm</button>`;
+      return `<div class="ap-rep-q">${unit(d.unit)} ${esc(d.question)}</div><div>Answered: <strong>${esc(d.answer)}</strong>${others.length ? ` <span class="muted">(other options: ${others.map(esc).join(', ')})</span>` : ''}</div><div class="muted">${esc(when(d.at))} ${act}</div>`;
+    };
+    return head + span
+      + list('Provisional decisions', r.provisional || [], prov)
+      + list('Rows taken', r.taken || [], unit)
+      + list('Pull requests', r.prs || [], (x) => `#${esc(x.pr)} ${unit(x.unit)} ${x.merged ? 'merged' : 'not merged'}`)
+      + list('Parked', r.parked || [], (x) => `${unit(x.unit)}${x.pr ? ` #${esc(x.pr)}` : ''}: ${esc(x.reason === 'hold' ? 'it touches a held path' : x.reason || 'held')}`)
+      + list('Stops', r.stops || [], (x) => `${esc(when(x.at))} ${unit(x.unit)}: ${reason(x.reason)}`)
+      + list('Errors', r.errors || [], (x) => `${esc(when(x.at))} ${unit(x.unit)}: ${esc(x.event)}`)
+      + list('Usage waits', r.usage || [], (x) => `${esc(when(x.at))} at ${esc(x.percent)} %, until ${esc(when(x.resetsAt))}${x.resumedAt ? `, resumed ${esc(when(x.resumedAt))}` : ''}`);
   }
 
   // RP139: the share of the context window the session uses, as a chip next to the memory one. c.rpc.ctx holds three validated numbers (V.rpcWithContext); unknown (null) reads `ctx —`, never 0.
@@ -1736,5 +1762,5 @@
     return `${ctx.failed ? '<div class="rs-note" role="status">⚠ Summary unavailable: showing the last data we have.</div>' : ''}<div class="rs-list">${body}</div>`;
   }
 
-  return { autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  return { autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));
