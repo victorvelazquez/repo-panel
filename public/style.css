@@ -1135,6 +1135,7 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 #apReportBody li { margin: 6px 0; }
 .ap-rep-q { font-weight: 600; }
 .ap-rep-seen { color: var(--green, #3fb950); }
+.ap-rep-reverted { color: var(--yellow); }
 .ch-ap .ap-switch { flex: 1 1 auto; }
 .ch-ap .ap-opt { flex: 1 1 0; min-height: 32px; }
 .ap-row { margin: 4px 0; font-size: 12px; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

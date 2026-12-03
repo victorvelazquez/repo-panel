@@ -562,6 +562,17 @@ const ACTIONS = {
     try { await api('/api/autopilot/seen', { id, requestId }); } catch (e) { toast(`Confirm: ${e.message}`, 'bad'); }
     openApReport(id);
   },
+  // RP297b: «Revert to …» of one provisional decision; the server sends the correction to the session, or only logs it if the task was delivered.
+  'autopilot-revert': async (el) => {
+    const id = S.apReportId; const requestId = el.dataset.request; const option = el.dataset.option;
+    if (!id || !requestId || typeof option !== 'string') return;
+    el.disabled = true;
+    try {
+      const r = await api('/api/autopilot/revert', { id, requestId, option });
+      toast(r && r.delivered ? 'Reverted in the report: the task was already delivered, nothing was sent' : 'Correction sent to the session', r && r.delivered ? '' : 'ok');
+    } catch (e) { toast(`Revert: ${e.message}`, 'bad'); }
+    openApReport(id);
+  },
   'add-one': async () => { const p = $('#addPath').value.trim(); if (p) { await addRepos([p]); $('#addPath').value = ''; } },
   'scan': async () => {
     const dir = $('#addPath').value.trim();

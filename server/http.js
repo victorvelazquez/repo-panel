@@ -40,7 +40,7 @@ const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
-const { createAutopilot, setModeChecked, reportFor, markSeen } = require('./autopilot.js'); // RP296, RP297a
+const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision } = require('./autopilot.js'); // RP296, RP297a, RP297b
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -217,6 +217,7 @@ const routes = {
   // RP297a: the report of the last automatic period of one repo, and «confirm» of a provisional decision (only marks it as seen in the log).
   'GET /api/autopilot/report': (q) => reportFor(q.id),
   'POST /api/autopilot/seen': (q, b) => markSeen(b && b.id, b && b.requestId),
+  'POST /api/autopilot/revert': (q, b, d) => revertDecision(b && b.id, b && b.requestId, b && b.option, d.rpcHost), // RP297b
   'GET /api/autopilot/requirements': (q, b, d) => d.autopilotReady(findRepo(q.id)),
   // RP296f: turning the autopilot on in a repo that does not meet its requirements is refused with 409; off always works.
   'POST /api/autopilot': async (q, b, d) => {
