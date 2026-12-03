@@ -60,7 +60,7 @@ test('i3: the CI chip of the head is silent on green, says running or failed, an
 test('i4: the head of the chat carries the chips between the name and the menu, and no empty wrapper when there is nothing to say', () => {
   const ctx = { name: 'demo', column: true, git: {}, session: view('offline', CTX), ci: null, menu: { open: false, session: view('offline', CTX), hasSession: true } };
   const h = R.chatHead({ tab: 'chat' }, ctx);
-  assert.ok(h.indexOf('class="ch-name"') < h.indexOf('class="ch-chips"') && h.indexOf('class="ch-chips"') < h.indexOf('class="ch-menu"') && h.indexOf('class="ch-menu"') < h.indexOf('class="ch-repo"'));
+  assert.ok(h.indexOf('class="ch-name"') < h.indexOf('class="ch-chips"') && h.indexOf('class="ch-chips"') < h.indexOf('class="ch-repo"') && h.indexOf('class="ch-repo"') < h.indexOf('class="ch-menu"')); // RP296h: ⋮ is the last action
   assert.match(h, /<span class="ch-chips">/);
   assert.doesNotMatch(R.chatHead({ tab: 'chat' }, { ...ctx, session: view('ready') }), /ch-chips/);
   assert.doesNotMatch(R.chatHead({ tab: 'chat' }, { name: 'demo', column: true, git: {} }), /ch-chips/);

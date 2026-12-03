@@ -1054,7 +1054,7 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
   .ch-tabs { order: 1; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-self: stretch; align-items: stretch; padding: 0; overflow: hidden; }
   .ch-tab { padding: 0 12px; }
   .ch-dtab { align-items: stretch; }
-  .ch-repo, .ch-menu, .ch-chips, .ch-row .x { order: 2; }
+  .ch-chips, .ap-pick, .ch-repo, .ch-menu, .ch-row .x { order: 2; } /* RP296h: from the right: status, autopilot, panel, ⋮, close (DOM order) */
   #sumLayout[data-screen="duo"] .ch-back { min-height: 0; align-self: stretch; }
   .col-tabs { height: var(--head-h); }
 }
@@ -1116,19 +1116,31 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .att-x { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 1; font-size: 15px; background: rgba(0, 0, 0, .65); color: #fff; border: 0; }
 .c-attach { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .c-attach:hover { color: var(--text); }
-/* RP296b: the autopilot switch of the chat head (Manual, Auto, Auto, no wait) and its line on the repo card */
-.ap-switch { display: inline-flex; align-items: center; flex: none; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12px; }
-.ap-switch .ap-tag { padding: 0 6px; color: var(--muted); }
-.ap-switch.paused { border-color: #53410f; }
-.ap-switch.paused .ap-tag { color: var(--yellow); }
-.ap-opt { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 8px; background: transparent; color: var(--muted); white-space: nowrap; }
-.ap-opt[aria-pressed="true"] { background: var(--panel2); color: var(--text); font-weight: 600; }
-.ap-opt[aria-pressed="true"][data-mode="auto"], .ap-opt[aria-pressed="true"][data-mode="auto-nowait"] { color: var(--blue); }
-.ch-ap { display: flex; padding: 0 14px 6px; }
+/* RP296b, RP296h: the autopilot chip of the chat head (the mode; its menu holds Manual, Auto, Auto, no wait, Not ready and Report) and its line on the repo card */
+.ap-pick { position: relative; display: inline-flex; flex: none; }
+.ap-pill { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ap-pill:hover, .ap-pill[aria-expanded="true"] { color: var(--text); background: var(--panel2); }
+.ap-pill.on { color: var(--blue); border-color: var(--blue); }
+.ap-pill.paused { color: var(--yellow); border-color: #53410f; }
+.ap-pill:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (pointer: coarse) { .ap-pill { height: 36px; padding: 0 10px; } }
+.ap-caret { font-size: 10px; opacity: .7; }
+.ap-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); }
+.ap-pill.nowait, .ap-pill.nowait:hover, .ap-pill.nowait[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: #06101c; font-weight: 600; } /* RP296h: Auto, no wait is the filled chip; Auto only its outline */
+/* RP296h: on the phone the chip is only its icon, a 44 px target like the other buttons of the head */
+#sumLayout[data-screen] .ch-phone .ap-lbl, #sumLayout[data-screen] .ch-phone .ap-caret { display: none; }
+#sumLayout[data-screen] .ch-phone .ap-pill { position: relative; justify-content: center; gap: 0; width: 36px; height: 36px; margin: 0 4px; padding: 0; border-radius: 50%; font-size: 15px; }
+#sumLayout[data-screen] .ch-phone .ap-pill .ap-tag { padding: 0; }
+#sumLayout[data-screen] .ch-phone .ap-pill .ap-dot { position: absolute; top: 2px; right: 2px; }
+.ap-menu { min-width: 220px; }
+.ap-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+.ap-line { margin: 2px 10px 6px; font-size: 12px; color: var(--muted); }
+.ap-opt[aria-checked="true"] { font-weight: 600; }
+.ap-opt[aria-checked="true"]::before { content: "\2713  "; }
+.ap-opt[aria-checked="true"][data-mode="auto"], .ap-opt[aria-checked="true"][data-mode="auto-nowait"] { color: var(--blue); }
 .ap-opt:disabled { opacity: .45; cursor: not-allowed; }
-.ap-why { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 8px; background: transparent; color: var(--yellow); white-space: nowrap; text-decoration: underline dotted; }
-/* RP297a: the Report button of the switch and its dialog */
-.ap-report { color: var(--muted); }
+.ap-why { color: var(--yellow); }
+/* RP297a: the dialog of the Report */
 #apReportDialog { width: min(680px, 94vw); max-height: 86vh; }
 #apReportBody h3 { font-size: 13px; margin: 14px 0 4px; }
 #apReportBody ul { margin: 0; padding-left: 18px; }
@@ -1136,7 +1148,5 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .ap-rep-q { font-weight: 600; }
 .ap-rep-seen { color: var(--green, #3fb950); }
 .ap-rep-reverted { color: var(--yellow); }
-.ch-ap .ap-switch { flex: 1 1 auto; }
-.ch-ap .ap-opt { flex: 1 1 0; min-height: 32px; }
 .ap-row { margin: 4px 0; font-size: 12px; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-row.paused { color: var(--yellow); }

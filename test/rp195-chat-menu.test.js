@@ -46,9 +46,11 @@ test('m4: Terminal says whether its line is open, and Close session is disabled 
   assert.doesNotMatch(menu({ closing: false }), /data-act="session-close" disabled/);
 });
 
-test('m5: the head of the chat carries the menu between the name and the panel button; without the menu it is the head of before', () => {
-  const withMenu = R.chatHead({ tab: 'chat' }, { name: 'demo', column: true, git: {}, menu: { open: false, session: idle, hasSession: true } });
-  assert.ok(withMenu.indexOf('class="ch-name"') < withMenu.indexOf('class="ch-menu"') && withMenu.indexOf('class="ch-menu"') < withMenu.indexOf('class="ch-repo"') && withMenu.indexOf('class="ch-repo"') < withMenu.indexOf('data-act="chat-close"'));
+test('m5: the head of the chat carries the menu after the panel button, the last action (RP296h); without the menu it is the head of before', () => {
+  const withMenu = R.chatHead({ tab: 'chat' }, { name: 'demo', column: true, git: {}, autopilot: null, menu: { open: false, session: idle, hasSession: true } });
+  assert.ok(withMenu.indexOf('class="ch-name"') < withMenu.indexOf('class="ap-pick"') && withMenu.indexOf('class="ap-pick"') < withMenu.indexOf('class="ch-repo"') && withMenu.indexOf('class="ch-repo"') < withMenu.indexOf('class="ch-menu"') && withMenu.indexOf('class="ch-menu"') < withMenu.indexOf('data-act="chat-close"'));
+  const phone = R.chatHead({ tab: 'chat' }, { name: 'demo', narrow: true, git: {}, autopilot: null, menu: { open: false, session: idle, hasSession: true } });
+  assert.ok(phone.indexOf('class="ap-pick"') < phone.indexOf('class="ch-repo"') && phone.indexOf('class="ch-repo"') < phone.indexOf('class="ch-menu"') && phone.indexOf('class="ch-menu"') < phone.indexOf('data-act="chat-close"'), 'phone: autopilot, panel, then ⋮ (the close button is hidden there)');
   const without = R.chatHead({ tab: 'chat' }, { name: 'demo', column: true, git: {} });
   assert.doesNotMatch(without, /ch-menu|ch-more/);
   assert.doesNotMatch(R.chatHead({ tab: 'chat' }, { name: 'demo', column: true, git: {}, menu: { open: true, session: { info: null, rpc: { state: 'closed' } }, hasSession: false } }), /ch-menu|ch-more/, 'no session: no button');
