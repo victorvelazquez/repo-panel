@@ -1118,15 +1118,15 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .c-attach:hover { color: var(--text); }
 /* RP296b, RP296h: the autopilot chip of the chat head (the mode; its menu holds Manual, Auto, Auto, no wait, Not ready and Report) and its line on the repo card */
 .ap-pick { position: relative; display: inline-flex; flex: none; }
-.ap-pill { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ap-pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; } /* RP296i: the shape of the other chips of the head (.mem) */
 .ap-pill:hover, .ap-pill[aria-expanded="true"] { color: var(--text); background: var(--panel2); }
-.ap-pill.on { color: var(--blue); border-color: var(--blue); }
+.ap-pill.on { color: var(--blue); border-color: #1d3a5f; } /* RP296i: the muted outline of .chip.blue, like .mem-warn for yellow */
 .ap-pill.paused { color: var(--yellow); border-color: #53410f; }
 .ap-pill:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (pointer: coarse) { .ap-pill { height: 36px; padding: 0 10px; } }
 .ap-caret { font-size: 10px; opacity: .7; }
 .ap-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); }
-.ap-pill.nowait, .ap-pill.nowait:hover, .ap-pill.nowait[aria-expanded="true"] { background: var(--blue); border-color: var(--blue); color: #06101c; font-weight: 600; } /* RP296h: Auto, no wait is the filled chip; Auto only its outline */
+.ap-pill.nowait, .ap-pill.nowait:hover, .ap-pill.nowait[aria-expanded="true"] { background: rgba(88, 166, 255, .14); border-color: #1d3a5f; color: var(--blue); } /* RP296h, RP296i: Auto, no wait has the translucent blue fill of the other chips; Auto only the outline */
 /* RP296h: on the phone the chip is only its icon, a 44 px target like the other buttons of the head */
 #sumLayout[data-screen] .ch-phone .ap-lbl, #sumLayout[data-screen] .ch-phone .ap-caret { display: none; }
 #sumLayout[data-screen] .ch-phone .ap-pill { position: relative; justify-content: center; gap: 0; width: 36px; height: 36px; margin: 0 4px; padding: 0; border-radius: 50%; font-size: 15px; }
