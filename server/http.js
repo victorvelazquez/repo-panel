@@ -391,6 +391,7 @@ function createServer(port, deps = {}) {
       prs: (repo) => (deps.prs || prState)(repo),
       prFiles: prFilesOf,
       merge: (repo, number) => mergeAndMark(deps, repo, number, 'squash', true),
+      usage: () => readUsage({ file: deps.usageFile || usageFile() }), // RP296d
       notify: (id, n) => { const notice = { ...n, at: new Date().toISOString() }; hub.emit('notify', id, notice); pusher.notify(id, notice); },
     });
   }
