@@ -496,13 +496,18 @@
       return { mode, label, pressed: v.mode === mode, disabled: busy || held, title: held ? blocked : '' };
     });
   }
-  function autopilotSwitchHtml(a, busy = false, blocked = '') {
+  // RP296h: ONE chip in the head row (on the phone only its icon: the colour, a filled chip for no wait and the dot say the mode; the label stays in aria-label and title) (the mode, ⏸ when paused, a dot when the repo is not ready) that opens a menu with the modes, Not ready and Report.
+  function autopilotSwitchHtml(a, busy = false, blocked = '', open = false) {
     const v = autopilotView(a);
-    const btns = autopilotModes(a, busy, blocked).map((m) => `<button type="button" class="ap-opt" data-act="autopilot-set" data-mode="${m.mode}" aria-pressed="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
-    const why = blocked && v.mode === 'off' ? `<button type="button" class="ap-why" data-act="tab" data-tab="conformity" title="${esc(blocked)}" aria-label="${esc(blocked)}">Not ready</button>` : '';
     const tip = v.line || blocked || 'Autopilot off: every step waits for you';
-    const report = '<button type="button" class="ap-why ap-report" data-act="autopilot-report" title="What the autopilot did since it was turned on">Report</button>'; // RP297a
-    return `<span class="ap-switch${v.paused ? ' paused' : ''}" role="group" aria-label="Autopilot" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span>${btns}${why}${report}</span>`;
+    const dot = blocked && v.mode === 'off' ? '<i class="ap-dot" aria-hidden="true"></i>' : '';
+    const chip = `<button type="button" id="apPickBtn" class="ap-pill${v.on ? ' on' : ''}${v.mode === 'auto-nowait' && !v.paused ? ' nowait' : ''}${v.paused ? ' paused' : ''}" data-act="ap-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(`Autopilot: ${v.paused ? 'paused' : v.label}`)}" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span><span class="ap-lbl">${v.label}</span>${dot}<span class="ap-caret" aria-hidden="true">▾</span></button>`;
+    if (!open) return `<span class="ap-pick" id="apPickWrap">${chip}</span>`;
+    const btns = autopilotModes(a, busy, blocked).map((m) => `<button type="button" class="ch-mi ap-opt" role="menuitemradio" data-act="autopilot-set" data-mode="${m.mode}" aria-checked="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
+    const line = v.line ? `<p class="ap-line">${esc(v.line)}</p>` : '';
+    const why = blocked && v.mode === 'off' ? `<button type="button" class="ch-mi ap-why" role="menuitem" data-act="tab" data-tab="conformity" title="${esc(blocked)}">Not ready: see Conformity</button>` : '';
+    const report = '<button type="button" class="ch-mi" role="menuitem" data-act="autopilot-report" title="What the autopilot did since it was turned on">Report</button>'; // RP297a
+    return `<span class="ap-pick" id="apPickWrap">${chip}<div class="ch-menu-list ap-menu" id="apMenu" role="menu" aria-label="Autopilot">${line}${btns}${why ? `<hr>${why}` : ''}<hr>${report}</div></span>`;
   }
 
   // RP297a: the report of the last automatic period (GET /api/autopilot/report), as HTML for its dialog. «Confirm» only marks a provisional decision as seen.
@@ -689,15 +694,15 @@
     const backBtn = `<button type="button" class="ch-back" data-act="chat-back" aria-label="Back to the list of repos" title="Back to the list">${svgIcon('<path d="M10 3L5 8l5 5"/>', 20)}</button>`;
     const closeBtn = '<button type="button" class="x" data-act="chat-close" aria-label="Close the chat" title="Close the chat (Esc)">✕</button>';
     const tabsHtml = `<div class="ch-tabs" role="tablist" aria-label="Panel">${tabs}${dtab}</div>`;
-    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true, typeof ctx.apBlocked === 'string' ? ctx.apBlocked : '') : ''; // RP296b, RP296g
+    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true, typeof ctx.apBlocked === 'string' ? ctx.apBlocked : '', ctx.apOpen === true) : ''; // RP296b, RP296g, RP296h
     if (narrow) {
       // RP198: ONE block of a fixed 57 px: the arrow, the central block (two rows, ONE button that opens Repo) and the actions (the panel button, the ⋮)
       const br = st.branch ? `<span class="ch-br" title="${esc(st.branch)}">${ICON_TAB.status}<span class="ch-brn">${esc(st.branch)}</span></span>` : '';
       const info = phoneInfoHtml(ctx.session, ctx.ci, st.ahead);
-      return `<div class="ch-row ch-phone">${backBtn}<button type="button" class="ch-mid" data-act="zone-set" data-zone="repo" aria-label="${esc(st.label)}" title="Open the repo"><span class="ch-l1">${nameB}${br}</span>${info}</button><span class="ch-acts">${repoBtn}${ctx.menu ? chatMenuHtml(ctx.menu) : ''}${closeBtn}</span></div>${apHtml ? `<div class="ch-ap">${apHtml}</div>` : ''}${tabsHtml}`;
+      return `<div class="ch-row ch-phone">${backBtn}<button type="button" class="ch-mid" data-act="zone-set" data-zone="repo" aria-label="${esc(st.label)}" title="Open the repo"><span class="ch-l1">${nameB}${br}</span>${info}</button><span class="ch-acts">${apHtml}${repoBtn}${ctx.menu ? chatMenuHtml(ctx.menu) : ''}${closeBtn}</span></div>${tabsHtml}`; // RP296h: the autopilot chip sits with the actions, no row of its own
     }
     const chips = ctx.session ? headChipsHtml(ctx.session, ctx.ci) : ''; // RP197: the context, and what is wrong, in the head
-    return `<div class="ch-row">${backBtn}${nameB}${chips ? `<span class="ch-chips">${chips}</span>` : ""}${apHtml}${ctx.menu ? chatMenuHtml(ctx.menu) : ""}${repoBtn}${closeBtn}</div>${tabsHtml}`;
+    return `<div class="ch-row">${backBtn}${nameB}${chips ? `<span class="ch-chips">${chips}</span>` : ""}${apHtml}${repoBtn}${ctx.menu ? chatMenuHtml(ctx.menu) : ""}${closeBtn}</div>${tabsHtml}`; // RP296h: the same order as the phone: autopilot, panel, ⋮ (the close button, desktop only, at the edge)
   }
 
   // The Notes tab (RP93b, S8): the notepad of a repo (`.panel/notas.md`), one textarea and a status line apart so the page can repaint the status without touching the text.

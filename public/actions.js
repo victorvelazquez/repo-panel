@@ -125,6 +125,7 @@ const ACTIONS = {
     try { const r = await api('/api/autopilot', { id, mode }); if (wasOn && mode === 'off') openApReport(id); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); if (e.status === 409) loadApRequirements(id); } // RP296g: a refused mode re-reads what is missing
     delete S.apBusy[id]; draw();
   },
+  'ap-menu': () => { S.chat.apMenu = !S.chat.apMenu; draw(); }, // RP296h: the menu of the autopilot chip of the chat head
   'ch-menu': () => { S.chat.menu = !S.chat.menu; S.chat.menuFocus = S.chat.menu ? 'item' : 'btn'; draw(); }, // RP195: the ⋮ menu of the head of the chat
   'detail-close': () => { S.chat.detail = ''; draw(); }, // RP196: the arrow of the detail screen of the column: back to its list
   'diff-close': () => { S.chat.dfile = ''; S.chat.ffile = ''; if (S.chat.tab === 'diff' || S.chat.tab === 'file') S.chat.tab = 'chat'; draw(); },
