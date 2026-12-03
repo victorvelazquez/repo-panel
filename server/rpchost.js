@@ -607,6 +607,14 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       try { const h = heldOf(id); queued = [...h.steering, ...h.followUp].map((m) => ({ ...m })); } catch { queued = []; } // F3 (S3): the saved queue not in pi yet
       return { state, since: up && Number.isFinite(entry.stateAt) ? entry.stateAt : null, mode: up && entry.mode ? entry.mode : null, ended, dialogs, ...(queued.length ? { queued } : {}), ...(startFailed ? { startFailed } : {}) };
     },
+    // RP257a: the sessionId and pid of every session this host runs, starting or up, so the desktop feed never shows one twice. Memory only.
+    hosted() {
+      return [...live].filter(([, e]) => !e.closed).map(([id, e]) => {
+        let pid = null;
+        try { pid = e.client && typeof e.client.pid === 'function' ? e.client.pid() : null; } catch { pid = null; }
+        return { id, sessionId: typeof e.sessionId === 'string' ? e.sessionId : null, pid: Number.isInteger(pid) ? pid : null };
+      });
+    },
     // RP233: the command names the live session of a repo loaded, or null (no live session, still starting, or the list is unknown). Memory only.
     commandsOf(id) { const entry = live.get(id); return entry && entry.up === true && !entry.closed && Array.isArray(entry.commands) ? [...entry.commands] : null; },
     // RP215: `images` (up to 4, checked by sentImages before anything reaches pi) go in the same request; with images the text may be empty.

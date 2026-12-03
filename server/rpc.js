@@ -444,6 +444,7 @@ function createRpcClient({ command, args = [], cwd, env, spawn = cp.spawn, platf
     close: () => teardown('closed'), // RP238: resolves once the process is gone (bounded by graceMs)
     cause, // RP238b
     desktop, // RP279
+    pid: () => (child && Number.isInteger(child.pid) ? child.pid : null), // RP257a: so the desktop feed never shows a hosted session twice
   };
 }
 

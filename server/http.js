@@ -34,6 +34,7 @@ const { createRpcHost, rpcApi, keptMode } = require('./rpchost.js');
 const { buildAttention, collect, createSeq, createMergedMemo, prKey, limitOf } = require('./attention.js'); // F1
 const { terminalAnswer } = require('./terminal.js');
 const { readUsage, usageFile } = require('./usage.js');
+const { readFeed, feedRoots } = require('./desktopfeed.js'); // RP257a
 const { sessionsState, chatState, chatResult, chatImage, adoptSession, releaseSession, adoptIfNone, replaceAdopted } = require('./sessions.js');
 const { readSettings, writeSetting } = require('./settings.js');
 const remote = require('./remote.js');
@@ -175,6 +176,13 @@ const routes = {
   },
   // RP62: the Claude usage file, read on every request (no cache); a missing or broken file is a normal 200 with available false.
   'GET /api/usage': (q, b, d) => readUsage({ file: d.usageFile || usageFile() }),
+  // RP257a: what each Gentle Shell session of the machine does, per configured repo, redacted and without the ones this server hosts; the token is scrubbed too.
+  'GET /api/feed': (q, b, d) => scrubbed(readFeed({
+    scrub,
+    roots: d.feedRoots || feedRoots(),
+    repos: loadConfig().groups.flatMap((g) => g.repos).map((r) => ({ id: lib.repoId(r.path), path: r.path })),
+    hosted: typeof d.rpcHost.hosted === 'function' ? d.rpcHost.hosted() : [],
+  })),
   'GET /api/prerequisites': (q, b, d) => prerequisites(undefined, d.piRuntime ? () => resolveRuntime(d.piRuntime) : undefined),
   // RPC1a: spawns nothing unless ?check=1, which starts the active runtime once (`get_state`) and ends it.
   'GET /api/pi-runtime': async (q, b, d) => {
