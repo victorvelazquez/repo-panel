@@ -40,7 +40,7 @@ const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
-const { createAutopilot, setModeChecked } = require('./autopilot.js'); // RP296
+const { createAutopilot, setModeChecked, reportFor, markSeen } = require('./autopilot.js'); // RP296, RP297a
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -214,6 +214,9 @@ const routes = {
   // RP296f: `hold` is what the autopilot holds (public/ until the person writes a list) and `holdChosen` whether they did.
   'GET /api/autopilot': (q, b, d) => ({ repos: Object.fromEntries(loadConfig().groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); const a = r.autopilot || cleanAutopilot(); return [id, { ...a, hold: holdOf(a), holdChosen: Array.isArray(a.hold), ...d.autopilot.status(id) }]; })) }),
   // RP296f: what one repo needs before its autopilot turns on ({ ready, missing, results, summary }).
+  // RP297a: the report of the last automatic period of one repo, and «confirm» of a provisional decision (only marks it as seen in the log).
+  'GET /api/autopilot/report': (q) => reportFor(q.id),
+  'POST /api/autopilot/seen': (q, b) => markSeen(b && b.id, b && b.requestId),
   'GET /api/autopilot/requirements': (q, b, d) => d.autopilotReady(findRepo(q.id)),
   // RP296f: turning the autopilot on in a repo that does not meet its requirements is refused with 409; off always works.
   'POST /api/autopilot': async (q, b, d) => {

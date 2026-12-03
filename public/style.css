@@ -1127,6 +1127,14 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .ch-ap { display: flex; padding: 0 14px 6px; }
 .ap-opt:disabled { opacity: .45; cursor: not-allowed; }
 .ap-why { border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 8px; background: transparent; color: var(--yellow); white-space: nowrap; text-decoration: underline dotted; }
+/* RP297a: the Report button of the switch and its dialog */
+.ap-report { color: var(--muted); }
+#apReportDialog { width: min(680px, 94vw); max-height: 86vh; }
+#apReportBody h3 { font-size: 13px; margin: 14px 0 4px; }
+#apReportBody ul { margin: 0; padding-left: 18px; }
+#apReportBody li { margin: 6px 0; }
+.ap-rep-q { font-weight: 600; }
+.ap-rep-seen { color: var(--green, #3fb950); }
 .ch-ap .ap-switch { flex: 1 1 auto; }
 .ch-ap .ap-opt { flex: 1 1 0; min-height: 32px; }
 .ap-row { margin: 4px 0; font-size: 12px; color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -493,10 +493,48 @@ function limitResetAt(text, at) {
   return null;
 }
 
+// RP297a: the report of the last automatic period of one repo, folded from the entries of autopilot-log.jsonl (no model). The period starts at a
+// `mode` entry that turns the autopilot on from off (or at the repo's first entry, in a log written before the mode was logged) and ends at the next
+// `mode` off; without one it is still open. Error texts never reach the report, only the kind of error. A `seen` entry marks a provisional decision
+// as seen even after the period ended.
+function autopilotReport(entries, repoId) {
+  const mine = (entries || []).filter((x) => x && typeof x === 'object' && x.repo === repoId && typeof x.event === 'string');
+  const report = { period: null, taken: [], prs: [], provisional: [], parked: [], stops: [], errors: [], usage: [] };
+  let start = -1;
+  let end = -1;
+  let on = false;
+  mine.forEach((x, i) => {
+    if (x.event === 'mode') {
+      if (x.mode !== 'off' && !on) { on = true; start = i; end = -1; } else if (x.mode === 'off' && on) { on = false; end = i; }
+    } else if (start < 0) { on = true; start = i; }
+  });
+  if (start < 0) return report;
+  const first = mine[start];
+  const last = end >= 0 ? mine[end] : null;
+  const span = mine.slice(start, end >= 0 ? end + 1 : mine.length);
+  const modes = span.filter((x) => x.event === 'mode');
+  report.period = { from: first.at, to: last ? last.at : null, open: !last, mode: modes.length ? modes[modes.length - 1].mode : null };
+  const seen = new Set(mine.slice(start).filter((x) => x.event === 'seen').map((x) => x.requestId));
+  const prs = new Map();
+  for (const x of span) {
+    if (x.event === 'sent' && x.key === 'flow-next' && x.unit) report.taken.push(x.unit);
+    else if (x.event === 'pr') prs.set(x.pr, { pr: x.pr, unit: x.unit ?? null, merged: false });
+    else if (x.event === 'merged') prs.set(x.pr, { ...(prs.get(x.pr) || { pr: x.pr, unit: x.unit ?? null }), merged: true });
+    else if (x.event === 'provisional') report.provisional.push({ at: x.at, unit: x.unit ?? null, requestId: x.requestId, question: x.question, options: x.options, answer: x.answer, seen: seen.has(x.requestId) });
+    else if (x.event === 'parked') report.parked.push({ unit: x.unit ?? null, pr: x.pr ?? null, reason: x.reason ?? null });
+    else if (x.event === 'paused') report.stops.push({ at: x.at, unit: x.unit ?? null, reason: x.reason ?? null });
+    else if (x.event === 'error' || x.event.endsWith('-error')) report.errors.push({ at: x.at, event: x.event, unit: x.unit ?? null });
+    else if (x.event === 'usage-wait') report.usage.push({ at: x.at, percent: x.percent, resetsAt: x.resetsAt, resumedAt: null });
+    else if (x.event === 'usage-resume' && report.usage.length && !report.usage[report.usage.length - 1].resumedAt) report.usage[report.usage.length - 1].resumedAt = x.at;
+  }
+  report.prs = [...prs.values()];
+  return report;
+}
+
 module.exports = {
   limitResetAt,
   PI_COMMANDS, piCommandName, pickMergeMethod,
   repoId, parseStatus, parseNumstat, parseGoneBranches, parseBaseBranch, staleBranch, statusLetter,
   summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, safeRelPath, roadmapSummary,
-  matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED,
+  matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED, autopilotReport,
 };

@@ -84,7 +84,9 @@ async function setModeChecked(id, mode, hold, ready) {
       throw new HttpError(409, `This repo does not meet the autopilot requirements: ${missing}`);
     }
   }
-  return setMode(id, mode, hold);
+  const saved = setMode(id, mode, hold);
+  appendLog({ at: new Date().toISOString(), repo: id, event: 'mode', mode }); // RP297a: where the period of the report starts and ends
+  return saved;
 }
 
 function logFile() {
@@ -92,6 +94,31 @@ function logFile() {
   return path.join(cfg ? path.dirname(cfg) : path.join(__dirname, '..'), 'autopilot-log.jsonl');
 }
 const appendLog = (entry) => { try { fs.appendFileSync(logFile(), `${JSON.stringify(entry)}\n`); } catch { /* the log never stops the cycle */ } };
+
+// RP297a: the entries of the log; a missing file is none and a broken line is skipped.
+function readLog() {
+  let text = '';
+  try { text = fs.readFileSync(logFile(), 'utf8'); } catch { return []; }
+  return text.split('\n').flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } });
+}
+function knownRepo(id) {
+  if (!loadConfig().groups.flatMap((g) => g.repos).some((r) => lib.repoId(r.path) === id)) throw new HttpError(404, 'Unknown repository');
+}
+// RP297a: GET /api/autopilot/report, the last automatic period of one repo.
+function reportFor(id) {
+  knownRepo(id);
+  return lib.autopilotReport(readLog(), id);
+}
+// RP297a: POST /api/autopilot/seen. «Confirm» only marks a provisional decision of that repo as seen in the log: nothing goes to any session.
+function markSeen(id, requestId) {
+  if (typeof requestId !== 'string' || !requestId) throw new HttpError(400, 'requestId must be a string');
+  knownRepo(id);
+  const mine = readLog().filter((x) => x && x.repo === id && x.requestId === requestId);
+  if (!mine.some((x) => x.event === 'provisional')) throw new HttpError(404, 'No provisional decision with that id');
+  if (mine.some((x) => x.event === 'seen')) throw new HttpError(409, 'That decision was already confirmed');
+  appendLog({ at: new Date().toISOString(), repo: id, event: 'seen', requestId });
+  return { seen: requestId };
+}
 
 // The fields of the picked row that /flow-next carries to the session (RP296e).
 const rowOf = (r) => ({ id: r.id, entrega: String(r.entrega ?? ''), resultadoVisible: String(r.resultadoVisible ?? ''), notas: String(r.notas ?? ''), ficha: String(r.ficha ?? '') });
@@ -316,4 +343,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
+module.exports = { createAutopilot, reportFor, markSeen, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
