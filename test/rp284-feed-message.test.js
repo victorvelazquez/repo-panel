@@ -48,7 +48,12 @@ function responder(s, reply) {
   const timer = setInterval(() => {
     for (const f of fs.readdirSync(inbox)) {
       const file = path.join(inbox, f);
-      const action = JSON.parse(fs.readFileSync(file, 'utf8'));
+      let action;
+      try {
+        action = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch {
+        continue; // still being written (on Windows the file can be seen empty): read it on the next tick
+      }
       seen.push(action);
       fs.rmSync(file);
       const answer = reply(action, seen.length);
