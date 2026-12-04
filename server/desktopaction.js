@@ -60,6 +60,13 @@ function answerable(target, args) {
 function refuse(code, message) {
   return { ok: false, error: { code, message } };
 }
+// The refusals the panel gives before anything reaches the inbox (RP284 tells them from the session's own).
+const UNSENT = new WeakSet();
+function unsent(code, message) {
+  const res = refuse(code, message);
+  UNSENT.add(res);
+  return res;
+}
 
 // Every string of the session's answer, redacted and without format characters; `scrub` removes the panel token first.
 function cleanData(value, scrub, depth = 0) {
@@ -101,11 +108,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Leaves one action in the inbox of `target` (from findSession) and waits for its answer: { ok: true, data } or { ok: false, error }.
 async function sendAction(target, kind, args, { timeoutMs = 10000, scrub = (s) => s } = {}) {
-  if (!allowed(kind, args)) return refuse('not_allowed', `the panel does not send ${line(kind, scrub, 64) || 'that action'} with those args`);
+  if (!allowed(kind, args)) return unsent('not_allowed', `the panel does not send ${line(kind, scrub, 64) || 'that action'} with those args`);
   if (!target || typeof target.root !== 'string' || !NAME.test(target.name || '') || typeof target.sessionId !== 'string') {
-    return refuse('invalid_target', 'the session is not valid');
+    return unsent('invalid_target', 'the session is not valid');
   }
-  if (kind === 'answer_question' && !answerable(target, args)) return refuse('not_allowed', 'the answer does not fit the question the session has open');
+  if (kind === 'answer_question' && !answerable(target, args)) return unsent('not_allowed', 'the answer does not fit the question the session has open');
 
   const desktop = path.join(target.root, 'desktop');
   const inbox = path.join(desktop, 'inbox', target.name);
@@ -114,10 +121,10 @@ async function sendAction(target, kind, args, { timeoutMs = 10000, scrub = (s) =
   const action = { schema: ACTION_SCHEMA, id, sessionId: target.sessionId, kind, args, createdAt: new Date().toISOString() };
   try {
     // Every folder on the way is a plain folder: a link would carry the write elsewhere. The session creates them; the panel never does.
-    if (![desktop, path.dirname(inbox), inbox].every(plainDir)) return refuse('no_inbox', 'the session has no inbox');
+    if (![desktop, path.dirname(inbox), inbox].every(plainDir)) return unsent('no_inbox', 'the session has no inbox');
     fs.writeFileSync(actionFile, JSON.stringify(action), { flag: 'wx', mode: 0o600 });
   } catch (err) {
-    return refuse('write_failed', `the action could not be left in the inbox (${err.code || 'error'})`);
+    return unsent('write_failed', `the action could not be left in the inbox (${err.code || 'error'})`);
   }
 
   const answerFile = path.join(desktop, 'outbox', target.name, `${id}.json`);
@@ -144,4 +151,20 @@ async function sendAction(target, kind, args, { timeoutMs = 10000, scrub = (s) =
   return refuse('timeout', `the session did not answer in ${timeoutMs / 1000} s`);
 }
 
-module.exports = { sendAction, ACTION_SCHEMA, MODES };
+// RP284: a message to another session. While the session has a question open it refuses the prompt (`question_open`), so the
+// message is sent again, each time as a new action, every `retryMs` for up to `giveUpMs`. Any other answer ends at once: a
+// session that refuses a shell line or an extension command is never asked twice. { ...answer of sendAction, attempts }.
+async function sendPrompt(target, text, { retryMs = 5000, giveUpMs = 120000, now = Date.now, wait = sleep, ...opts } = {}) {
+  const start = now();
+  for (let attempts = 1; ; attempts += 1) {
+    const res = await sendAction(target, 'send_prompt', { text }, opts);
+    if (UNSENT.has(res)) return { ...res, attempts: attempts - 1 };
+    if (res.ok || res.error.code !== 'question_open') return { ...res, attempts };
+    if (now() - start + retryMs > giveUpMs) {
+      return { ok: false, error: { code: 'question_open', message: `the session kept a question open for ${giveUpMs / 1000} s; the message did not get in` }, attempts };
+    }
+    await wait(retryMs);
+  }
+}
+
+module.exports = { sendAction, sendPrompt, ACTION_SCHEMA, MODES };

@@ -302,6 +302,17 @@ Every agent session of the machine, including the ones another app or a terminal
 
 The panel never creates the inbox (no inbox: `no_inbox`) and never writes through a link; an action not answered in time is taken back (`timeout`), and an answer that is not an object of that action is `invalid_answer`. The session still applies its own checks (a prompt while a question is open, an escalation while it works) and its refusals keep their codes.
 
+### Messages between sessions (RP284)
+
+One session sends a message to another one, hosted by the panel or not, through the same feed and without the panel running:
+
+```sh
+node scripts/sala-mensaje.js --repo <folder> [--session <sessionId>] <text...>
+echo "long text" | node scripts/sala-mensaje.js --repo <folder> -
+```
+
+Without `--session` it takes the only live session working in that folder (several: `ambiguous`, with their ids; none: `no_session`). It leaves a `send_prompt` (same closed checks as above) and prints one JSON line, where `attempts` counts the actions that reached the inbox: `{ ok: true, data, attempts }` (exit 0), or `{ ok: false, error: { code, message }, attempts }`, exit 1 when it reached the inbox and did not get in (refused, or no answer) and exit 2 when nothing was sent (`attempts: 0`: `not_allowed`, `invalid_target`, `no_inbox` or `write_failed`; also `no_session`, `ambiguous` and a wrong usage, which prints the usage on stderr). While the session has a question open (`question_open`) it sends the message again, each time as a new action, every 5 s for about 2 minutes (the last try may still wait 10 s for its answer); any other refusal (a shell line, an extension command, a timeout) ends at once. A prompt sent this way never counts as a consent. The agent dirs are the same as the feed's (`REPO_PANEL_FEED_ROOTS` replaces them).
+
 ## Responsiveness
 
 - **Interactive lane.** What the person does is served first: every POST (except the read-only `POST /api/queue` and `POST /api/conformity`) and any GET sent with `x-priority: user` (the page sends it when a card's chat is opened). Such a request may use up to 2 child processes over the cap and goes before waiting automatic refresh work. The periodic refresh stays in the background lane.
