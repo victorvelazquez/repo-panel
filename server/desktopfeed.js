@@ -3,7 +3,8 @@
 // (gentle-shell.desktop-feed/v1); this module turns them into one clean summary per session, per configured repo, without tokens.
 // Every string goes through the server's redaction, a summary is built field by field (a raw snapshot never gets out), a dead pid
 // or a session the panel hosts itself counts as nothing, and an unknown format only warns, so the panel works as before.
-// Ported from sala-kit/src/feed.js (readFeed); the actions of that file are RP257b.
+// Ported from sala-kit/src/feed.js (readFeed); the actions of that file are RP257b (server/desktopaction.js), which find their
+// target here with findSession.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -130,16 +131,12 @@ function sessionFiles(root, warnings, clip) {
   }
 }
 
-// { sessions: { <repo id>: [summary] }, warnings }. `repos` are { id, path }; a session belongs to the deepest repo holding its folder.
-// `hosted` are the { sessionId, pid } of the sessions the panel runs itself: those are shown by the chat, never again here.
-// `scrub` removes what only the caller knows (the panel token) from every text before it is redacted and cut.
-function readFeed({ roots = feedRoots(), repos = [], hosted = [], alive = isAlive, scrub = (s) => s } = {}) {
-  const text = cleanText(scrub);
-  const sessions = Object.fromEntries(repos.map((r) => [r.id, []]));
+// Every live snapshot of `roots` that belongs to one of `repos` (the deepest holding its folder) and that the panel does not host:
+// { root, name, snap, repo }. `hosted` are the { sessionId, pid } of the sessions the panel runs itself.
+function* liveSnapshots({ roots, repos, hosted, alive, text, warnings }) {
   const deepestFirst = [...repos].sort((a, b) => path.resolve(b.path).length - path.resolve(a.path).length);
   const hostedIds = new Set(hosted.map((h) => h && h.sessionId).filter((s) => typeof s === 'string' && s));
   const hostedPids = new Set(hosted.map((h) => h && h.pid).filter((p) => Number.isInteger(p) && p > 0));
-  const warnings = [];
   for (const root of uniqueRoots(roots)) {
     const dir = path.join(root, 'desktop', 'sessions');
     for (const file of sessionFiles(root, warnings, text)) {
@@ -160,14 +157,51 @@ function readFeed({ roots = feedRoots(), repos = [], hosted = [], alive = isAliv
       const cwds = [identity.cwd, identity.realCwd].filter((c) => typeof c === 'string' && c && path.isAbsolute(c));
       const repo = deepestFirst.find((r) => cwds.some((c) => inside(c, r.path)));
       if (!repo) continue;
-      try {
-        sessions[repo.id].push(summary(read.snap, file.slice(0, -'.json'.length), text));
-      } catch {
-        warnings.push(`${text(file, 140)}: could not be read (bad fields)`); // one snapshot never takes the whole feed down
-      }
+      yield { root, name: file.slice(0, -'.json'.length), snap: read.snap, repo };
+    }
+  }
+}
+
+// { sessions: { <repo id>: [summary] }, warnings }. `repos` are { id, path }; a session belongs to the deepest repo holding its folder.
+// `hosted` sessions are shown by the chat, never again here.
+// `scrub` removes what only the caller knows (the panel token) from every text before it is redacted and cut.
+function readFeed({ roots = feedRoots(), repos = [], hosted = [], alive = isAlive, scrub = (s) => s } = {}) {
+  const text = cleanText(scrub);
+  const sessions = Object.fromEntries(repos.map((r) => [r.id, []]));
+  const warnings = [];
+  for (const { name, snap, repo } of liveSnapshots({ roots, repos, hosted, alive, text, warnings })) {
+    try {
+      sessions[repo.id].push(summary(snap, name, text));
+    } catch {
+      warnings.push(`${text(name, 140)}: could not be read (bad fields)`); // one snapshot never takes the whole feed down
     }
   }
   return { sessions, warnings };
 }
 
-module.exports = { readFeed, feedRoots, FEED_SCHEMA };
+// RP257b: the session `sessionId` of `repo` as a target of an action, or null when it is not live, not of that repo or hosted.
+// The inbox is looked for under the agent dir the snapshot was READ from, never the one it claims (identity.agentDir).
+// `question` keeps the raw option labels: the consent check must see them before any cleaning.
+function findSession({ roots = feedRoots(), repo, sessionId, hosted = [], alive = isAlive } = {}) {
+  if (!repo || typeof sessionId !== 'string' || !sessionId) return null;
+  for (const { root, name, snap } of liveSnapshots({ roots, repos: [repo], hosted, alive, text: clip, warnings: [] })) {
+    if (snap.identity.sessionId !== sessionId) continue;
+    const q = snap.pendingQuestion;
+    const mode = snap.permission && typeof snap.permission.mode === 'string' ? snap.permission.mode : null;
+    return {
+      root,
+      name,
+      sessionId,
+      mode,
+      question: q && typeof q === 'object' ? {
+        id: typeof q.toolCallId === 'string' ? q.toolCallId : null,
+        kind: typeof q.kind === 'string' ? q.kind : '',
+        terminalOnly: q.terminalOnly !== false,
+        options: Array.isArray(q.options) ? q.options.map((o) => (o && typeof o.label === 'string' ? o.label : '')) : [],
+      } : null,
+    };
+  }
+  return null;
+}
+
+module.exports = { readFeed, findSession, feedRoots, FEED_SCHEMA };

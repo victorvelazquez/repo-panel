@@ -286,7 +286,21 @@ The data comes from a small file that an extension of the agent writes (`~/.gent
 
 ### Desktop feed of other sessions (RP257a)
 
-Every agent session of the machine, including the ones another app or a terminal opened, publishes a small snapshot in `<agentDir>/desktop/sessions/<name>.json` (format `gentle-shell.desktop-feed/v1`). The server reads them, read-only, through `GET /api/feed` (behind the token like every API route): `{ sessions: { <repo id>: [{ id, mode, state, label, question, context, cost }] }, warnings }`. A session belongs to the deepest configured repo that holds its folder; `state` is `idle`, `working`, `waiting` or `needs-you`. Every text goes through the server's redaction and the panel token is scrubbed before any text is cut, a field that is not text is left empty, a summary is built field by field (a raw snapshot never leaves the server), a session whose pid is no longer running counts as nothing, and a session the panel hosts itself (same `sessionId` or `pid`) is never listed again. A snapshot in an unknown format, broken or over 1 MiB only adds a line to `warnings`; everything else works as before. The agent dirs read are `~/.gentle-shell/agent` and `~/.pi/agent`; `REPO_PANEL_FEED_ROOTS` (separated by the path delimiter) replaces them. Sending actions to those sessions is RP257b.
+Every agent session of the machine, including the ones another app or a terminal opened, publishes a small snapshot in `<agentDir>/desktop/sessions/<name>.json` (format `gentle-shell.desktop-feed/v1`). The server reads them, read-only, through `GET /api/feed` (behind the token like every API route): `{ sessions: { <repo id>: [{ id, mode, state, label, question, context, cost }] }, warnings }`. A session belongs to the deepest configured repo that holds its folder; `state` is `idle`, `working`, `waiting` or `needs-you`. Every text goes through the server's redaction and the panel token is scrubbed before any text is cut, a field that is not text is left empty, a summary is built field by field (a raw snapshot never leaves the server), a session whose pid is no longer running counts as nothing, and a session the panel hosts itself (same `sessionId` or `pid`) is never listed again. A snapshot in an unknown format, broken or over 1 MiB only adds a line to `warnings`; everything else works as before. The agent dirs read are `~/.gentle-shell/agent` and `~/.pi/agent`; `REPO_PANEL_FEED_ROOTS` (separated by the path delimiter) replaces them.
+
+### Actions on other sessions (RP257b)
+
+`POST /api/feed/action` with `{ id: <repo id>, session: <sessionId from GET /api/feed>, kind, args }` leaves one action in the inbox of that session (`<agentDir>/desktop/inbox/<name>/<id>.json`, format `gentle-shell.desktop-action/v1`) and waits up to 10 s for its answer in the outbox. It answers `{ ok: true, data }` or `{ ok: false, error: { code, message } }`, redacted and without the panel token; a body of another shape is 400, and a session that is not live, not of that repo or hosted by the panel itself is 404. The list of actions is closed and checked before anything is written (`not_allowed` otherwise):
+
+| `kind` | `args` | Rule |
+|---|---|---|
+| `send_prompt` | `{ text }` | 1-4000 characters, not blank, no control character but new lines and tabs |
+| `answer_question` | `{ toolCallId, option, via: "session" }` | only the question the session has open, a single-choice one it lets the desktop answer, an existing option, and never a consent (`granted`, `declined`, even with invisible characters) |
+| `apply_profile` | `{ name }` | by name only: a confirmation token is the person's |
+| `set_permission_mode` | `{ mode }` | `normal`, `auto`, `yolo` or `super-yolo`; the session refuses an escalation written while it works |
+| `abort_turn` | `{}` | the session's own stop |
+
+The panel never creates the inbox (no inbox: `no_inbox`) and never writes through a link; an action not answered in time is taken back (`timeout`), and an answer that is not an object of that action is `invalid_answer`. The session still applies its own checks (a prompt while a question is open, an escalation while it works) and its refusals keep their codes.
 
 ## Responsiveness
 

@@ -34,7 +34,8 @@ const { createRpcHost, rpcApi, keptMode } = require('./rpchost.js');
 const { buildAttention, collect, createSeq, createMergedMemo, prKey, limitOf } = require('./attention.js'); // F1
 const { terminalAnswer } = require('./terminal.js');
 const { readUsage, usageFile } = require('./usage.js');
-const { readFeed, feedRoots } = require('./desktopfeed.js'); // RP257a
+const { readFeed, findSession, feedRoots } = require('./desktopfeed.js'); // RP257a
+const { sendAction } = require('./desktopaction.js'); // RP257b
 const { sessionsState, chatState, chatResult, chatImage, adoptSession, releaseSession, adoptIfNone, replaceAdopted } = require('./sessions.js');
 const { readSettings, writeSetting } = require('./settings.js');
 const remote = require('./remote.js');
@@ -183,6 +184,22 @@ const routes = {
     repos: loadConfig().groups.flatMap((g) => g.repos).map((r) => ({ id: lib.repoId(r.path), path: r.path })),
     hosted: typeof d.rpcHost.hosted === 'function' ? d.rpcHost.hosted() : [],
   })),
+  // RP257b: one action of the closed list ({ id, session, kind, args }) to a feed session of that repo the panel does not host; the
+  // answer of the session, redacted and without the token. Refusals and owner errors are { ok: false, error } (200).
+  'POST /api/feed/action': async (q, b, d) => {
+    if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.session !== 'string' || typeof b.kind !== 'string' || !('args' in b)) {
+      throw new HttpError(400, 'The body must be { id, session, kind, args }');
+    }
+    const repo = findRepo(b.id);
+    const target = findSession({
+      roots: d.feedRoots || feedRoots(),
+      repo: { id: lib.repoId(repo.path), path: repo.path },
+      sessionId: b.session,
+      hosted: typeof d.rpcHost.hosted === 'function' ? d.rpcHost.hosted() : [],
+    });
+    if (!target) throw new HttpError(404, 'No live session of that repo with that id in the feed');
+    return scrubbed(await sendAction(target, b.kind, b.args, { scrub, ...(d.feedActionTimeoutMs ? { timeoutMs: d.feedActionTimeoutMs } : {}) }));
+  },
   'GET /api/prerequisites': (q, b, d) => prerequisites(undefined, d.piRuntime ? () => resolveRuntime(d.piRuntime) : undefined),
   // RPC1a: spawns nothing unless ?check=1, which starts the active runtime once (`get_state`) and ends it.
   'GET /api/pi-runtime': async (q, b, d) => {
