@@ -43,6 +43,7 @@ const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
 const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision } = require('./autopilot.js'); // RP296, RP297a, RP297b
+const { createRoomOrders } = require('./roomorders.js'); // RP221
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -295,6 +296,9 @@ const routes = {
   'POST /api/rooms/create': (q, b) => createRoom(b.name, b.path),
   'POST /api/rooms/remove': (q, b) => removeRoom(b.name),
   'POST /api/rooms/assign': (q, b) => assignRoom(b.id, b.room),
+  // RP221: the pause, the daily cap and the log of a room's orders. No route sends a room order: the room proposes them from RP244 on.
+  'GET /api/room/orders': (q, b, d) => d.roomOrders.state(q.room),
+  'POST /api/room/pause': (q, b, d) => d.roomOrders.setPaused(b.room, b.paused),
   // RP179: Web Push. The key is the PUBLIC one; the private key stays in push.json. A device is only a push-service endpoint (see server/push.js).
   'GET /api/push/key': (q, b, d) => ({ key: d.pusher.store.vapid().publicKey }),
   'POST /api/push/subscribe': (q, b, d) => { if (!d.pusher.store.add(b)) throw new HttpError(400, 'Not a push service endpoint, or too many devices'); return { ok: true }; },
@@ -415,6 +419,8 @@ function createServer(port, deps = {}) {
   deps.pusher = pusher;
   // RP296: started by server.js with the store, so a test server runs no timer; tests may inject their own.
   if (!deps.autopilotReady) deps.autopilotReady = autopilotRequirementsFor; // RP296f
+  // RP221: every order of a room goes through here to piSend; its pause file and log live next to config.json.
+  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }) });
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
       ready: (repo) => deps.autopilotReady(repo),

@@ -8,3 +8,6 @@ queues.json.tmp
 mode-log.jsonl
 mode-log.jsonl.1
 autopilot-log.jsonl
+room-orders.json
+room-orders.json.tmp
+room-orders.jsonl
