@@ -302,7 +302,18 @@ async function loadBoard() {
   return out.missing;
 }
 
-const boardTick = () => loadBoard();
+// RP259: the Gentle Shell sessions the panel does not host (the ones opened in a terminal), read on the board's beat. A late answer is dropped; a
+// failed read keeps what the page holds, so a session does not blink away for one bad read.
+function loadFeed() {
+  const seq = ++S.feedSeq;
+  return api('/api/feed').then((d) => {
+    if (seq !== S.feedSeq || !d || typeof d.sessions !== 'object') return;
+    const next = d.sessions || {};
+    if (JSON.stringify(next) !== JSON.stringify(S.feed)) { S.feed = next; draw(); }
+  }, () => {});
+}
+
+const boardTick = () => { loadFeed(); return loadBoard(); };
 function scheduleBoard() {
   setTimeout(async () => {
     // One answer that throws while it is applied must not end the chain: the old polling has stood down and the page would freeze.
@@ -315,7 +326,7 @@ async function refreshAll({ force = false } = {}) {
   checkHealth();
   if (S.conf.failed) S.conf.key = ''; // ask again once per refresh, never on every redraw
   S.lastRefresh = Date.now();
-  const others = [loadPrerequisites(), loadRooms(), loadSummary()];
+  const others = [loadPrerequisites(), loadRooms(), loadSummary(), loadFeed()];
   const missing = await loadBoard();
   if (force && missing) api('/api/board/refresh', {}).catch(() => {});
   // A repo whose card holds a failed read (a direct read that timed out, say) is read again here: the board does not resend a fact that did not change.

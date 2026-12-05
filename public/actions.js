@@ -107,6 +107,24 @@ const JUDGED_CMDS = ['flow-ship', 'flow-ship-unstage', 'flow-commit', 'flow-comm
 
 // RP140: how long the page waits for a compaction (it calls the model): a little more than the server's ten minutes.
 const COMPACT_WAIT_MS = 605000;
+
+// RP259: one action to a feed session, one at a time per session; the session's answer (or the refusal) shows as a toast.
+async function feedAction(el, kind, args) {
+  const key = `${el.dataset.id} ${el.dataset.session}`;
+  if (S.feedBusy[key]) return;
+  S.feedBusy[key] = true;
+  draw();
+  try {
+    const r = await api('/api/feed/action', { id: el.dataset.id, session: el.dataset.session, kind, args });
+    if (r && r.ok) toast(kind === 'abort_turn' ? 'Stopped' : kind === 'send_prompt' ? 'Message delivered' : 'Answer delivered', 'ok');
+    else toast(`Not delivered: ${(r && r.error && r.error.message) || 'the session did not take it'}`, 'bad');
+  } catch (e) { toast(e.message, 'bad'); } finally {
+    delete S.feedBusy[key];
+    loadFeed();
+    draw();
+  }
+}
+
 const ACTIONS = {
   'refresh-all': () => refreshAll({ force: true }),
   'fetch-all': async () => { toast('Fetching all repos…'); await Promise.all(allRepos().map((r) => fetchRepo(r.id))); toast('Fetch done', 'ok'); },
@@ -508,6 +526,13 @@ const ACTIONS = {
   // Page session only (never persisted): lifts the declared-state gating of the /flow-ship button for this repo.
   'show-commit': (el) => { S.menu = null; S.showCommit.add(el.dataset.id); draw(); },
   'dismiss-sent': (el) => { clearSent(el.dataset.id); draw(); },
+  // RP259: a message, an answer or Stop to a Gentle Shell session the panel does not host; the server checks it all again before writing.
+  'feed-send': (el) => {
+    const text = prompt('Message to this session:');
+    if (text && text.trim()) feedAction(el, 'send_prompt', { text });
+  },
+  'feed-answer': (el) => feedAction(el, 'answer_question', { via: 'session', toolCallId: el.dataset.call, option: Number(el.dataset.option) }),
+  'feed-stop': (el) => { if (confirm('Stop what this session is doing?')) feedAction(el, 'abort_turn', {}); },
   'toggle-menu': (el) => { S.menu = S.menu === el.dataset.menu ? null : el.dataset.menu; draw(); },
   'hide-warning': (el) => setDismissed(el.dataset.id, true),
   'toggle-warning': (el) => { S.menu = null; return setDismissed(el.dataset.id, !S.dismissed.has(el.dataset.id)); },
