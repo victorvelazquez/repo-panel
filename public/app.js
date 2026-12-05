@@ -28,6 +28,7 @@ const S = {
   failSince: { summary: null, board: null }, serverOk: null,
   groups: [], local: {}, prs: {}, roadmap: {}, rmOpen: {}, loading: {}, busy: {},
   autopilot: {}, apBusy: {}, // RP296b: GET /api/autopilot by repo id, and the repos whose mode is being sent
+  feed: {}, feedBusy: {}, feedSeq: 0, // RP259: GET /api/feed sessions by repo id, and the `<repo> <session>` keys whose action is on its way
   snoozed: new Set(), keepSnoozed: new Set(), snoozedOpen: {}, onlyProblems: false,
   dismissed: new Set(), menu: null, reqPassOpen: {},
   group: '', q: '', queue: [], queueKey: '', queueSeq: 0,

@@ -55,13 +55,20 @@ function sessionState(snap) {
   return state === 'working' || state === 'waiting' ? state : 'idle';
 }
 
+// RP259: the id is what an answer must name (only a plain name, like the action checks); a question is terminal-only unless it says
+// `false`, the same reading findSession makes before it lets an answer through. Every option an answer can name (64) is given, so
+// the page sees a consent wherever it is; a question with more has no id: it is answered in its tab.
+const CALL_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_OPTIONS = 64;
 function question(q, clip) {
   if (!q || typeof q !== 'object') return null;
+  const options = Array.isArray(q.options) ? q.options : [];
   return {
+    id: typeof q.toolCallId === 'string' && CALL_ID.test(q.toolCallId) && options.length <= MAX_OPTIONS ? q.toolCallId : null,
     kind: clip(q.kind, 32),
     text: clip(typeof q.question === 'string' ? q.question : q.label, 2000),
-    options: Array.isArray(q.options) ? q.options.slice(0, 10).map((o) => clip(o && o.label, 200)) : [],
-    terminalOnly: q.terminalOnly === true,
+    options: options.slice(0, MAX_OPTIONS).map((o) => clip(o && o.label, 200)),
+    terminalOnly: q.terminalOnly !== false,
   };
 }
 

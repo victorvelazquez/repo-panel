@@ -1772,5 +1772,37 @@
     return `${ctx.failed ? '<div class="rs-note" role="status">⚠ Summary unavailable: showing the last data we have.</div>' : ''}<div class="rs-list">${body}</div>`;
   }
 
-  return { autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  // RP259: what the page offers for a session of the feed (a Gentle Shell session the panel does not host): a message while no question
+  // is open, Stop while it works or waits, and the options of a one-option question the desktop may answer. A consent (seen as the
+  // server sees it: NFKC, without hidden characters or spaces), a question in several parts, a terminal-only one or one without its id is
+  // shown and answered in its own tab. The server checks all of it again before writing; this only keeps the page from offering it.
+  const FEED_STATES = ['idle', 'working', 'waiting', 'needs-you'];
+  const FEED_CONSENT = ['granted', 'declined'];
+  const bareLabel = (label) => String(label).normalize('NFKC').replace(/[\p{Cf}\s]/gu, '').toLowerCase();
+  function feedSessionView(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s) || typeof s.id !== 'string' || !s.id) return null;
+    const state = FEED_STATES.includes(s.state) ? s.state : 'idle';
+    const q = s.question && typeof s.question === 'object' && !Array.isArray(s.question) ? s.question : null;
+    const labels = q && Array.isArray(q.options) ? q.options.map((o) => (typeof o === 'string' ? o : '')) : [];
+    let inTab = '';
+    if (q) {
+      if (labels.some((l) => FEED_CONSENT.includes(bareLabel(l)))) inTab = 'A consent: answer it in its tab';
+      else if (q.kind === 'questionnaire') inTab = 'A question in several parts: answer it in its tab';
+      else if (q.kind !== 'choice' || q.terminalOnly !== false || typeof q.id !== 'string' || !q.id || !labels.length || labels.some((l) => bareLabel(l) === '')) inTab = 'Answer it in its tab';
+    }
+    return {
+      id: s.id,
+      mode: typeof s.mode === 'string' ? s.mode : '',
+      state,
+      label: typeof s.label === 'string' ? s.label : '',
+      question: q && typeof q.text === 'string' ? q.text : '',
+      options: q && !inTab ? labels.map((label, index) => ({ index, label, call: q.id })) : [],
+      inTab,
+      canSend: !q,
+      sendTitle: q ? 'It has a question open: answer it first' : 'Send a message to this session',
+      canStop: state === 'working' || state === 'waiting',
+    };
+  }
+
+  return { feedSessionView, autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));

@@ -269,6 +269,22 @@ function autopilotRow(r) {
   return v.on ? `<div class="ap-row${v.paused ? ' paused' : ''}" title="${esc(v.line)}">${v.paused ? '⏸' : '⟳'} ${esc(v.line)}</div>` : '';
 }
 
+// RP259: one line per Gentle Shell session of the repo the panel does not host: its state, what it does and its open question, with a
+// message, Stop and the options R.feedSessionView allows; a consent or a question in several parts says to answer it in its tab.
+function feedRows(r) {
+  if (!R || !Array.isArray(S.feed[r.id])) return '';
+  return S.feed[r.id].map((s) => R.feedSessionView(s)).filter(Boolean).map((v) => {
+    const busy = !!S.feedBusy[`${r.id} ${v.id}`];
+    const btn = (act, label, title, extra = '', off = false) => `<button data-act="${act}" data-id="${r.id}" data-session="${esc(v.id)}"${extra} title="${esc(title)}"${off || busy ? ' disabled' : ''}>${esc(label)}</button>`;
+    const opts = v.options.map((o) => btn('feed-answer', o.label, `Answer "${o.label}"`, ` data-option="${o.index}" data-call="${esc(o.call)}"`)).join('');
+    return `<div class="feed-row" data-state="${v.state}">
+      <div class="feed-line"><span class="feed-dot" aria-hidden="true"></span><span class="feed-mode">${esc(v.mode || 'session')}</span><span class="feed-label" title="${esc(v.label)}">${esc(v.state === 'needs-you' ? 'needs you' : v.label || v.state)}</span>
+        <span class="feed-acts">${btn('feed-send', 'Message…', v.sendTitle, '', !v.canSend)}${v.canStop ? btn('feed-stop', 'Stop', 'Stop what this session is doing') : ''}</span></div>
+      ${v.question ? `<div class="feed-q">${esc(v.question)}</div>` : ''}${opts ? `<div class="feed-opts">${opts}</div>` : ''}${v.inTab ? `<div class="feed-tab">${esc(v.inTab)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
 function cleanRow(r) {
   const { l, p } = info(r);
   const behind = l.behind ? `<span class="behind" title="${l.behind} commit${l.behind === 1 ? '' : 's'} behind the remote — time to pull">↓${l.behind}</span>` : '';
@@ -279,7 +295,7 @@ function cleanRow(r) {
     branch: { text: branchLabel(l), title: l.branch || '' },
     tail: `${behind}${warn}`,
     actions: `<span class="row-actions">${moreMenu(r, 'row')}</span>`,
-    after: [reqWarn(r), roadmapBlock(r)],
+    after: [reqWarn(r), roadmapBlock(r), feedRows(r)],
   }, 'compact');
 }
 
@@ -343,7 +359,7 @@ function repoCard(r, attn = false, verdict = null) {
       reqWarn(r),
     ],
     branch: { text: branchLabel(l), title: l.branch || '' },
-    between: [stateRow(r), autopilotRow(r), roadmapBlock(r)],
+    between: [stateRow(r), autopilotRow(r), roadmapBlock(r), feedRows(r)],
     chips: chips.join(''),
     after: [
       l.error ? `<div class="err">${esc(l.error)}</div>` : '',

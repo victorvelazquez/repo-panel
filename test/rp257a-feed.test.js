@@ -50,7 +50,7 @@ test('contract: the four v1 samples give one clean summary each, in file order, 
     sessions: { [REPO.id]: [
       { id: 'muestra-esperando', mode: 'rpc', state: 'waiting', label: 'Waiting on 2 agents', question: null, context: 30, cost: 0.75 },
       { id: 'muestra-libre', mode: 'tui', state: 'idle', label: 'Idle', question: null, context: 12, cost: 0.31 },
-      { id: 'muestra-pregunta', mode: 'tui', state: 'needs-you', label: 'Idle', question: { kind: 'choice', text: '¿Arranco la tarea?', options: ['Empezar', 'Cancelar'], terminalOnly: false }, context: 55, cost: 2.4 },
+      { id: 'muestra-pregunta', mode: 'tui', state: 'needs-you', label: 'Idle', question: { id: 'call-muestra-1', kind: 'choice', text: '¿Arranco la tarea?', options: ['Empezar', 'Cancelar'], terminalOnly: false }, context: 55, cost: 2.4 },
       { id: 'muestra-trabajando', mode: 'tui', state: 'working', label: 'Running bash', question: null, context: 48, cost: 1.9 },
     ] },
     warnings: [],
@@ -74,7 +74,7 @@ test('abuse: secrets in any text are masked, a hidden bidi or zero-width cannot 
   }
   const [s] = feed.sessions[REPO.id];
   assert.deepEqual(Object.keys(s), ['id', 'mode', 'state', 'label', 'question', 'context', 'cost']);
-  assert.deepEqual(Object.keys(s.question), ['kind', 'text', 'options', 'terminalOnly']);
+  assert.deepEqual(Object.keys(s.question), ['id', 'kind', 'text', 'options', 'terminalOnly']);
   assert.match(s.label, /\[redacted\]/);
   assert.match(s.question.text, /\[redacted\]/);
   assert.equal(s.question.options[0], '[redacted]');
