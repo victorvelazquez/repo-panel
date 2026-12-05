@@ -16,7 +16,8 @@ const EXPECTED_MODE = 'super-yolo'; // the default; F2: pi.permissionMode of con
 // F2: the panel never sets a mode (RP237); the person sets the default once and a session takes it when it starts again.
 const fixFor = (mode) => `Set the default permission mode to ${mode} in a terminal, then restart this session`;
 // The order a director attends to them (the strategy's round): questions, green PRs, idle lanes with their next step, then the rest.
-const ORDER = ['asking', 'queue-lost', 'pr-green', 'turn-failed', 'waiting', 'idle-no-order', 'session-start-failed', 'session-limit', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
+// RP260: a session of the feed (one the panel does not host) that asks or is blocked goes right after the hosted questions.
+const ORDER = ['asking', 'feed-asking', 'feed-blocked', 'queue-lost', 'pr-green', 'turn-failed', 'waiting', 'idle-no-order', 'session-start-failed', 'session-limit', 'session-dead', 'pr-red', 'mode-not-super-yolo'];
 
 // `scrub` runs on the raw text, before redact and the cut: a secret cut in half would no longer be found whole.
 const cutWith = (scrub) => (s, n = TEXT_MAX) => redact(scrub(String(s == null ? '' : s))).slice(0, n);
@@ -44,7 +45,8 @@ function limitOf(item, now, grace = 0) {
 // repos: [{ id, name, branch }] in scope order; sessions: id -> attentionOf(id); prs: id -> enriched PRs (or null); last: id -> the last agent item { text, stop, at } (or its text);
 // snoozed: "<repoId>:<number>" keys the person parked; scrub: applied to every text first (the server replaces its token there).
 // merged: keys (prKey) of the PRs the panel merged a moment ago, gone from attention before the cached lists catch up (RP280).
-function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, snoozed = [], merged = [], scrub = (s) => s, expectedMode = EXPECTED_MODE }) {
+// feed: id -> the summaries of readFeed (RP257a, already redacted) of that repo; their own kinds, since an answer goes by POST /api/feed/action (RP260).
+function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, snoozed = [], merged = [], scrub = (s) => s, expectedMode = EXPECTED_MODE, feed = {} }) {
   const cut = cutWith(scrub);
   const items = [];
   const parked = new Set(snoozed);
@@ -52,6 +54,12 @@ function buildAttention({ repos, sessions, prs, last, now, stale, ok = true, sno
   // The owner of a PR is a clone that lists that same PR (so, of the same remote) and has its head checked out.
   const ownerOf = (p) => repos.find((r) => r.branch && r.branch === p.head && (prs[r.id] || []).some((x) => prKey(x) === prKey(p))) || null;
   for (const r of repos) {
+    for (const f of feed[r.id] || []) {
+      if (!f || f.state !== 'needs-you') continue;
+      const who = { id: r.id, name: r.name, session: cut(f.id, 128) };
+      if (f.question) items.push({ kind: 'feed-asking', ...who, title: cut(f.question.text), options: (Array.isArray(f.question.options) ? f.question.options : []).map((o) => cut(o)) });
+      else items.push({ kind: 'feed-blocked', ...who, label: cut(f.label) });
+    }
     const s = sessions[r.id];
     if (!s) continue;
     const who = { id: r.id, name: r.name };
@@ -128,7 +136,8 @@ const CLOSED = { state: 'closed', since: null, mode: null, ended: null, dialogs:
 
 // Gathers the input of buildAttention for one request. Scope: the members of ?room= plus cfg.attentionRepos (F1b: a repo outside the room, such as
 // repo-panel, joins the director's round), else cfg.attentionRepos, else the repos with an open (or dead, or failed to start) session.
-function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
+// RP260: feed (id -> readFeed summaries) also brings into the default scope a repo whose feed session needs the person.
+function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [], feed = {} }) {
   const all = cfg.groups.flatMap((g) => g.repos).map((r) => ({ id: repoId(r.path), name: r.name || path.basename(r.path) }));
   const sessionOf = (id) => {
     try { return typeof host.attentionOf === 'function' ? host.attentionOf(id) : { ...CLOSED, state: host.stateOf(id) }; } catch { return CLOSED; }
@@ -140,12 +149,14 @@ function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
     if (!found) throw new HttpError(404, 'Unknown room');
     ids = new Set([...found.repos, ...listed]);
   } else if (listed.length) ids = new Set(listed);
-  else ids = new Set(all.filter((r) => { const s = sessionOf(r.id); return s.state !== 'closed' || !!s.ended || !!s.startFailed || !!(s.queued && s.queued.length); }).map((r) => r.id));
+  else ids = new Set(all.filter((r) => { const s = sessionOf(r.id); return s.state !== 'closed' || !!s.ended || !!s.startFailed || !!(s.queued && s.queued.length) || (feed[r.id] || []).some((f) => f && f.state === 'needs-you'); }).map((r) => r.id));
   const repos = [];
   const sessions = {};
   const prs = {};
   const last = {};
+  const feedIn = {};
   for (const r of all.filter((x) => ids.has(x.id))) {
+    if (Array.isArray(feed[r.id])) feedIn[r.id] = feed[r.id];
     let cached = null;
     try { cached = store && typeof store.cachedOf === 'function' ? store.cachedOf(r.id) : null; } catch { cached = null; }
     repos.push({ ...r, branch: cached ? cached.branch : null });
@@ -153,7 +164,7 @@ function collect({ cfg, room, host, store, lastOf, repoId, now, merged = [] }) {
     sessions[r.id] = sessionOf(r.id);
     if (sessions[r.id].state === 'idle' || (sessions[r.id].state === 'closed' && sessions[r.id].ended)) { try { last[r.id] = lastOf(r.id); } catch { last[r.id] = null; } } // RP282: a dead one too, for the limit
   }
-  return { repos, sessions, prs, last, now, merged, snoozed: cfg.snoozed || [], expectedMode: (cfg.pi && cfg.pi.permissionMode) || EXPECTED_MODE };
+  return { repos, sessions, prs, last, now, merged, feed: feedIn, snoozed: cfg.snoozed || [], expectedMode: (cfg.pi && cfg.pi.permissionMode) || EXPECTED_MODE };
 }
 
 module.exports = { buildAttention, nextLine, limitOf, createSeq, collect, createMergedMemo, prKey, MAX_ITEMS, IDLE_MS, EXPECTED_MODE, MERGED_HIDE_MS };
