@@ -112,6 +112,18 @@ async function setPiRuntime(b, deps) {
   return piState(await resolveRuntime(deps));
 }
 
+// RP257a, RP260: the feed of the configured repos, redacted, without the token and without the sessions this server hosts. One reader for
+// GET /api/feed, the attention list and the notifier, so none of them can show a hosted session twice.
+const feedRepos = () => loadConfig().groups.flatMap((g) => g.repos).map((r) => ({ id: lib.repoId(r.path), path: r.path, name: r.name || path.basename(r.path) }));
+const readFeedOf = (d, repos = feedRepos()) => scrubbed(readFeed({
+  scrub,
+  roots: d.feedRoots || feedRoots(),
+  repos: repos.map(({ id, path: p }) => ({ id, path: p })),
+  hosted: typeof d.rpcHost.hosted === 'function' ? d.rpcHost.hosted() : [],
+}));
+// The attention list must answer even when the feed cannot be read.
+const feedSessionsOf = (d) => { try { return readFeedOf(d).sessions; } catch { return {}; } };
+
 // F4: never throws; a store that cannot say is taken as working.
 const storeOk = (store) => { try { return !store || typeof store.health !== 'function' || store.health().ok !== false; } catch { return true; } };
 
@@ -122,7 +134,7 @@ const routes = {
   // F1: everything a director must act on in one call, from memory only. The token is scrubbed from the answer, even when a session printed it.
   'GET /api/attention': (q, b, d) => {
     const now = Date.now();
-    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentItem(id, d.sessionsDir), repoId: lib.repoId, now, merged: d.mergedPrs.keys(now) });
+    const input = collect({ cfg: loadConfig(), room: q.room, host: d.rpcHost, store: d.summaryStore, lastOf: (id) => lastAgentItem(id, d.sessionsDir), repoId: lib.repoId, now, merged: d.mergedPrs.keys(now), feed: feedSessionsOf(d) });
     const content = JSON.parse(scrub(JSON.stringify(buildAttention({ ...input, stale: d.codeWatch.stale() === true, ok: storeOk(d.summaryStore), scrub }))));
     return { seq: d.attentionSeq(content, q.room === undefined ? '' : `room:${q.room}`), at: new Date().toISOString(), ...content };
   },
@@ -178,12 +190,7 @@ const routes = {
   // RP62: the Claude usage file, read on every request (no cache); a missing or broken file is a normal 200 with available false.
   'GET /api/usage': (q, b, d) => readUsage({ file: d.usageFile || usageFile() }),
   // RP257a: what each Gentle Shell session of the machine does, per configured repo, redacted and without the ones this server hosts; the token is scrubbed too.
-  'GET /api/feed': (q, b, d) => scrubbed(readFeed({
-    scrub,
-    roots: d.feedRoots || feedRoots(),
-    repos: loadConfig().groups.flatMap((g) => g.repos).map((r) => ({ id: lib.repoId(r.path), path: r.path })),
-    hosted: typeof d.rpcHost.hosted === 'function' ? d.rpcHost.hosted() : [],
-  })),
+  'GET /api/feed': (q, b, d) => readFeedOf(d),
   // RP257b: one action of the closed list ({ id, session, kind, args }) to a feed session of that repo the panel does not host; the
   // answer of the session, redacted and without the token. Refusals and owner errors are { ok: false, error } (200).
   'POST /api/feed/action': async (q, b, d) => {
@@ -424,7 +431,11 @@ function createServer(port, deps = {}) {
       notify: (id, n) => { const notice = { ...n, at: new Date().toISOString() }; hub.emit('notify', id, notice); pusher.notify(id, notice); },
     });
   }
-  const notifier = deps.summaryStore ? createNotifier({ store: deps.summaryStore, hub, hasSubscribers: () => pusher.store.count() > 0, onNotice: (id, n) => { pusher.notify(id, n); } }) : null;
+  const notifier = deps.summaryStore ? createNotifier({
+    store: deps.summaryStore, hub, hasSubscribers: () => pusher.store.count() > 0, onNotice: (id, n) => { pusher.notify(id, n); },
+    // RP260: the feed sessions that ask or are blocked reach the phone too.
+    feed: () => { const repos = feedRepos(); const { sessions } = readFeedOf(deps, repos); return repos.map((r) => ({ id: r.id, name: r.name, sessions: sessions[r.id] || [] })); },
+  }) : null;
   const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url.split('?')[0] === '/api/events') return openStream(req, res);
     const t0 = Date.now();
