@@ -4,6 +4,10 @@
 // log (room-orders.jsonl, next to config.json) BEFORE it is sent, with its outcome after; the log keeps the kind, never the command text. The daily
 // count is read from that log, so a restart does not reset it. The pause lives in room-orders.json; a file that cannot be read counts as paused.
 // The policy lives here, in code, never in the text of the room.
+// RP221b: what a room may order on its own (A9, A17 of odd/tasks/salas.md). A next order goes only to a free member (on its base branch, clean
+// tree, no open pull request) and only the person picks its unit; a base order goes only to a member with no open pull request; a ship order
+// needs the person's confirmation (`confirmedBy: 'person'`, set only by the person's click). A member whose state cannot be read is refused.
+// Every order carries a five-field brief (objective, context, readings, delivery, limits); it goes to the log, never to the member.
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError } = require('./errors.js');
@@ -14,10 +18,35 @@ const ENTRIES = 100;
 // The kinds a room may order and the fixed command each one sends; nothing else reaches a member.
 const KINDS = Object.freeze({ next: 'flow-next', ship: 'flow-ship', base: 'flow-base' });
 
+const BRIEF_FIELDS = Object.freeze(['objective', 'context', 'readings', 'delivery', 'limits']);
+const BRIEF_MAX = 500;
+
 const localDay = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
+// A copy of the brief, or null unless it is a plain object of exactly the five own fields, each a non-blank text of at most BRIEF_MAX characters.
+// Each field is read once, so a getter cannot pass the check with one value and be logged with another; one that throws is a refusal.
+function briefOf(b) {
+  try {
+    if (!b || typeof b !== 'object' || Object.getPrototypeOf(b) !== Object.prototype) return null;
+    const keys = Reflect.ownKeys(b);
+    if (keys.length !== BRIEF_FIELDS.length || !BRIEF_FIELDS.every((k) => Object.hasOwn(b, k))) return null;
+    const copy = Object.fromEntries(BRIEF_FIELDS.map((k) => [k, b[k]]));
+    return BRIEF_FIELDS.every((k) => typeof copy[k] === 'string' && copy[k].trim() && copy[k].length <= BRIEF_MAX) ? copy : null;
+  } catch { return null; }
+}
+
+// The refusal of an order outside the classes of A9 and A17, or null when it is inside. `tree` is { current, base, dirty }, `prs` the open ones.
+function outOfClass(kind, { unit, byPerson, tree, prs }) {
+  if (kind === 'ship' && !byPerson) return [403, 'needs-person', "A ship order needs the person's confirmation"];
+  if (kind === 'next' && unit !== undefined && !byPerson) return [403, 'needs-person', 'Only the person can pick the unit of a next order'];
+  if (kind === 'next' && (tree.current !== tree.base || tree.dirty)) return [409, 'not-free', 'The member is not free: it must be on its base branch with a clean tree'];
+  if ((kind === 'next' || kind === 'base') && prs.length) return [409, 'pr-open', 'The member has an open pull request'];
+  return null;
+}
+
 // `send(repo, key, extra)` is piSend bound to the server's host; `rooms` and `repoOf` read config.json (injectable for tests).
-function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], repoOf = findRepo, now = () => new Date(), cap = DAILY_CAP }) {
+// `tree(repo)` -> { current, base, dirty } and `prs(repo)` -> { prs } read the member; without them every order is refused (fails closed).
+function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = DAILY_CAP }) {
   const logFile = path.join(dir, 'room-orders.jsonl');
   const pauseFile = path.join(dir, 'room-orders.json');
   let seq = 0;
@@ -51,23 +80,53 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     try { fs.appendFileSync(logFile, `${JSON.stringify(entry)}\n`); } catch { throw new HttpError(500, 'The log of room orders could not be written'); }
   };
 
-  async function order({ room: roomName, member, kind, unit } = {}) {
+  // The member's tree and open pull requests, or null when either cannot be read.
+  const memberState = async (repo) => {
+    if (typeof tree !== 'function' || typeof prs !== 'function') return null;
+    try {
+      const [t, p] = await Promise.all([tree(repo), prs(repo)]);
+      if (!t || typeof t.current !== 'string' || !t.current || typeof t.base !== 'string' || typeof t.dirty !== 'boolean') return null;
+      if (!p || p.error || !Array.isArray(p.prs)) return null;
+      return { tree: t, prs: p.prs };
+    } catch { return null; }
+  };
+
+  async function order({ room: roomName, member, kind, unit, brief: given, confirmedBy } = {}) {
     const room = roomNamed(roomName);
     if (typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) throw new HttpError(400, `A room order is one of: ${Object.keys(KINDS).join(', ')}`);
     if (unit !== undefined && kind !== 'next') throw new HttpError(400, 'Only a next order takes a unit');
     if (typeof member !== 'string' || !member) throw new HttpError(400, 'A room order needs the member repo id');
-    const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind, ...(unit !== undefined ? { unit } : {}) };
+    // Only the caller's own field counts: one inherited through the prototype of the arguments is not the person's click.
+    const byPerson = confirmedBy === 'person' && Object.hasOwn(arguments[0], 'confirmedBy');
+    const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind, ...(unit !== undefined ? { unit } : {}), ...(byPerson ? { by: 'person' } : {}) };
     const stamp = () => ({ at: now().toISOString(), ...base });
     if (!Array.isArray(room.repos) || !room.repos.includes(member)) {
       append({ ...stamp(), result: 'refused', reason: 'not-a-member' });
       throw new HttpError(403, `That repo is not a member of room ${room.name}`);
     }
+    const brief = briefOf(given);
+    if (!brief) {
+      append({ ...stamp(), result: 'refused', reason: 'brief' });
+      throw new HttpError(400, `A room order needs a brief with objective, context, readings, delivery and limits (text, at most ${BRIEF_MAX} characters each)`);
+    }
+    base.brief = brief;
+    const repo = repoOf(member);
+    const seen = await memberState(repo);
+    if (!seen) {
+      append({ ...stamp(), result: 'refused', reason: 'state-unknown' });
+      throw new HttpError(503, 'The state of the member could not be read');
+    }
+    const refusal = outOfClass(kind, { unit, byPerson, ...seen });
+    if (refusal) {
+      append({ ...stamp(), result: 'refused', reason: refusal[1] });
+      throw new HttpError(refusal[0], refusal[2]);
+    }
     if (isPaused(room)) {
       append({ ...stamp(), result: 'refused', reason: 'paused' });
       throw new HttpError(409, `Orders of room ${room.name} are paused`);
     }
-    // Everything up to here is synchronous, so the count and the 'sending' line that takes the place run in one tick: two orders at once
-    // cannot both take the last place. Keep it that way: an await before this line opens that window.
+    // From the last await (the member's state) to here everything is synchronous, so the pause, the count and the 'sending' line that takes the
+    // place run in one tick: two orders at once cannot both take the last place. Keep it that way: an await between them opens that window.
     if (sentToday(room) >= cap) {
       append({ ...stamp(), result: 'refused', reason: 'cap' });
       throw new HttpError(429, `Room ${room.name} reached its cap of ${cap} orders today`);
@@ -75,7 +134,7 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     append({ ...stamp(), result: 'sending' });
     let answer;
     try {
-      answer = await send(repoOf(member), KINDS[kind], unit !== undefined ? { unit } : {});
+      answer = await send(repo, KINDS[kind], unit !== undefined ? { unit } : {});
     } catch (e) {
       const err = e instanceof HttpError ? e : new HttpError(500, 'The session failed');
       try { append({ ...stamp(), result: 'failed', status: err.status, reason: err.message }); } catch { /* the order already went out; its 'sending' line stands */ }
@@ -107,4 +166,4 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
   return { order, setPaused, state };
 }
 
-module.exports = { createRoomOrders, DAILY_CAP, KINDS };
+module.exports = { createRoomOrders, DAILY_CAP, KINDS, BRIEF_FIELDS };
