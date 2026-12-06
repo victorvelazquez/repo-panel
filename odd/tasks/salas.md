@@ -69,6 +69,7 @@ Lo que la persona ya decidió o confirmó. Cada punto dice de dónde sale. Los m
 - **A29.** El ciclo diario de la sala (L88, L89): la persona empieza el día preguntando qué hay para hacer; la sala propone una orden por repo; la persona aprueba cada una o el plan entero; la sala abre la sesión del miembro que no la tiene, le manda la orden cuando está lista, comprueba si se cumplió y manda la siguiente; las trabas van primero a la sala, que le pregunta a la persona solo si hace falta su decisión, y lo que no depende de esa respuesta sigue. La regla del clic para entregar NO cambia (respuesta 1a): aprobar el plan no cubre los `/flow-ship`, que la persona sigue confirmando uno por uno (A17); la sala sigue sin hacer commit, PR, fusión ni push por su cuenta (A9). Filas RP247 a RP251.
 - **A30.** Q15 resuelta (respuesta 2a, L88): la verdad de la sala vive en archivos versionados de su propia carpeta (`upen-ceo`), no en `config.json`; ahí van también las dependencias entre tareas de distintos repos (RP251). El formato de esos archivos sigue abierto (Q5).
 - **A31.** RP225, opción C (L92, L93): tras una fusión la sala corre `/flow-base` y `/flow-next` en el miembro siempre, salvo que la tarea siguiente diga `Auto: no` en sus Notas; sigue hasta el próximo `/flow-ship` o una decisión de la persona. Reemplaza el marcador `Auto: sí` de A21 (F7). La regla del clic para cada `/flow-ship` y cada fusión no cambia (A29).
+- **A32.** Protocolo de propuestas de la sala (RP244): la sala deja cada propuesta como un archivo JSON de forma cerrada en `.panel/proposals/` de su carpeta, el panel solo la lee y la muestra, y solo el clic de la persona la convierte en orden por `order()`. El detalle, el ejemplo y lo que se rechaza están en la sección «Protocolo de propuestas (RP244)». Origen: L102, «Approve as written (Recomendada)». Lo implementa RP222 (UI5b).
 
 ## Abierto
 
@@ -151,6 +152,57 @@ Lo que el código necesitaría para que una carpeta cuente como sala, con `upen-
 **Las cinco decisiones que el explorador deja a la persona**: (1) ¿la sala DEBE ser un repo de un grupo (A) o puede existir sin grupo (B)? DECIDIDA: A (A12, L29); (2) ¿la carpeta es una fila, una tarjeta o una sola cosa? DECIDIDA: una sola cosa (A23, L55); (3) ¿la sala debe tener `docs/ROADMAP.md`? DECIDIDA: no (A22, L55); (4) ¿qué es el «estándar de sala» y quién lo aplica? (Q5); (5) ¿una sala la define su carpeta (`AGENTS.md`) o sigue en `config.json` con miembros asignados a mano?
 
 **Riesgos e incógnitas**: no se pudo leer si `upen-ceo` es miembro de su propia sala (el README y A5 dicen que no); exigir grupo al crearla afecta a salas existentes sin grupo y a `rp53` y `rp54`, que usan carpetas de prueba sin grupo; el historial de sesión de la carpeta puede estar adoptado con `room:<nombre>` (hay que migrar o ignorar esa clave); las pantallas nuevas solo las aprueba la persona mirándolas; muchas pruebas usan `room: null` y `rooms: []` de relleno, así que cambiar la forma de la fila o de `/api/rooms` las toca en cascada, y el tamaño puede obligar a partir la unidad (tope de 450 líneas, 600 por PR).
+
+## Protocolo de propuestas (RP244)
+
+APROBADO por la persona el 2026-12-06 (A32, L102). Cómo la sesión de la sala deja una propuesta de orden (un tipo y un miembro) que el panel lee sin interpretar texto libre. Es solo diseño: el código va en RP222 (UI5b).
+
+**Dónde.** Un archivo JSON por propuesta en `.panel/proposals/<id>.json` dentro de la carpeta de la sala. Lo escribe la sesión de la sala; el panel solo lo lee, igual que `.panel/state.json` (RP12a). `.panel/` no se versiona (`.git/info/exclude`). Nada pasa por la terminal ni por la salida de la sesión, y la sesión nunca ve el token.
+
+**Forma.** Un objeto con exactamente estas claves:
+
+| Clave | Valor |
+| --- | --- |
+| `v` | `1` |
+| `id` | igual al nombre del archivo; letras minúsculas, números y `-`, de 1 a 40 |
+| `member` | el nombre de un miembro de ESTA sala, tal como está en `rooms` de `config.json` |
+| `kind` | uno de `next`, `ship` o `base` (los `KINDS` de `server/roomorders.js`) |
+| `unit` | opcional y solo con `next`: el ID de una fila `Pendiente` del roadmap del miembro |
+| `brief` | el brief de cinco campos de RP221b: `objective`, `context`, `readings`, `delivery`, `limits`, texto no vacío de hasta 500 caracteres cada uno |
+| `at` | la hora en ISO 8601 |
+
+**Ejemplo** (`upen-ceo/.panel/proposals/next-upen-pages-1.json`):
+
+```json
+{
+  "v": 1,
+  "id": "next-upen-pages-1",
+  "member": "upen-pages",
+  "kind": "next",
+  "brief": {
+    "objective": "Advance upen-pages with the first takeable row of its roadmap.",
+    "context": "upen-api merged its contract change; upen-pages waits on it.",
+    "readings": "upen-pages docs/ROADMAP.md; upen-ceo/contratos.md.",
+    "delivery": "One PR for the row; the person ships it with /flow-ship.",
+    "limits": "No other repo; stop and ask on any product decision."
+  },
+  "at": "2026-12-06T12:00:00Z"
+}
+```
+
+**Qué hace el panel con una propuesta válida.** La muestra como propuesta, nunca como orden: tipo, miembro, fila y brief, con el texto escapado. Solo el clic de la persona la convierte en orden, llamando a `order()` con `confirmedBy` de la persona. Así pasa por las mismas guardas que cualquier orden: miembro libre, PR abierto, pausa, tope y bitácora. El comando que se manda sale siempre de `KINDS[kind]`, nunca del archivo, y el brief va al registro, nunca al miembro. El panel lleva en su propio almacén qué propuestas ya se confirmaron o descartaron (por sala e `id`), para no mostrarlas dos veces; no borra ni toca el archivo.
+
+**Qué se rechaza.** No se muestra y queda en la bitácora como `propuesta-rechazada` con su motivo, sin copiar el texto:
+- un archivo de más de 8 KB, que no es JSON o que no es un objeto;
+- una clave de más o de menos, `v` distinto de `1` o un `id` que no coincide con el nombre del archivo;
+- un `kind` fuera de la lista, o cualquier campo con un comando, una ruta o texto para mandar;
+- `unit` con un tipo que no es `next`, o que no es una fila `Pendiente` del roadmap del miembro;
+- un `member` que no es miembro de esta sala, incluida la propia sala;
+- un brief que no son exactamente los cinco campos, o con un campo vacío o de más de 500 caracteres;
+- un `at` que no es una fecha, es más viejo que 24 horas o está más de 5 minutos en el futuro;
+- un `id` repetido, o propuestas de más: con más de 20 abiertas por sala, el resto se ignora.
+
+**Lo que no cambia.** A9 y A17 siguen mandando: `ship` y la elección de la fila los decide la persona, y una propuesta nunca se ejecuta sola. La etapa 2 de A17 (RP225) podrá confirmar sola un `base` o un `next` sin `unit` solo con su propia regla, y siempre por `order()`.
 
 ## Log
 
@@ -264,3 +316,6 @@ Lo que el código necesitaría para que una carpeta cuente como sala, con `upen-
 - **L97.** Lectura del agente de L96 y lo que se hizo. (1) `server/roomorders.js`: antes de la pausa y del tope, `order()` exige el brief de cinco campos (`objective`, `context`, `readings`, `delivery`, `limits`: exactamente esos, texto no vacío de hasta 500 caracteres; si no, 400 `brief`), lee el árbol y los PR abiertos del miembro (si no se pueden leer, 503 `state-unknown`) y aplica las clases: `next` solo a un miembro libre (rama base, árbol limpio: 409 `not-free`; sin PR abierto: 409 `pr-open`), y su `unit` solo con la persona (403 `needs-person`), porque A9 dice que el miembro toma la primera fila de su roadmap; `base` solo sin PR abierto (A17, tras la fusión); `ship` solo con `confirmedBy: 'person'` (A17 y A29: cada `/flow-ship` lo confirma la persona). Todo rechazo queda en el registro. (2) Decisiones del agente, no de la persona: el brief va al registro y NUNCA a la sesión del miembro (mandarlo sería un camino nuevo de texto libre, que es lo que define RP244); `confirmedBy` lo pondrá solo la ruta del clic de RP222/UI5b, porque todavía no hay ruta que mande órdenes; «PR abierto» es cualquier PR abierto del repo (`gh pr list`), lo más estricto. (3) `server/http.js` le pasa `treeOf` y `prState`. (4) Verificación: 8 pruebas nuevas en `test/rp221b-room-authority.test.js`, vistas fallar (8 de 8) antes del código; las 12 de RP221 se ajustaron para mandar un miembro libre, el brief y la confirmación de la persona; diez mutaciones (sin la persona en ship, cualquier `confirmedBy`, sin árbol sucio, sin PR en base, estado desconocido que deja pasar, sin brief, `unit` sin persona, PR ilegibles como vacíos, sin largo máximo y campos de más) detectadas todas; simulación de CRLF 20 de 20. Falta la verificación independiente de la zona crítica.
 - **L98.** Verificación independiente de RP221b (un verificador de solo lectura, autorizado por la persona con «Run the verifier now (Recomendada)»): APROBADA, sin bloqueos; 28 casos adversos y una mutación del invariante de concurrencia detectada. De sus cinco avisos se cerraron tres, con pruebas primero: el brief solo se acepta como objeto plano con exactamente los cinco campos propios, cada uno leído una sola vez, y un campo que falla al leerse es un rechazo; una lista de PR que trae `error` cuenta como estado desconocido. Al escribir esas pruebas apareció un hueco que el verificador había dado por cerrado: `confirmedBy: 'person'` heredado por el prototipo de los argumentos pasaba como confirmación; ahora solo cuenta el campo propio. Los dos avisos restantes quedan como nota: una espera antes del conteo del tope no la detecta ninguna prueba (el invariante se cumple y la mutación que lo rompe sí se detecta), y dos `next` a la vez al mismo miembro libre pasan las dos la comprobación de estado (ya era así en RP221; los frena el candado de sesión de `piSend`). Verificación: 13 pruebas en `test/rp221b-room-authority.test.js` y 12 en RP221, 25 de 25; cinco mutaciones nuevas detectadas; CRLF 25 de 25. Suite completa: 4363 de 4392; fallaron solo `rp150-autofetch` 6 (`until: timed out`, cancela 23 detrás; RP276b) y `rp278-merge-errors` S4 («gave up after 712 ms», una espera medida en tiempo real); ninguno toca las órdenes de sala y solos pasan 29 de 29 y 20 de 20.
 - **L99.** Segunda verificación independiente de RP221b, sobre los arreglos de L98 (autorizada por la persona en la misma elección): APROBADA, sin bloqueos; unos 45 casos adversos sobre `briefOf`, el `error` de la lista de PR y `confirmedBy` propio. Avisos que quedan como nota: (1) para RP222/UI5b: la ruta que llame a `order()` no puede pasarle el cuerpo del pedido tal cual, porque un JSON `{"confirmedBy":"person"}` crea un campo propio; `confirmedBy` lo pone solo el código de la ruta del clic, y esa ruta lleva su prueba del abuso; (2) un Proxy como argumento puede mentir la confirmación, pero hace falta código propio dentro del proceso y JSON no lo arma; (3) una lista de PR con `error: ''` cuenta como leída (`prState` siempre pone texto en `error`); (4) las rechazos anteriores al registro (sala, tipo, `unit` o miembro inválidos) siguen sin anotarse, como en RP221.
+- **L100.** Elección de la persona (2026-12-06) al tomar RP244 con `/flow-next`, tal cual: `start_task` («Start RP244 (Recomendada)») ante el resumen que decía que la fila es una decisión de diseño que la persona aprueba.
+- **L101.** Lectura del agente de L100 y lo que se hizo. El agente escribió el borrador de la sección «Protocolo de propuestas (RP244)»: un archivo JSON por propuesta en `.panel/proposals/` de la carpeta de la sala, con forma cerrada, un ejemplo, lo que se rechaza y la regla de que solo el clic de la persona lo convierte en orden por `order()`. Apoyos: `.panel/state.json` (RP12a), `KINDS` y el brief de cinco campos de `server/roomorders.js` (RP221, RP221b), A9, A17 y A30. Falta la aprobación de la persona.
+- **L102.** Elección de la persona (2026-12-06) ante el borrador de RP244, tal cual: `approve` («Approve as written (Recomendada)»). Lectura del agente: se aprueba la sección tal como está; queda como A32 y RP244 se cierra Completada.
