@@ -8,10 +8,13 @@
 // tree, no open pull request) and only the person picks its unit; a base order goes only to a member with no open pull request; a ship order
 // needs the person's confirmation (`confirmedBy: 'person'`, set only by the person's click). A member whose state cannot be read is refused.
 // Every order carries a five-field brief (objective, context, readings, delivery, limits); it goes to the log, never to the member.
+// RP285: every line also goes to the room log (server/bitacora.js, bitacora/<room>/ next to config.json) as a tipo orden event, without the
+// brief. The 'sending' line fails closed: an order that cannot be written there is refused and never sent; the other lines are best effort.
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError } = require('./errors.js');
 const { loadConfig, findRepo } = require('./config.js');
+const { createBitacora, roomLogDir } = require('./bitacora.js');
 
 const DAILY_CAP = 20;
 const ENTRIES = 100;
@@ -51,6 +54,17 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
   const pauseFile = path.join(dir, 'room-orders.json');
   let seq = 0;
 
+  // Writes a line of this log as a tipo orden event in the room log; throws when it cannot.
+  const toRoomLog = (room, { id, origin, member, kind, unit, by, result, reason, disposition }) => {
+    const tail = reason ? ` (${reason})` : disposition ? ` (${disposition})` : '';
+    createBitacora({ dir: roomLogDir(path.join(dir, 'bitacora'), room.name), now }).evento({
+      tipo: 'orden', ...(id ? { id } : {}), origen: origin, ...(member ? { carril: member } : {}), ...(kind ? { orden: kind } : {}),
+      ...(unit !== undefined ? { unidad: unit } : {}), ...(by ? { por: by } : {}), resultado: result, ...(reason ? { motivo: reason } : {}),
+      texto: kind ? `${kind} to ${member}: ${result}${tail}` : `orders of the room ${result}`,
+    });
+  };
+  const toRoomLogIfPossible = (room, entry) => { try { toRoomLog(room, entry); } catch { /* best effort: the line is in room-orders.jsonl */ } };
+
   const roomNamed = (name) => {
     const want = typeof name === 'string' ? name.trim().toLowerCase() : '';
     const room = want ? (Array.isArray(rooms()) ? rooms() : []).find((r) => r && typeof r.name === 'string' && r.name.toLowerCase() === want) : null;
@@ -79,6 +93,7 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
   const append = (entry) => {
     try { fs.appendFileSync(logFile, `${JSON.stringify(entry)}\n`); } catch { throw new HttpError(500, 'The log of room orders could not be written'); }
   };
+  const note = (room, entry) => { append(entry); toRoomLogIfPossible(room, entry); };
 
   // The member's tree and open pull requests, or null when either cannot be read.
   const memberState = async (repo) => {
@@ -101,46 +116,51 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind, ...(unit !== undefined ? { unit } : {}), ...(byPerson ? { by: 'person' } : {}) };
     const stamp = () => ({ at: now().toISOString(), ...base });
     if (!Array.isArray(room.repos) || !room.repos.includes(member)) {
-      append({ ...stamp(), result: 'refused', reason: 'not-a-member' });
+      note(room, { ...stamp(), result: 'refused', reason: 'not-a-member' });
       throw new HttpError(403, `That repo is not a member of room ${room.name}`);
     }
     const brief = briefOf(given);
     if (!brief) {
-      append({ ...stamp(), result: 'refused', reason: 'brief' });
+      note(room, { ...stamp(), result: 'refused', reason: 'brief' });
       throw new HttpError(400, `A room order needs a brief with objective, context, readings, delivery and limits (text, at most ${BRIEF_MAX} characters each)`);
     }
     base.brief = brief;
     const repo = repoOf(member);
     const seen = await memberState(repo);
     if (!seen) {
-      append({ ...stamp(), result: 'refused', reason: 'state-unknown' });
+      note(room, { ...stamp(), result: 'refused', reason: 'state-unknown' });
       throw new HttpError(503, 'The state of the member could not be read');
     }
     const refusal = outOfClass(kind, { unit, byPerson, ...seen });
     if (refusal) {
-      append({ ...stamp(), result: 'refused', reason: refusal[1] });
+      note(room, { ...stamp(), result: 'refused', reason: refusal[1] });
       throw new HttpError(refusal[0], refusal[2]);
     }
     if (isPaused(room)) {
-      append({ ...stamp(), result: 'refused', reason: 'paused' });
+      note(room, { ...stamp(), result: 'refused', reason: 'paused' });
       throw new HttpError(409, `Orders of room ${room.name} are paused`);
     }
     // From the last await (the member's state) to here everything is synchronous, so the pause, the count and the 'sending' line that takes the
     // place run in one tick: two orders at once cannot both take the last place. Keep it that way: an await between them opens that window.
     if (sentToday(room) >= cap) {
-      append({ ...stamp(), result: 'refused', reason: 'cap' });
+      note(room, { ...stamp(), result: 'refused', reason: 'cap' });
       throw new HttpError(429, `Room ${room.name} reached its cap of ${cap} orders today`);
     }
-    append({ ...stamp(), result: 'sending' });
+    const sending = { ...stamp(), result: 'sending' };
+    try { toRoomLog(room, sending); } catch {
+      append({ ...stamp(), result: 'refused', reason: 'bitacora' });
+      throw new HttpError(500, 'The room log could not be written');
+    }
+    append(sending);
     let answer;
     try {
       answer = await send(repo, KINDS[kind], unit !== undefined ? { unit } : {});
     } catch (e) {
       const err = e instanceof HttpError ? e : new HttpError(500, 'The session failed');
-      try { append({ ...stamp(), result: 'failed', status: err.status, reason: err.message }); } catch { /* the order already went out; its 'sending' line stands */ }
+      try { note(room, { ...stamp(), result: 'failed', status: err.status, reason: err.message }); } catch { /* the order already went out; its 'sending' line stands */ }
       throw err;
     }
-    try { append({ ...stamp(), result: 'sent', ...(answer && answer.disposition ? { disposition: answer.disposition } : {}) }); } catch { /* as above */ }
+    try { note(room, { ...stamp(), result: 'sent', ...(answer && answer.disposition ? { disposition: answer.disposition } : {}) }); } catch { /* as above */ }
     return answer;
   }
 
@@ -153,7 +173,7 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
       fs.writeFileSync(`${pauseFile}.tmp`, `${JSON.stringify({ paused: [...names] })}\n`);
       fs.renameSync(`${pauseFile}.tmp`, pauseFile);
     } catch { throw new HttpError(500, 'The pause of room orders could not be saved'); }
-    try { append({ at: now().toISOString(), origin: 'person', room: room.name, result: paused ? 'paused' : 'resumed' }); } catch { /* the pause is saved; only its line is missing */ }
+    try { note(room, { at: now().toISOString(), origin: 'person', room: room.name, result: paused ? 'paused' : 'resumed' }); } catch { /* the pause is saved; only its line is missing */ }
     return { room: room.name, paused };
   }
 
