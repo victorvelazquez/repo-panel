@@ -420,7 +420,8 @@ function createServer(port, deps = {}) {
   // RP296: started by server.js with the store, so a test server runs no timer; tests may inject their own.
   if (!deps.autopilotReady) deps.autopilotReady = autopilotRequirementsFor; // RP296f
   // RP221: every order of a room goes through here to piSend; its pause file and log live next to config.json.
-  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }) });
+  // RP221b: the member's tree and open pull requests decide what the room may order on its own.
+  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
       ready: (repo) => deps.autopilotReady(repo),
