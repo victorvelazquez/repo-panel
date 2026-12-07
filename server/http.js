@@ -46,6 +46,7 @@ const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision } =
 const { createRoomOrders } = require('./roomorders.js'); // RP221
 const { createRoomReport } = require('./roomreport.js'); // RP229
 const { createRoomWake } = require('./roomwake.js'); // RP223
+const { createLatido } = require('./latido.js'); // RP286
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -301,6 +302,8 @@ const routes = {
   // RP221: the pause, the daily cap and the log of a room's orders. No route sends a room order: the room proposes them from RP244 on.
   'GET /api/room/orders': (q, b, d) => d.roomOrders.state(q.room),
   'POST /api/room/pause': (q, b, d) => d.roomOrders.setPaused(b.room, b.paused),
+  // RP286: the last heartbeat and hourly summary the server wrote in a room's log.
+  'GET /api/room/latido': (q, b, d) => d.latido.last(q.room),
   // RP229: /informe in a room's chat: the state of its members, as data, to the room's own session; never to a member.
   'POST /api/room/report': (q, b, d) => d.roomReport.report(b.room),
   // RP179: Web Push. The key is the PUBLIC one; the private key stays in push.json. A device is only a push-service endpoint (see server/push.js).
@@ -430,6 +433,8 @@ function createServer(port, deps = {}) {
   if (!deps.roomReport) deps.roomReport = createRoomReport({ host: deps.rpcHost, lock: deps.lock, scrub, rows: async () => (await summaryFor(deps)).rows, prsOf: (id) => { const c = deps.summaryStore && typeof deps.summaryStore.cachedOf === 'function' ? deps.summaryStore.cachedOf(id) : null; return c ? c.prs : null; } });
   // RP223: a member's failing CI wakes its room with that report; the pause is the one of the room's orders, and the room's session is never started.
   if (!deps.roomWake) deps.roomWake = createRoomWake({ dir: configDir, host: deps.rpcHost, report: (room, opts) => deps.roomReport.report(room, opts), isPaused: (room) => deps.roomOrders.state(room.name).paused, rows: async () => (await summaryFor(deps)).rows });
+  // RP286: the heartbeat and the hourly summary of every room, in its log; started by server.js, so a test server runs no timer.
+  if (!deps.latido) deps.latido = createLatido({ dir: configDir, rows: async () => (await summaryFor(deps)).rows, prsOf: (id) => { const c = deps.summaryStore && typeof deps.summaryStore.cachedOf === 'function' ? deps.summaryStore.cachedOf(id) : null; return c ? c.prs : null; }, usage: () => readUsage({ file: deps.usageFile || usageFile() }) });
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
       ready: (repo) => deps.autopilotReady(repo),
@@ -543,6 +548,7 @@ function createServer(port, deps = {}) {
   server.summaryStore = deps.summaryStore;
   server.notifier = notifier;
   server.autopilot = deps.autopilot;
+  server.latido = deps.latido;
   server.pusher = pusher;
   return server;
 }
