@@ -149,4 +149,4 @@ async function rpcPiStatus(repo, host) {
   return { state: state === 'starting' ? 'busy' : state };
 }
 
-module.exports = { piSend, conditionsOrder, fixPrOrder, sendLock, rpcPiStatus };
+module.exports = { piSend, conditionsOrder, fixPrOrder, sendLock, rpcPiStatus, flatField, REFUSALS, NOT_STARTED }; // RP229: the room report flattens and refuses the same way

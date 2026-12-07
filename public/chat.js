@@ -890,6 +890,17 @@ async function renewSession(id, typed) {
   if (S.chat.id === id) loadChat(id);
   draw();
 }
+// RP229: the server builds the report of the room's members and sends it to this session, which must be started and free; a refusal puts
+// /informe back with its reason. It never starts the session itself.
+async function roomReport(id, room, typed) {
+  delete S.notes[id];
+  draw();
+  try {
+    const r = await api('/api/room/report', { room: room.name });
+    if (r && r.confirmed === false) sayNote(id, `The session ${r.disposition === 'queued' ? 'queued' : 'handled'} the report without starting a run`);
+  } catch (e) { putBack(id, typed); sayNote(id, e.message); }
+  draw();
+}
 const SHELL_WAIT_MS = 31 * 60 * 1000; // RP245b: a minute more than the server's 30, so its own answer arrives first
 // The text goes back into the box of its chat, before what the person already wrote again.
 function putBack(id, text) {
@@ -902,6 +913,8 @@ async function sendChatText(text, fromBox, pics = []) {
   const id = S.chat.id;
   if (!R || !id) return;
   if (!pics.length && text.trim() === '/new') { if (fromBox) { $('#msgBox').value = ''; fitMsgBox(); delete S.drafts[id]; } return renewSession(id, text); } // RP264: never a message: pi does not run a typed /new over RPC
+  const room = !pics.length && text.trim() === '/informe' ? roomByFolder(id) : null; // RP229: in a room, /informe asks the server for the report; it never reaches pi as text
+  if (room) { if (fromBox) { $('#msgBox').value = ''; fitMsgBox(); delete S.drafts[id]; } return roomReport(id, room, text); }
   const cs = composerOf(id);
   if (!cs.canSend) { putAttachedBack(id, pics); sayNote(id, cs.reason); draw(); return; }
   const entry = { text, state: 'sending', base: R.userCount((S.chat.hist && S.chat.hist.items) || [], text), ...(pics.length ? { images: pics.length } : {}) };
