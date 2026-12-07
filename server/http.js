@@ -45,6 +45,7 @@ const { createModeLog } = require('./modelog.js'); // RP279
 const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision } = require('./autopilot.js'); // RP296, RP297a, RP297b
 const { createRoomOrders } = require('./roomorders.js'); // RP221
 const { createRoomReport } = require('./roomreport.js'); // RP229
+const { createRoomWake } = require('./roomwake.js'); // RP223
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -427,6 +428,8 @@ function createServer(port, deps = {}) {
   if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
   // RP229: the report reads the members from the Summary and the cached PRs; the token never goes into it.
   if (!deps.roomReport) deps.roomReport = createRoomReport({ host: deps.rpcHost, lock: deps.lock, scrub, rows: async () => (await summaryFor(deps)).rows, prsOf: (id) => { const c = deps.summaryStore && typeof deps.summaryStore.cachedOf === 'function' ? deps.summaryStore.cachedOf(id) : null; return c ? c.prs : null; } });
+  // RP223: a member's failing CI wakes its room with that report; the pause is the one of the room's orders, and the room's session is never started.
+  if (!deps.roomWake) deps.roomWake = createRoomWake({ dir: configDir, host: deps.rpcHost, report: (room, opts) => deps.roomReport.report(room, opts), isPaused: (room) => deps.roomOrders.state(room.name).paused, rows: async () => (await summaryFor(deps)).rows });
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
       ready: (repo) => deps.autopilotReady(repo),
@@ -444,7 +447,8 @@ function createServer(port, deps = {}) {
     });
   }
   const notifier = deps.summaryStore ? createNotifier({
-    store: deps.summaryStore, hub, hasSubscribers: () => pusher.store.count() > 0, onNotice: (id, n) => { pusher.notify(id, n); },
+    store: deps.summaryStore, hub, hasSubscribers: () => pusher.store.count() > 0,
+    onNotice: (id, n) => { pusher.notify(id, n); Promise.resolve().then(() => deps.roomWake.notice(id, n)).catch(() => {}); }, // RP223
     // RP260: the feed sessions that ask or are blocked reach the phone too.
     feed: () => { const repos = feedRepos(); const { sessions } = readFeedOf(deps, repos); return repos.map((r) => ({ id: r.id, name: r.name, sessions: sessions[r.id] || [] })); },
   }) : null;
