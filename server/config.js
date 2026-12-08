@@ -92,7 +92,8 @@ function cleanRooms(list) {
     names.add(name.toLowerCase());
     const repos = cleanIds(Array.isArray(r.repos) ? r.repos : []).filter((id) => !members.has(id));
     for (const id of repos) members.add(id);
-    rooms.push({ name, path: r.path, repos });
+    // RP300: the cap of the room's orders is kept as typed, so a save never erases it; server/roomorders.js decides if it is usable.
+    rooms.push({ name, path: r.path, repos, ...(r.cap !== undefined ? { cap: r.cap } : {}) });
   });
   return { rooms, issues, invalid };
 }

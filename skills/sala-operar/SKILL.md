@@ -76,7 +76,7 @@ For each member, take the first line that applies:
 2. `node "$PANEL/scripts/sala.js" orden <member> next --brief <file> --dir "$ROOM"` (or `base`).
 3. Read the one JSON line: `{ ok: true, data }` (exit 0) or `{ ok: false, error: { status, message } }` (exit 1). On `not-free`, `pr-open`, `paused`, the cap or `needs-person`, do not insist: the next round decides again. Delete the brief file.
 
-The pause, the daily cap and the order log are the panel's (next to its `config.json`, `REPO_PANEL_CONFIG` picks another one); every order is already a `tipo: "orden"` event in the room log.
+The pause, the cap (per member and per hour) and the order log are the panel's (next to its `config.json`, `REPO_PANEL_CONFIG` picks another one); every order is already a `tipo: "orden"` event in the room log.
 
 ## Watch
 

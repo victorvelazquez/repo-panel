@@ -1,6 +1,6 @@
 'use strict';
 // RP287b: the room's order and merge from the command line, with the panel off. Both go through the one exit of RP221 and RP221b: the member,
-// the five-field brief, the classes of A9 and A17, the pause, the daily cap and both logs (room-orders.jsonl and the room log), next to
+// the five-field brief, the classes of A9 and A17, the pause, the cap (per member and per hour since RP300) and both logs (room-orders.jsonl and the room log), next to
 // config.json, so the panel and the CLI share one pause and one cap. A merge always needs the person's confirmation; in the CLI that is the
 // person typing the PR number (or the unit, or the member for a ship) in an interactive terminal, which an agent running the CLI never has.
 
@@ -88,7 +88,7 @@ test('abuse: a merge without the person, outside the room, without brief, with a
   assert.deepEqual(logLines(none.dir).map((l) => l.reason), ['no-merger']);
 });
 
-test('abuse: a paused room or one at its daily cap does not merge; a failed merge is logged as failed', async () => {
+test('abuse: a paused room or a member at its cap does not merge; a failed merge is logged as failed', async () => {
   const paused = mergeSetup();
   paused.orders.setPaused('Erp', true);
   await assert.rejects(paused.orders.merge({ room: 'Erp', member: 'api', number: 7, brief: { ...BRIEF }, confirmedBy: 'person' }), { status: 409 });

@@ -2,7 +2,7 @@
   "port": 4310,
   "groups": [
     { "name": "Personal", "repos": [{ "path": "C:\\Users\\you\\Developer\\my-project" }] },
-    { "name": "Work", "repos": [] }
+    { "name": "Work", "repos": [], "cap": 20 }
   ],
   "rooms": [
     { "name": "My room", "path": "C:\\Users\\you\\Developer\\my-room", "repos": [] }

@@ -299,7 +299,7 @@ const routes = {
   'POST /api/rooms/create': (q, b) => createRoom(b.name, b.path),
   'POST /api/rooms/remove': (q, b) => removeRoom(b.name),
   'POST /api/rooms/assign': (q, b) => assignRoom(b.id, b.room),
-  // RP221: the pause, the daily cap and the log of a room's orders. No route sends a room order: the room proposes them from RP244 on.
+  // RP221: the pause, the cap per member and per hour (RP300) and the log of a room's orders. No route sends a room order: the room proposes them from RP244 on.
   'GET /api/room/orders': (q, b, d) => d.roomOrders.state(q.room),
   'POST /api/room/pause': (q, b, d) => d.roomOrders.setPaused(b.room, b.paused),
   // RP286: the last heartbeat and hourly summary the server wrote in a room's log.
