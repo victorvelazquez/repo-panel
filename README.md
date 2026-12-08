@@ -370,12 +370,12 @@ With the panel off, `orden` sends a member of `sala.json` `/flow-next` (with the
 
 ### Room skills (RP287c)
 
-Two generic skills run a room from any Gentle Shell session, with the panel off; nothing of a project lives in them (members, lanes and paths come from `sala.json`, decisions from the room log):
+Two generic skills run a room from any agent session, with the panel off; nothing of a project lives in them (members, lanes and paths come from `sala.json`, decisions from the room log):
 
 - **`/sala-operar`** orders, watches and keeps the log: it registers as the room's `operativa`, does the round, watches it with a `monitor` that wakes it only when the round changes, sends `orden <member> next` and `orden <member> base`, and writes in the log every decision, block and failure. What needs the person (`ship`, `next <ID>`, a merge) goes to the log with the exact command for the person to run in their terminal.
 - **`/sala-planear`** talks with the person: it registers as the room's `planeamiento`, brings the log, the open decisions and the state of each member, writes the person's presence and answers in the log and tells the operating session through `sala-mensaje.js`. It never orders, merges or watches.
 
-Both live in `skills/` and call `scripts/sala.js`, `scripts/sala-bitacora.js` and `scripts/sala-mensaje.js` of this folder. The repo is a Pi package (`pi.skills` in `package.json`): add it to the `packages` of Gentle Shell's `settings.json` as `{ "source": "<path of repo-panel>" }` and open the session in the room folder.
+Both live in `skills/` and call `scripts/sala.js`, `scripts/sala-bitacora.js` and `scripts/sala-mensaje.js` of this folder. The repo is a Pi package (`pi.skills` in `package.json`): add it to the `packages` of the agent's `settings.json` as `{ "source": "<path of repo-panel>" }` and open the session in the room folder.
 
 ## Responsiveness
 
