@@ -356,6 +356,15 @@ node scripts/sala.js ronda [--dir <room folder>] [--json]
 
 For each member it prints its live sessions in the feed (state and open question), its branch and whether the tree has changes, its open pull requests with their CI (`success`, `failed`, `pending` or `none`) and the next row of its roadmap on `origin/<base>`. It only reads: no fetch, nothing sent, nothing written. A member that cannot be read keeps its place with `problemas` (`no-repo`, `no-status`, `no-roadmap`, `gh-failed`). PR titles and roadmap cells are redacted. Exit 0 done; 2 for a wrong usage (usage on stderr) or no usable `sala.json` (one JSON line `{ ok: false, error: { code, message } }`).
 
+### Room order and merge (RP287b)
+
+```sh
+node scripts/sala.js orden <member> <next [<ID>]|base|ship> --brief <file> [--dir <room folder>]
+node scripts/sala.js fusionar <member> <PR number> --brief <file> [--dir <room folder>]
+```
+
+With the panel off, `orden` sends a member of `sala.json` `/flow-next` (with the unit `<ID>` when given), `/flow-base` or `/flow-ship`, and `fusionar` merges one of its pull requests. Both go through the exit of the room's orders (RP221 and RP221b): the brief file holds the five fields, the classes of what a room may order on its own apply, and the pause, the daily cap of 20 and the logs are the panel's own, next to `config.json` (`REPO_PANEL_CONFIG` picks it), with the name of the room in `sala.json`. A merge counts as one order and is logged with kind `merge` and its `pr`. An order reaches the only live session of the member in the Gentle Shell feed (none or several: `failed`, 409); a merge goes through the panel's merge, so a pull request that is not ready (draft, failing or running checks, conflicts) is not merged. `orden ship`, `orden next <ID>` and every `fusionar` need the person: the CLI asks them to type the member, the ID or the PR number in an interactive terminal. Without a terminal (an agent running the CLI) or with a wrong answer, the order is refused as `needs-person` and logged. Prints one JSON line, `{ ok: true, data }` or `{ ok: false, error: { status, message } }`. Exit 0 done; 1 refused or failed; 2 for a wrong usage or no usable `sala.json`.
+
 ## Responsiveness
 
 - **Interactive lane.** What the person does is served first: every POST (except the read-only `POST /api/queue` and `POST /api/conformity`) and any GET sent with `x-priority: user` (the page sends it when a card's chat is opened). Such a request may use up to 2 child processes over the cap and goes before waiting automatic refresh work. The periodic refresh stays in the background lane.

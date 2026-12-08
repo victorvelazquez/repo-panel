@@ -10,6 +10,9 @@
 // Every order carries a five-field brief (objective, context, readings, delivery, limits); it goes to the log, never to the member.
 // RP285: every line also goes to the room log (server/bitacora.js, bitacora/<room>/ next to config.json) as a tipo orden event, without the
 // brief. The 'sending' line fails closed: an order that cannot be written there is refused and never sent; the other lines are best effort.
+// RP287b: merging a member's pull request goes through this exit too (merge()): always with the person's confirmation (A17), the member, the
+// brief, the pause, the cap (a merge counts as one order) and both logs, with kind 'merge' and the PR number. `merge(repo, number)` is injected;
+// without it every merge is refused. A merge is never an order kind.
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError } = require('./errors.js');
@@ -49,18 +52,19 @@ function outOfClass(kind, { unit, byPerson, tree, prs }) {
 
 // `send(repo, key, extra)` is piSend bound to the server's host; `rooms` and `repoOf` read config.json (injectable for tests).
 // `tree(repo)` -> { current, base, dirty } and `prs(repo)` -> { prs } read the member; without them every order is refused (fails closed).
-function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = DAILY_CAP }) {
+function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = DAILY_CAP }) {
   const logFile = path.join(dir, 'room-orders.jsonl');
   const pauseFile = path.join(dir, 'room-orders.json');
   let seq = 0;
 
   // Writes a line of this log as a tipo orden event in the room log; throws when it cannot.
-  const toRoomLog = (room, { id, origin, member, kind, unit, by, result, reason, disposition }) => {
+  const toRoomLog = (room, { id, origin, member, kind, unit, pr, by, result, reason, disposition }) => {
     const tail = reason ? ` (${reason})` : disposition ? ` (${disposition})` : '';
+    const what = kind === 'merge' ? `merge #${pr}` : kind;
     createBitacora({ dir: roomLogDir(path.join(dir, 'bitacora'), room.name), now }).evento({
       tipo: 'orden', ...(id ? { id } : {}), origen: origin, ...(member ? { carril: member } : {}), ...(kind ? { orden: kind } : {}),
       ...(unit !== undefined ? { unidad: unit } : {}), ...(by ? { por: by } : {}), resultado: result, ...(reason ? { motivo: reason } : {}),
-      texto: kind ? `${kind} to ${member}: ${result}${tail}` : `orders of the room ${result}`,
+      texto: kind ? `${what} to ${member}: ${result}${tail}` : `orders of the room ${result}`,
     });
   };
   const toRoomLogIfPossible = (room, entry) => { try { toRoomLog(room, entry); } catch { /* best effort: the line is in room-orders.jsonl */ } };
@@ -136,6 +140,11 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
       note(room, { ...stamp(), result: 'refused', reason: refusal[1] });
       throw new HttpError(refusal[0], refusal[2]);
     }
+    return dispatch(room, stamp, () => send(repo, KINDS[kind], unit !== undefined ? { unit } : {}));
+  }
+
+  // The pause, the cap, the 'sending' line, the action and its outcome line, shared by order() and merge().
+  async function dispatch(room, stamp, run) {
     if (isPaused(room)) {
       note(room, { ...stamp(), result: 'refused', reason: 'paused' });
       throw new HttpError(409, `Orders of room ${room.name} are paused`);
@@ -154,7 +163,7 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     append(sending);
     let answer;
     try {
-      answer = await send(repo, KINDS[kind], unit !== undefined ? { unit } : {});
+      answer = await run();
     } catch (e) {
       const err = e instanceof HttpError ? e : new HttpError(500, 'The session failed');
       try { note(room, { ...stamp(), result: 'failed', status: err.status, reason: err.message }); } catch { /* the order already went out; its 'sending' line stands */ }
@@ -162,6 +171,24 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     }
     try { note(room, { ...stamp(), result: 'sent', ...(answer && answer.disposition ? { disposition: answer.disposition } : {}) }); } catch { /* as above */ }
     return answer;
+  }
+
+  async function merge({ room: roomName, member, number, brief: given, confirmedBy } = {}) {
+    const room = roomNamed(roomName);
+    if (!Number.isInteger(number) || number < 1) throw new HttpError(400, 'A merge needs the number of the pull request');
+    if (typeof member !== 'string' || !member) throw new HttpError(400, 'A merge needs the member repo id');
+    const byPerson = confirmedBy === 'person' && Object.hasOwn(arguments[0], 'confirmedBy');
+    const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind: 'merge', pr: number, ...(byPerson ? { by: 'person' } : {}) };
+    const stamp = () => ({ at: now().toISOString(), ...base });
+    const refuse = (status, reason, message) => { note(room, { ...stamp(), result: 'refused', reason }); throw new HttpError(status, message); };
+    if (!Array.isArray(room.repos) || !room.repos.includes(member)) refuse(403, 'not-a-member', `That repo is not a member of room ${room.name}`);
+    const brief = briefOf(given);
+    if (!brief) refuse(400, 'brief', `A merge needs a brief with objective, context, readings, delivery and limits (text, at most ${BRIEF_MAX} characters each)`);
+    base.brief = brief;
+    if (!byPerson) refuse(403, 'needs-person', "A merge needs the person's confirmation");
+    if (typeof mergePr !== 'function') refuse(503, 'no-merger', 'Merging is not available here');
+    const repo = repoOf(member);
+    return dispatch(room, stamp, () => mergePr(repo, number));
   }
 
   function setPaused(roomName, paused) {
@@ -183,7 +210,7 @@ function createRoomOrders({ dir, send, rooms = () => loadConfig().rooms || [], r
     return { room: room.name, paused: isPaused(room), cap, today: sentToday(room, lines), entries: lines.filter((l) => l.room === room.name).slice(-ENTRIES) };
   }
 
-  return { order, setPaused, state };
+  return { order, merge, setPaused, state };
 }
 
 module.exports = { createRoomOrders, DAILY_CAP, KINDS, BRIEF_FIELDS };
