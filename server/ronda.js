@@ -67,7 +67,7 @@ function parsePrs(stdout) {
 }
 
 async function readMember(m, sesiones, git, gh) {
-  const out = { nombre: m.nombre, carril: m.carril, ruta: m.ruta, sesiones, rama: null, limpio: null, prs: [], siguiente: null, problemas: [] };
+  const out = { nombre: m.nombre, carril: m.carril, ruta: m.ruta, sesiones, rama: null, base: null, limpio: null, prs: [], siguiente: null, problemas: [] };
   const head = await git(m.ruta, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => null);
   if (!head || head.code !== 0) {
     out.problemas.push('no-repo');
@@ -82,6 +82,7 @@ async function readMember(m, sesiones, git, gh) {
   if (status && status.code === 0) out.limpio = status.stdout.trim() === '';
   else out.problemas.push('no-status');
   const base = lib.parseBaseBranch(sym && sym.code === 0 ? sym.stdout : '');
+  out.base = clip(base);
   const show = await git(m.ruta, ['show', `origin/${base}:docs/ROADMAP.md`]).catch(() => null);
   const next = show && show.code === 0 ? lib.parseRoadmap(show.stdout).next : undefined;
   if (next === undefined) out.problemas.push('no-roadmap');

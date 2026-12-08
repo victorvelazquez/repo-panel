@@ -332,7 +332,10 @@ The panel keeps the log of each room of `config.json` in `bitacora/<room>/`, nex
 node scripts/sala-bitacora.js --sala <room> leer [--todo]
 echo '{"tipo":"aviso","origen":"presencia","presencia":"presente","texto":"back"}' | node scripts/sala-bitacora.js --sala <room> evento
 BITACORA_ESTADO=<folder> node scripts/sala-bitacora.js pendientes
+node scripts/sala-bitacora.js --dir <room folder> presencia
 ```
+
+`--dir` (RP287c) takes the room name from `sala.json` in that folder and uses the same `bitacora/<room>/` next to `config.json`, also for a room that is not in `config.json`: it is where `sala.js orden` and `fusionar` log their orders. Without a usable `sala.json` it exits 2 with `no_sala` or `bad_sala`; it cannot be given with `--sala`.
 
 Commands: `registrar <role> <sessionId> [name]`, `sesion <role>`, `evento` (the JSON event on stdin), `leer [--todo]` (after the read mark), `marcar`, `pendientes`, `presencia` (prints `<presence> <minutes>`) and `arranque` (the handover for a new session). `BITACORA_ESTADO` points at any log folder, such as the one `bitacora.mjs` writes in upen-ceo. Exit 0 done, 2 refused or wrong usage, with the reason on stderr.
 
@@ -354,7 +357,7 @@ The round of a room, without a model and with the panel off. The members come fr
 node scripts/sala.js ronda [--dir <room folder>] [--json]
 ```
 
-For each member it prints its live sessions in the feed (state and open question), its branch and whether the tree has changes, its open pull requests with their CI (`success`, `failed`, `pending` or `none`) and the next row of its roadmap on `origin/<base>`. It only reads: no fetch, nothing sent, nothing written. A member that cannot be read keeps its place with `problemas` (`no-repo`, `no-status`, `no-roadmap`, `gh-failed`). PR titles and roadmap cells are redacted. Exit 0 done; 2 for a wrong usage (usage on stderr) or no usable `sala.json` (one JSON line `{ ok: false, error: { code, message } }`).
+For each member it prints its live sessions in the feed (state and open question), its branch, its base branch (`base`, RP287c) and whether the tree has changes, its open pull requests with their CI (`success`, `failed`, `pending` or `none`) and the next row of its roadmap on `origin/<base>`. It only reads: no fetch, nothing sent, nothing written. A member that cannot be read keeps its place with `problemas` (`no-repo`, `no-status`, `no-roadmap`, `gh-failed`). PR titles and roadmap cells are redacted. Exit 0 done; 2 for a wrong usage (usage on stderr) or no usable `sala.json` (one JSON line `{ ok: false, error: { code, message } }`).
 
 ### Room order and merge (RP287b)
 
@@ -364,6 +367,15 @@ node scripts/sala.js fusionar <member> <PR number> --brief <file> [--dir <room f
 ```
 
 With the panel off, `orden` sends a member of `sala.json` `/flow-next` (with the unit `<ID>` when given), `/flow-base` or `/flow-ship`, and `fusionar` merges one of its pull requests. Both go through the exit of the room's orders (RP221 and RP221b): the brief file holds the five fields, the classes of what a room may order on its own apply, and the pause, the daily cap of 20 and the logs are the panel's own, next to `config.json` (`REPO_PANEL_CONFIG` picks it), with the name of the room in `sala.json`. A merge counts as one order and is logged with kind `merge` and its `pr`. An order reaches the only live session of the member in the feed (none or several: `failed`, 409); a merge goes through the panel's merge, so a pull request that is not ready (draft, failing or running checks, conflicts) is not merged. `orden ship`, `orden next <ID>` and every `fusionar` need the person: the CLI asks them to type the member, the ID or the PR number in an interactive terminal. Without a terminal (an agent running the CLI) or with a wrong answer, the order is refused as `needs-person` and logged. Prints one JSON line, `{ ok: true, data }` or `{ ok: false, error: { status, message } }`. Exit 0 done; 1 refused or failed; 2 for a wrong usage or no usable `sala.json`.
+
+### Room skills (RP287c)
+
+Two generic skills run a room from any Gentle Shell session, with the panel off; nothing of a project lives in them (members, lanes and paths come from `sala.json`, decisions from the room log):
+
+- **`/sala-operar`** orders, watches and keeps the log: it registers as the room's `operativa`, does the round, watches it with a `monitor` that wakes it only when the round changes, sends `orden <member> next` and `orden <member> base`, and writes in the log every decision, block and failure. What needs the person (`ship`, `next <ID>`, a merge) goes to the log with the exact command for the person to run in their terminal.
+- **`/sala-planear`** talks with the person: it registers as the room's `planeamiento`, brings the log, the open decisions and the state of each member, writes the person's presence and answers in the log and tells the operating session through `sala-mensaje.js`. It never orders, merges or watches.
+
+Both live in `skills/` and call `scripts/sala.js`, `scripts/sala-bitacora.js` and `scripts/sala-mensaje.js` of this folder. The repo is a Pi package (`pi.skills` in `package.json`): add it to the `packages` of Gentle Shell's `settings.json` as `{ "source": "<path of repo-panel>" }` and open the session in the room folder.
 
 ## Responsiveness
 

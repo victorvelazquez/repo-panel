@@ -4,6 +4,9 @@
   "description": "Local single-page dashboard for uncommitted changes, open PRs and CI status across many git repos",
   "private": true,
   "license": "MIT",
+  "keywords": [
+    "pi-package"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -11,5 +14,10 @@
     "start": "node server.js",
     "open": "node server.js --open",
     "test": "node scripts/run-tests.js"
+  },
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
   }
 }
