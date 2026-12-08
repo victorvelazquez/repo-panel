@@ -313,10 +313,20 @@
   };
   // RP220: the Projects tab (id `members`) of the column of a room: one block per member (a project), a line between one block and the next, with what the page already knows: the state of its session (the live one wins,
   // as in the card of the list), how long ago it moved and its PR with its CI. Read-only. `c.members` is what V.roomMembers answers and `c.now` the clock of the page. Total.
+  // RP286b: the last heartbeat and summary of the room, on top of its Projects tab. `l` is what V.latidoOf answers (null: nothing is shown). The texts come from the server's log: escaped.
+  const latidoHtml = (l) => {
+    if (!l || typeof l !== 'object') return '';
+    const box = (inner) => `<section class="lt-box" aria-label="Room heartbeat">${inner}</section>`;
+    if (l.state === 'loading') return box('<p class="rs-sub" role="status">Reading the last heartbeat…</p>');
+    if (l.state === 'failed') return box('<p class="rs-sub" role="status">Could not read the last heartbeat</p>');
+    if (l.state !== 'ok') return box('<p class="rs-sub" role="status">No heartbeat yet: the server writes one every 30 minutes</p>');
+    const part = (title, e, late) => `<div class="lt-part"><div class="lt-head"><b>${title}</b><span class="rs-when">${esc(e.when)}</span>${late ? '<span class="lt-late" title="More than 45 minutes old">late</span>' : ''}</div><div class="lt-tx">${esc(e.texto)}</div></div>`;
+    return box(`${l.latido ? part('Heartbeat', l.latido, l.latido.late === true) : '<p class="rs-sub">No heartbeat yet</p>'}${l.resumen ? part('Summary', l.resumen, false) : ''}`);
+  };
   const membersView = (c) => {
     const x = c && typeof c === 'object' ? c : {};
     const list = (Array.isArray(x.members) ? x.members : []).filter((m) => m && typeof m === 'object' && !Array.isArray(m) && typeof m.id === 'string');
-    if (!list.length) return '<p class="rs-sub" role="status">No projects yet. Assign repos to this room from the ⋯ menu of a card.</p>';
+    if (!list.length) return `${latidoHtml(x.latido)}<p class="rs-sub" role="status">No projects yet. Assign repos to this room from the ⋯ menu of a card.</p>`;
     const block = (m) => {
       const name = `<b class="mb-name" title="${esc(m.name)}">${esc(m.name)}</b>`;
       if (m.known === false) return `<div class="mb-row" data-id="${esc(m.id)}"><div class="mb-l1">${name}</div><div class="mb-l2 rs-sub">not in the panel</div></div>`;
@@ -327,7 +337,7 @@
       const what = typeof m.what === 'string' && m.what.trim() ? `<div class="mb-l3 rs-sub rs-commit" title="${esc(m.what.trim())}">${esc(m.what.trim())}</div>` : '';
       return `<div class="mb-row" data-id="${esc(m.id)}"><div class="mb-l1">${name}${state}${end}</div><div class="mb-l2 rs-sub"><span class="rs-when">${esc(relativeTime(m.at, x.now))}</span>${prs || '<span class="rs-sub">no open PR</span>'}</div>${what}</div>`;
     };
-    return `<div class="mb-list" role="list">${list.map(block).join('')}</div>`;
+    return `${latidoHtml(x.latido)}<div class="mb-list" role="list">${list.map(block).join('')}</div>`;
   };
   const columnView = (ctx) => {
     const c = ctx && typeof ctx === 'object' ? ctx : {};

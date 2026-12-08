@@ -576,6 +576,12 @@ body.tab-summary #viewbar { display: none; }
 .mb-list { display: grid; }
 .mb-row { display: grid; gap: 4px; min-width: 0; padding: 10px 4px; }
 .mb-row + .mb-row { border-top: 1px solid var(--line); }
+/* RP286b: the last heartbeat and summary of a room, on top of its Projects tab */
+.lt-box { display: grid; gap: 8px; margin: 4px 4px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.lt-part { display: grid; gap: 2px; min-width: 0; }
+.lt-head { display: flex; align-items: baseline; gap: 8px; }
+.lt-late { font-size: 0.8em; padding: 0 6px; border-radius: 6px; border: 1px solid currentColor; opacity: 0.8; }
+.lt-tx { overflow-wrap: anywhere; font-size: 0.92em; opacity: 0.85; }
 .mb-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .mb-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* RP228: how the last task of a free member ended: a small pill with an icon and a word, tone green, red or gray like the .ss-* chips */
