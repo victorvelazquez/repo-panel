@@ -205,6 +205,30 @@
     for (const d of data) if (!have.has(d.name)) out.push({ ...d });
     return out;
   }
+  // RP286b: what the Projects tab of a room shows of its last heartbeat and summary. `entry` is what the page read of GET /api/room/latido
+  // ({ state: 'loading' | 'loaded' | 'failed', data: { latido, resumen } }); the log writes the host's local hour without a zone, so `offsetMinutes`
+  // (east of UTC, the page's own by default) turns it into a moment. A heartbeat more than 45 minutes old is late (the server writes one every 30). Total.
+  const LATIDO_LATE_MIN = 45;
+  function latidoOf(entry, now, offsetMinutes = -new Date(now).getTimezoneOffset()) {
+    const st = isObject(entry) ? entry.state : null;
+    if (st !== 'loaded' && st !== 'failed') return { state: 'loading', latido: null, resumen: null };
+    if (st === 'failed') return { state: 'failed', latido: null, resumen: null };
+    const data = isObject(entry.data) ? entry.data : {};
+    const local = new Date(now + offsetMinutes * 60e3).toISOString().slice(0, 10);
+    const ev = (e) => {
+      if (!isObject(e) || typeof e.texto !== 'string' || !e.texto.trim() || typeof e.hora !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.hora)) return null;
+      const at = Date.parse(`${e.hora.slice(0, 19)}Z`) - offsetMinutes * 60e3;
+      return { texto: e.texto.trim(), when: e.hora.slice(0, 10) === local ? e.hora.slice(11, 16) : `${e.hora.slice(0, 10)} ${e.hora.slice(11, 16)}`, at };
+    };
+    const l = ev(data.latido);
+    const r = ev(data.resumen);
+    if (!l && !r) return { state: 'none', latido: null, resumen: null };
+    return {
+      state: 'ok',
+      latido: l ? { texto: l.texto, when: l.when, late: Number.isFinite(l.at) && now - l.at > LATIDO_LATE_MIN * 60e3 } : null,
+      resumen: r ? { texto: r.texto, when: r.when } : null,
+    };
+  }
   // RP220: what the Projects tab of a room shows for each member id, in the order of the room, from what the page already has: `repos` (id and name), `rows` (the rows of the summary) and the
   // getters `prsFor(id)` and `liveFor(id)` (a getter that throws is no data). A member that is not a repo of the panel stays in the list with `known: false`. Total.
   function roomMembers(room, d) {
@@ -1309,5 +1333,5 @@
     const rows = Math.max(1, Math.round((sc - pd) / ln));
     return { height: Math.min(Math.max(sc, one), cap), scrolls: sc - cap > 1, rows, expandable: rows > 4 };
   };
-  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, columnTabOf, mergeRooms };
+  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, latidoOf, columnTabOf, mergeRooms };
 }));

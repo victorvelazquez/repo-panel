@@ -230,6 +230,23 @@ const chatTick = () => { if (S.chat.id && (!S.chat.tab || S.chat.tab === 'chat')
 // RP91: the opening is identified by the S.chat OBJECT (openChat and closeChat replace it), not by `seq`: loadChat bumps `seq` on every read and, with the tasks in the column, the chat keeps
 // being read while the roadmap is on its way.
 // RP149: it is also read again when the Tasks tab is entered and by the refresh button (`force`); a read already on its way is the one that answers, and a failed read keeps the last good list.
+// RP286b: the last heartbeat and summary of the room open in the chat (GET /api/room/latido), read on opening its Projects tab and again when the read is
+// more than 5 minutes old (the server writes one every 30). Kept in the opening (S.chat), so another opening reads it again.
+const LATIDO_REREAD_MS = 5 * 60e3;
+function loadLatido(room) {
+  const chat = S.chat;
+  if (!room || typeof room.name !== 'string' || chat.latidoReading) return;
+  if (chat.latido && Date.now() - (chat.latidoAt || 0) < LATIDO_REREAD_MS) return;
+  const keep = chat.latido && chat.latido.state === 'loaded' ? chat.latido : null; // a reread keeps showing the last one meanwhile
+  chat.latido = keep || { state: 'loading' };
+  chat.latidoAt = Date.now();
+  chat.latidoReading = (async () => {
+    try { chat.latido = { state: 'loaded', data: await api(`/api/room/latido?room=${encodeURIComponent(room.name)}`) }; } catch { if (!keep) chat.latido = { state: 'failed' }; }
+    chat.latidoReading = null;
+    if (S.chat === chat) draw();
+  })();
+}
+
 function loadTasks(opts = {}) {
   const chat = S.chat;
   const { id } = chat;
@@ -540,9 +557,10 @@ function drawChat() {
   // RP128: the column is tabs (Changes, Tasks). The open one belongs to the opening (S.chat.colTab, Changes by default), the closed folders too (S.chat.colFold); with no column nothing is painted.
   const phone = narrowOn(); // RP196: under 760 px Notes is a tab of the column and a file or a diff opens as its detail screen
   const colTab = V ? V.columnTabOf(S.chat.colTab, { room: !!room, phone }) : 'changes'; // RP220
+  if (column && room && colTab === 'members') loadLatido(room); // RP286b
   const detail = column && phone ? (S.chat.detail === 'diff' && S.chat.dfile ? 'diff' : S.chat.detail === 'file' && S.chat.ffile ? 'file' : '') : '';
   const detailHtml = () => R.columnDetail({ title: detail === 'diff' ? S.chat.dfile : S.chat.ffile, html: detail === 'diff' ? R.changesView(S.changes[S.chat.id] || null, { selected: S.chat.dfile, only: true, split: !!S.prefs.split, loading: !!S.chat.changesLoading, failed: !!S.chat.changesFailed }) : R.fileView(S.fileData[S.chat.id] || null, { selected: S.chat.ffile, fileLoading: !!S.chat.fileLoading, fileFailed: S.chat.fileFailed || '', mdSource: !!S.prefs.mdSource }) });
-  paint($('#colBody'), detail ? detailHtml() : !column ? '' : R.columnView({ notes: phone, back: narrowOn(), name: nameOf(S.chat.id), tab: colTab, room: !!room, members: room ? V.roomMembers(room, { repos: allRepos(), rows: S.summary && Array.isArray(S.summary.rows) ? S.summary.rows : [], prsFor: summaryPrs, liveFor: summaryLive }) : null, now: Date.now(), fold: S.chat.colFold, git: columnGit(S.chat.id, facts), files: facts && !facts.error && Array.isArray(facts.files) ? facts.files : null, failed: !!(facts && facts.error), selected: S.chat.dfile || '', tree: colTab === 'files' ? S.files[S.chat.id] || null : null, changed: colTab === 'files' ? changedOf(S.chat.id) : null, fselected: S.chat.ffile || '', fopen: S.filesOpen[S.chat.id] || {}, filesFailed: !!S.chat.filesFailed, tasksHtml: colTab === 'tasks' ? R.tasksView(S.tasks[S.chat.id] || null, { compact: true, open: S.tasksFold, more: S.tasksMore, readAt: S.chat.tasksAt, now: Date.now(), refreshing: !!S.chat.tasksRefreshing, refreshFailed: !!S.chat.tasksRefreshFailed, loading: !!S.chat.tasksLoading, failed: !!S.chat.tasksFailed }) : '' }));
+  paint($('#colBody'), detail ? detailHtml() : !column ? '' : R.columnView({ notes: phone, back: narrowOn(), name: nameOf(S.chat.id), tab: colTab, room: !!room, members: room ? V.roomMembers(room, { repos: allRepos(), rows: S.summary && Array.isArray(S.summary.rows) ? S.summary.rows : [], prsFor: summaryPrs, liveFor: summaryLive }) : null, latido: room ? V.latidoOf(S.chat.latido, Date.now()) : null, now: Date.now(), fold: S.chat.colFold, git: columnGit(S.chat.id, facts), files: facts && !facts.error && Array.isArray(facts.files) ? facts.files : null, failed: !!(facts && facts.error), selected: S.chat.dfile || '', tree: colTab === 'files' ? S.files[S.chat.id] || null : null, changed: colTab === 'files' ? changedOf(S.chat.id) : null, fselected: S.chat.ffile || '', fopen: S.filesOpen[S.chat.id] || {}, filesFailed: !!S.chat.filesFailed, tasksHtml: colTab === 'tasks' ? R.tasksView(S.tasks[S.chat.id] || null, { compact: true, open: S.tasksFold, more: S.tasksMore, readAt: S.chat.tasksAt, now: Date.now(), refreshing: !!S.chat.tasksRefreshing, refreshFailed: !!S.chat.tasksRefreshFailed, loading: !!S.chat.tasksLoading, failed: !!S.chat.tasksFailed }) : '' }));
   // What the person touched in the column keeps the focus across the repaint: a tab by its id, a folder or a fold by its button.
   const want = S.chat.colFocus;
   if (want) {
