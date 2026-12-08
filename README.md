@@ -340,6 +340,22 @@ Commands: `registrar <role> <sessionId> [name]`, `sesion <role>`, `evento` (the 
 
 The server writes the heartbeat (latido) and the hourly summary (resumen) of every room with members in its log, without a model, in the format of upen-ceo's `latido.mjs` and `vigia.mjs resumen` (`server/latido.js`). Every 30 minutes it appends one `{ "tipo": "estado", "origen": "latido", "carril": "todos" }` event with each member's session state (`carriles`), its open pull requests (`prs`: number and title, redacted; `null` when not read), the `fusion` events of the log since the previous heartbeat (`fusiones`, `fusionesDesde`; the last 24 hours without one), the free RAM of the panel's machine (`ramLibreGB`, `ramBaja` below 3 GB) and the roadmap progress of each member (`avance`: done rows over the total, and `nuevasHechas` since the previous heartbeat). Every hour it appends one `{ "tipo": "resumen" }` event with the sessions, the open pull requests and the usage windows, only when that changed since the last summary (its `huella` is kept in the event). Both cadences are read from the log, so restarting the panel writes nothing new and a missed interval is not made up. It only reads what the panel already has (the Summary rows and the cached pull requests); a source that fails leaves its field as missing data. `GET /api/room/latido?room=<name>` (token required) answers `{ latido, resumen }`, the last of each or `null`; an unknown room is 404. The Projects tab of a room shows both on top, with their local hour; a heartbeat more than 45 minutes old is marked late.
 
+### Room round (RP287a)
+
+The round of a room, without a model and with the panel off. The members come from `sala.json` in the room folder:
+
+```json
+{ "nombre": "erp", "miembros": [{ "nombre": "api", "ruta": "../api", "carril": "backend" }] }
+```
+
+`nombre` is optional (the folder name otherwise); each member needs a unique `nombre` and a `ruta` (a relative one is resolved against the room folder); `carril` is optional. A missing file is `no_sala`; a broken or invalid one is `bad_sala`, with the field that is wrong.
+
+```sh
+node scripts/sala.js ronda [--dir <room folder>] [--json]
+```
+
+For each member it prints its live sessions in the feed (state and open question), its branch and whether the tree has changes, its open pull requests with their CI (`success`, `failed`, `pending` or `none`) and the next row of its roadmap on `origin/<base>`. It only reads: no fetch, nothing sent, nothing written. A member that cannot be read keeps its place with `problemas` (`no-repo`, `no-status`, `no-roadmap`, `gh-failed`). PR titles and roadmap cells are redacted. Exit 0 done; 2 for a wrong usage (usage on stderr) or no usable `sala.json` (one JSON line `{ ok: false, error: { code, message } }`).
+
 ## Responsiveness
 
 - **Interactive lane.** What the person does is served first: every POST (except the read-only `POST /api/queue` and `POST /api/conformity`) and any GET sent with `x-priority: user` (the page sends it when a card's chat is opened). Such a request may use up to 2 child processes over the cap and goes before waiting automatic refresh work. The periodic refresh stays in the background lane.
