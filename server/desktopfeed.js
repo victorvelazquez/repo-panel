@@ -189,10 +189,11 @@ function readFeed({ roots = feedRoots(), repos = [], hosted = [], alive = isAliv
 // RP257b: the session `sessionId` of `repo` as a target of an action, or null when it is not live, not of that repo or hosted.
 // The inbox is looked for under the agent dir the snapshot was READ from, never the one it claims (identity.agentDir).
 // `question` keeps the raw option labels: the consent check must see them before any cleaning.
-function findSession({ roots = feedRoots(), repo, sessionId, hosted = [], alive = isAlive } = {}) {
+// RP301: `repos` (default [repo]) are every repo the caller knows; a snapshot whose deepest repo is another one is never `repo`'s.
+function findSession({ roots = feedRoots(), repo, repos = [repo], sessionId, hosted = [], alive = isAlive } = {}) {
   if (!repo || typeof sessionId !== 'string' || !sessionId) return null;
-  for (const { root, name, snap } of liveSnapshots({ roots, repos: [repo], hosted, alive, text: clip, warnings: [] })) {
-    if (snap.identity.sessionId !== sessionId) continue;
+  for (const { root, name, snap, repo: owner } of liveSnapshots({ roots, repos, hosted, alive, text: clip, warnings: [] })) {
+    if (owner.id !== repo.id || snap.identity.sessionId !== sessionId) continue;
     const q = snap.pendingQuestion;
     const mode = snap.permission && typeof snap.permission.mode === 'string' ? snap.permission.mode : null;
     return {
