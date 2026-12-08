@@ -54,11 +54,14 @@ function createSalaOrders({ sala, dir = configDir(), git = realGit, gh = realGh,
     if (!r || r.code !== 0) return { error: 'gh failed' };
     try { const list = JSON.parse(r.stdout); return Array.isArray(list) ? { prs: list } : { error: 'gh answered no list' }; } catch { return { error: 'gh answered no JSON' }; }
   };
-  // The fixed command of the order, to the only live session of the member in the feed.
+  // The fixed command of the order, to the only live session of the member in the feed. RP301: the feed reads every member, as
+  // server/ronda.js does, so a session in a nested member's folder belongs to the deepest member and never reaches the outer one;
+  // the target is looked up with every member too, so a session id repeated in a nested member's folder is never taken for this one.
   const send = async (repo, key, { unit } = {}) => {
-    const live = readFeed({ ...feedOpts, repos: [repo] }).sessions[repo.id] || [];
+    const repos = [...byName.values()];
+    const live = readFeed({ ...feedOpts, repos }).sessions[repo.id] || [];
     if (live.length !== 1) throw new HttpError(409, live.length ? 'The member has several live sessions in the feed' : 'The member has no live session in the feed');
-    const target = findSession({ ...feedOpts, repo, sessionId: live[0].id });
+    const target = findSession({ ...feedOpts, repo, repos, sessionId: live[0].id });
     if (!target) throw new HttpError(409, 'The member has no live session in the feed');
     const res = await feedSend(target, `${lib.PI_COMMANDS[key]}${unit !== undefined ? ` ${unit}` : ''}`);
     if (!res || !res.ok) throw new HttpError(502, `The session of the member did not take the order (${res && res.error ? res.error.code : 'no answer'})`);
