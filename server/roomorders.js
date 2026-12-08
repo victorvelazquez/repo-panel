@@ -1,8 +1,8 @@
 'use strict';
 // RP221: the one exit of a room's orders. Every order a room gives a member goes through order(), in front of piSend: the kind is one of a closed list,
-// the repo must be a member of that room, a paused room sends nothing and a room sends at most `cap` orders a day. Every order goes to an append-only
-// log (room-orders.jsonl, next to config.json) BEFORE it is sent, with its outcome after; the log keeps the kind, never the command text. The daily
-// count is read from that log, so a restart does not reset it. The pause lives in room-orders.json; a file that cannot be read counts as paused.
+// the repo must be a member of that room, a paused room sends nothing and a member gets at most `cap` orders an hour (RP300). Every order goes to
+// an append-only log (room-orders.jsonl, next to config.json) BEFORE it is sent, with its outcome after; the log keeps the kind, never the command
+// text. The count is read from that log, so a restart does not reset it. The pause lives in room-orders.json; a file that cannot be read counts as paused.
 // The policy lives here, in code, never in the text of the room.
 // RP221b: what a room may order on its own (A9, A17 of odd/tasks/salas.md). A next order goes only to a free member (on its base branch, clean
 // tree, no open pull request) and only the person picks its unit; a base order goes only to a member with no open pull request; a ship order
@@ -13,13 +13,17 @@
 // RP287b: merging a member's pull request goes through this exit too (merge()): always with the person's confirmation (A17), the member, the
 // brief, the pause, the cap (a merge counts as one order) and both logs, with kind 'merge' and the PR number. `merge(repo, number)` is injected;
 // without it every merge is refused. A merge is never an order kind.
+// RP300: the cap is per member and per hour (a member in a loop never spends the places of another). A room of config.json may set its own `cap`,
+// a positive integer up to CAP_MAX; anything else falls back to the default, so a bad value never opens the gate.
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError } = require('./errors.js');
 const { loadConfig, findRepo } = require('./config.js');
 const { createBitacora, roomLogDir } = require('./bitacora.js');
 
-const DAILY_CAP = 20;
+const HOURLY_CAP = 20;
+const CAP_MAX = 120;
+const HOUR = 60 * 60 * 1000;
 const ENTRIES = 100;
 // The kinds a room may order and the fixed command each one sends; nothing else reaches a member.
 const KINDS = Object.freeze({ next: 'flow-next', ship: 'flow-ship', base: 'flow-base' });
@@ -27,7 +31,6 @@ const KINDS = Object.freeze({ next: 'flow-next', ship: 'flow-ship', base: 'flow-
 const BRIEF_FIELDS = Object.freeze(['objective', 'context', 'readings', 'delivery', 'limits']);
 const BRIEF_MAX = 500;
 
-const localDay = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
 // A copy of the brief, or null unless it is a plain object of exactly the five own fields, each a non-blank text of at most BRIEF_MAX characters.
 // Each field is read once, so a getter cannot pass the check with one value and be logged with another; one that throws is a refusal.
@@ -52,7 +55,7 @@ function outOfClass(kind, { unit, byPerson, tree, prs }) {
 
 // `send(repo, key, extra)` is piSend bound to the server's host; `rooms` and `repoOf` read config.json (injectable for tests).
 // `tree(repo)` -> { current, base, dirty } and `prs(repo)` -> { prs } read the member; without them every order is refused (fails closed).
-function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = DAILY_CAP }) {
+function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = HOURLY_CAP }) {
   const logFile = path.join(dir, 'room-orders.jsonl');
   const pauseFile = path.join(dir, 'room-orders.json');
   let seq = 0;
@@ -89,9 +92,17 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
     try { text = fs.readFileSync(logFile, 'utf8'); } catch { return []; }
     return text.split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
   };
-  const sentToday = (room, lines = readLog()) => {
-    const today = localDay(now());
-    return lines.filter((l) => l.room === room.name && l.result === 'sending' && localDay(new Date(l.at)) === today).length;
+  const capOf = (room) => (Number.isInteger(room.cap) && room.cap >= 1 && room.cap <= CAP_MAX ? room.cap : cap);
+  // The orders each member of the room got in the last hour. A line with a time that cannot be read, or one from the future, counts (fails closed).
+  const lastHour = (room, lines = readLog()) => {
+    const since = now().getTime() - HOUR;
+    const counts = {};
+    for (const l of lines) {
+      if (l.room !== room.name || l.result !== 'sending' || typeof l.member !== 'string') continue;
+      const t = Date.parse(l.at);
+      if (Number.isNaN(t) || t > since) counts[l.member] = (counts[l.member] || 0) + 1;
+    }
+    return counts;
   };
   // Throws when the line cannot be written: an order that is not in the log is never sent.
   const append = (entry) => {
@@ -140,20 +151,21 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
       note(room, { ...stamp(), result: 'refused', reason: refusal[1] });
       throw new HttpError(refusal[0], refusal[2]);
     }
-    return dispatch(room, stamp, () => send(repo, KINDS[kind], unit !== undefined ? { unit } : {}));
+    return dispatch(room, member, stamp, () => send(repo, KINDS[kind], unit !== undefined ? { unit } : {}));
   }
 
   // The pause, the cap, the 'sending' line, the action and its outcome line, shared by order() and merge().
-  async function dispatch(room, stamp, run) {
+  async function dispatch(room, member, stamp, run) {
     if (isPaused(room)) {
       note(room, { ...stamp(), result: 'refused', reason: 'paused' });
       throw new HttpError(409, `Orders of room ${room.name} are paused`);
     }
     // From the last await (the member's state) to here everything is synchronous, so the pause, the count and the 'sending' line that takes the
     // place run in one tick: two orders at once cannot both take the last place. Keep it that way: an await between them opens that window.
-    if (sentToday(room) >= cap) {
+    const limit = capOf(room);
+    if ((lastHour(room)[member] || 0) >= limit) {
       note(room, { ...stamp(), result: 'refused', reason: 'cap' });
-      throw new HttpError(429, `Room ${room.name} reached its cap of ${cap} orders today`);
+      throw new HttpError(429, `Member ${member} of room ${room.name} reached its cap of ${limit} orders an hour`);
     }
     const sending = { ...stamp(), result: 'sending' };
     try { toRoomLog(room, sending); } catch {
@@ -188,7 +200,7 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
     if (!byPerson) refuse(403, 'needs-person', "A merge needs the person's confirmation");
     if (typeof mergePr !== 'function') refuse(503, 'no-merger', 'Merging is not available here');
     const repo = repoOf(member);
-    return dispatch(room, stamp, () => mergePr(repo, number));
+    return dispatch(room, member, stamp, () => mergePr(repo, number));
   }
 
   function setPaused(roomName, paused) {
@@ -207,10 +219,10 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
   function state(roomName) {
     const room = roomNamed(roomName);
     const lines = readLog();
-    return { room: room.name, paused: isPaused(room), cap, today: sentToday(room, lines), entries: lines.filter((l) => l.room === room.name).slice(-ENTRIES) };
+    return { room: room.name, paused: isPaused(room), cap: capOf(room), lastHour: lastHour(room, lines), entries: lines.filter((l) => l.room === room.name).slice(-ENTRIES) };
   }
 
   return { order, merge, setPaused, state };
 }
 
-module.exports = { createRoomOrders, DAILY_CAP, KINDS, BRIEF_FIELDS };
+module.exports = { createRoomOrders, HOURLY_CAP, CAP_MAX, KINDS, BRIEF_FIELDS };

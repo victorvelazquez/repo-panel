@@ -1,6 +1,6 @@
 'use strict';
 // RP287b: the room's orders and merges from the command line, with the panel off. The room and its members come from sala.json (RP287a);
-// every order and merge goes through the one exit of RP221 and RP221b (server/roomorders.js), whose pause, daily cap and logs live next to
+// every order and merge goes through the one exit of RP221 and RP221b (server/roomorders.js), whose pause, cap and logs live next to
 // config.json (REPO_PANEL_CONFIG picks it), so the panel and the CLI share them. The member's state is read with git and gh, an order reaches
 // the only live session of the member through the Gentle Shell feed (send_prompt) and a merge goes through the panel's own mergePr.
 // The person's confirmation (ship, next with a unit, every merge) is the person typing the expected text in an interactive terminal: a CLI run
@@ -10,6 +10,7 @@ const path = require('node:path');
 const lib = require('../lib.js');
 const { HttpError } = require('./errors.js');
 const { createRoomOrders } = require('./roomorders.js');
+const { loadConfig } = require('./config.js');
 const { git: realGit, gh: realGh } = require('./exec.js');
 const { readFeed, findSession, feedRoots } = require('./desktopfeed.js');
 const { sendPrompt } = require('./desktopaction.js');
@@ -19,6 +20,12 @@ const UNIT_RE = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 
 // The folder of config.json, as the server computes it.
 const configDir = () => (process.env.REPO_PANEL_CONFIG ? path.dirname(process.env.REPO_PANEL_CONFIG) : ROOT);
+
+// RP300: the cap of the config.json room with the name of the sala, or undefined; the exit point decides if it is usable.
+const configCap = (name) => {
+  const room = (loadConfig().rooms || []).find((r) => r.name.toLowerCase() === String(name).toLowerCase());
+  return room ? room.cap : undefined;
+};
 
 const defaultMerge = (repo, number) => require('./github.js').mergePr(repo, number, 'squash', true);
 
@@ -60,7 +67,7 @@ function createSalaOrders({ sala, dir = configDir(), git = realGit, gh = realGh,
 
   const exit = createRoomOrders({
     dir, send, merge, tree, prs, ...(now ? { now } : {}),
-    rooms: () => [{ name: sala.nombre, repos: [...byName.keys()] }],
+    rooms: () => { const cap = configCap(sala.nombre); return [{ name: sala.nombre, repos: [...byName.keys()], ...(cap !== undefined ? { cap } : {}) }]; },
     repoOf: (name) => byName.get(name),
   });
 

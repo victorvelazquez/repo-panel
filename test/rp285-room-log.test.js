@@ -148,7 +148,7 @@ test('a room order, its refusals and the pause are read in the room log, with th
   assert.doesNotMatch(fs.readFileSync(orderLog(dir), 'utf8'), /objective|flow-next/);
 });
 
-test('fails closed: an order that cannot be written to the room log is never sent and takes no place of the daily cap', async () => {
+test('fails closed: an order that cannot be written to the room log is never sent and takes no place of the cap', async () => {
   const dir = freshDir();
   fs.mkdirSync(path.join(dir, 'bitacora'));
   fs.writeFileSync(path.join(dir, 'bitacora', 'upen'), 'a file where the folder should be');
@@ -156,7 +156,7 @@ test('fails closed: an order that cannot be written to the room log is never sen
   const orders = createRoomOrders({ ...OPEN, dir, send: async (repo, key) => { calls.push(key); return { sent: true }; }, now: clock('2026-12-05T13:00:00Z') });
   await assert.rejects(orders.order({ room: 'Upen', member: MEMBER, kind: 'base', brief: BRIEF }), (e) => e.status === 500 && /room log/.test(e.message));
   assert.deepEqual(calls, []);
-  assert.equal(orders.state('Upen').today, 0);
+  assert.deepEqual(orders.state('Upen').lastHour, {});
   assert.deepEqual(lines(path.join(dir, 'room-orders.jsonl')).map((l) => [l.result, l.reason]), [['refused', 'bitacora']]);
 });
 

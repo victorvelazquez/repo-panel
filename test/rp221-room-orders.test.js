@@ -1,6 +1,6 @@
 'use strict';
 // RP221: every order of a room reaches a member's session through one exit (server/roomorders.js), in front of piSend. A paused room sends
-// nothing, a room sends at most its daily cap, and every order goes to an append-only log that survives a restart: what the room ordered,
+// nothing, a member gets at most its cap of orders an hour (RP300), and every order goes to an append-only log that survives a restart: what the room ordered,
 // to whom and what happened. The log records the kind of order (next, ship, base), never the command text.
 
 const test = require('node:test');
@@ -28,7 +28,7 @@ fs.writeFileSync(process.env.REPO_PANEL_CONFIG, JSON.stringify({
   rooms: [{ name: 'Upen', path: roomDir, repos: [MEMBER] }],
 }));
 
-const { createRoomOrders, DAILY_CAP } = require('../server/roomorders.js');
+const { createRoomOrders, HOURLY_CAP } = require('../server/roomorders.js');
 const { createServer } = require('../server/http.js');
 
 let dirs = 0;
@@ -98,20 +98,20 @@ test('abuse: a pause file that cannot be read counts as paused', async () => {
   assert.equal(s.calls.length, 0);
 });
 
-test('abuse: past the daily cap the room sends nothing, a restart does not reset it, and the next day it sends again', async () => {
+test('abuse: past its hourly cap the member gets nothing, a restart does not reset it, and an hour later it gets orders again', async () => {
   const dir = freshDir();
   const s = sender();
-  const day1 = at('2026-12-05T09:00:00');
-  const orders = createRoomOrders({ ...OPEN, dir, send: s.send, now: day1, cap: 2 });
+  const nine = at('2026-12-05T09:00:00');
+  const orders = createRoomOrders({ ...OPEN, dir, send: s.send, now: nine, cap: 2 });
   await orders.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' });
   await orders.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' });
-  const restarted = createRoomOrders({ ...OPEN, dir, send: s.send, now: day1, cap: 2 });
-  await assert.rejects(restarted.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' }), { status: 429, message: 'Room Upen reached its cap of 2 orders today' });
+  const restarted = createRoomOrders({ ...OPEN, dir, send: s.send, now: nine, cap: 2 });
+  await assert.rejects(restarted.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' }), { status: 429, message: `Member ${MEMBER} of room Upen reached its cap of 2 orders an hour` });
   assert.equal(s.calls.length, 2);
   assert.equal(logLines(dir).at(-1).reason, 'cap');
-  assert.deepEqual(restarted.state('Upen').today, 2);
-  const day2 = createRoomOrders({ ...OPEN, dir, send: s.send, now: at('2026-12-06T09:00:00'), cap: 2 });
-  await day2.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' });
+  assert.deepEqual(restarted.state('Upen').lastHour, { [MEMBER]: 2 });
+  const ten = createRoomOrders({ ...OPEN, dir, send: s.send, now: at('2026-12-05T10:00:00'), cap: 2 });
+  await ten.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' });
   assert.equal(s.calls.length, 3);
 });
 
@@ -159,12 +159,12 @@ test('abuse: when the log cannot be written the order is not sent', async () => 
   assert.equal(s.calls.length, 0);
 });
 
-test('the daily cap is 20 by default', () => {
-  assert.equal(DAILY_CAP, 20);
+test('the hourly cap is 20 by default', () => {
+  assert.equal(HOURLY_CAP, 20);
   assert.equal(createRoomOrders({ ...OPEN, dir: freshDir(), send: async () => ({}) }).state('Upen').cap, 20);
 });
 
-// The HTTP routes: read the pause, cap, today's count and log of a room, and switch its pause. There is no route that sends a room order.
+// The HTTP routes: read the pause, cap, last hour's count per member and log of a room, and switch its pause. There is no route that sends a room order.
 test('GET /api/room/orders and POST /api/room/pause', async (t) => {
   const dir = freshDir();
   const s = sender();
@@ -191,7 +191,7 @@ test('GET /api/room/orders and POST /api/room/pause', async (t) => {
   let res = await call('GET', '/api/room/orders?room=upen');
   assert.equal(res.status, 200);
   let body = res.json();
-  assert.deepEqual([body.room, body.paused, body.cap, body.today], ['Upen', false, 20, 1]);
+  assert.deepEqual([body.room, body.paused, body.cap, body.lastHour], ['Upen', false, 20, { [MEMBER]: 1 }]);
   assert.deepEqual(body.entries.map((e) => e.result), ['sending', 'sent']);
   res = await call('POST', '/api/room/pause', { room: 'Upen', paused: true });
   assert.equal(res.status, 200);
