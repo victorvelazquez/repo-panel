@@ -94,13 +94,14 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
   };
   const capOf = (room) => (Number.isInteger(room.cap) && room.cap >= 1 && room.cap <= CAP_MAX ? room.cap : cap);
   // The orders each member of the room got in the last hour. A line with a time that cannot be read, or one from the future, counts (fails closed).
+  // A Map, not an object: a member named like an Object.prototype key (constructor, __proto__) is counted like any other.
   const lastHour = (room, lines = readLog()) => {
     const since = now().getTime() - HOUR;
-    const counts = {};
+    const counts = new Map();
     for (const l of lines) {
       if (l.room !== room.name || l.result !== 'sending' || typeof l.member !== 'string') continue;
       const t = Date.parse(l.at);
-      if (Number.isNaN(t) || t > since) counts[l.member] = (counts[l.member] || 0) + 1;
+      if (Number.isNaN(t) || t > since) counts.set(l.member, (counts.get(l.member) || 0) + 1);
     }
     return counts;
   };
@@ -163,7 +164,7 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
     // From the last await (the member's state) to here everything is synchronous, so the pause, the count and the 'sending' line that takes the
     // place run in one tick: two orders at once cannot both take the last place. Keep it that way: an await between them opens that window.
     const limit = capOf(room);
-    if ((lastHour(room)[member] || 0) >= limit) {
+    if ((lastHour(room).get(member) || 0) >= limit) {
       note(room, { ...stamp(), result: 'refused', reason: 'cap' });
       throw new HttpError(429, `Member ${member} of room ${room.name} reached its cap of ${limit} orders an hour`);
     }
@@ -219,7 +220,7 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
   function state(roomName) {
     const room = roomNamed(roomName);
     const lines = readLog();
-    return { room: room.name, paused: isPaused(room), cap: capOf(room), lastHour: lastHour(room, lines), entries: lines.filter((l) => l.room === room.name).slice(-ENTRIES) };
+    return { room: room.name, paused: isPaused(room), cap: capOf(room), lastHour: Object.fromEntries(lastHour(room, lines)), entries: lines.filter((l) => l.room === room.name).slice(-ENTRIES) };
   }
 
   return { order, merge, setPaused, state };

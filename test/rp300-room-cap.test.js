@@ -119,3 +119,20 @@ test('the CLI takes the cap of the config.json room with the name of its sala.js
   await cli.fusionar({ member: 'web', number: 3, brief: { ...BRIEF }, confirmedBy: 'person' });
   assert.deepEqual(merged, [['api', 1], ['web', 3]]);
 });
+
+test('abuse: a member named like an Object.prototype key is capped like any other', async () => {
+  for (const m of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+    const dir = fresh();
+    const sent = [];
+    const orders = createRoomOrders({
+      ...OPEN, dir, now: () => new Date('2026-12-08T10:00:00Z'), rooms: () => [{ name: 'Erp', repos: [m, 'web'], cap: 2 }],
+      repoOf: (id) => ({ id, path: `/r/${id}` }), send: async (repo) => { sent.push(repo.id); return { sent: true }; },
+    });
+    await base(orders, m);
+    await base(orders, m);
+    await assert.rejects(base(orders, m), { status: 429 }, `member ${m}`);
+    assert.equal(sent.length, 2, `member ${m}`);
+    assert.equal(orders.state('Erp').lastHour[m], 2, `member ${m}`);
+    assert.equal(JSON.parse(JSON.stringify(orders.state('Erp').lastHour))[m], 2, `member ${m} in the HTTP body`);
+  }
+});
