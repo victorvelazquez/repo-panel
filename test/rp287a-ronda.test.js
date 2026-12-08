@@ -102,6 +102,7 @@ test('ronda reports each member: session and question, branch, clean tree, open 
   assert.equal(m.sesiones[0].state, 'needs-you');
   assert.equal(m.sesiones[0].question.text, '¿Sigo?');
   assert.equal(m.rama, 'feat/a2');
+  assert.equal(m.base, 'main', 'RP287c: the base branch, so a skill can tell whether the member is on it');
   assert.equal(m.limpio, false);
   assert.deepEqual(m.siguiente, { id: 'A2', entrega: 'Segunda cosa' });
   assert.equal(m.prs.length, 1);
@@ -121,6 +122,7 @@ test('a member that is not a repo is reported with its problem and does not hide
   assert.deepEqual(res.miembros.map((m) => m.nombre), ['bad', 'good']);
   assert.deepEqual(res.miembros[0].problemas, ['no-repo']);
   assert.equal(res.miembros[0].rama, null);
+  assert.equal(res.miembros[0].base, null);
   assert.ok(!b.calls.some((c) => c[0] === 'gh'), 'no gh call for a folder that is not a repo');
   assert.equal(res.miembros[1].rama, 'feat/a2');
   assert.equal(res.miembros[1].limpio, true);
