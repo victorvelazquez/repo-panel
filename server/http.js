@@ -10,7 +10,7 @@ const { HttpError } = require('./errors.js');
 const { firstLine, withContext, withPriority, singleFlight, stats, git, gh } = require('./exec.js');
 const { createPerf } = require('./perf.js');
 const { fetchRepo } = require('./fetcher.js');
-const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot, holdOf } = require('./config.js');
+const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot, effectiveAutopilot, holdOf } = require('./config.js');
 const { resolveRuntime, handshake } = require('./piruntime.js');
 const { localState, diffText } = require('./local.js');
 const { listFiles, readFile, readImage } = require('./files.js');
@@ -42,7 +42,7 @@ const remote = require('./remote.js');
 const push = require('./push.js');
 const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
-const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision } = require('./autopilot.js'); // RP296, RP297a, RP297b
+const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision, setRoomModeChecked, reportForRoom } = require('./autopilot.js'); // RP296, RP297a, RP297b, RP298a
 const { createRoomOrders } = require('./roomorders.js'); // RP221
 const { createRoomReport } = require('./roomreport.js'); // RP229
 const { createRoomWake } = require('./roomwake.js'); // RP223
@@ -248,7 +248,8 @@ const routes = {
   'POST /api/merge': (q, b, d) => mergeAndMark(d, findRepo(b.id), Number(b.number), b.method, !!b.deleteBranch),
   // RP296: the autopilot of every configured repo (mode, hold and where its run is), and the mode of one repo; sending the mode again clears a pause.
   // RP296f: `hold` is what the autopilot holds (public/ until the person writes a list) and `holdChosen` whether they did.
-  'GET /api/autopilot': (q, b, d) => ({ repos: Object.fromEntries(loadConfig().groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); const a = r.autopilot || cleanAutopilot(); return [id, { ...a, hold: holdOf(a), holdChosen: Array.isArray(a.hold), ...d.autopilot.status(id) }]; })) }),
+  // RP298a: `mode` is the one the repo runs with; while its room has a mode set it is the room's, and `room` names it.
+  'GET /api/autopilot': (q, b, d) => { const cfg = loadConfig(); return { repos: Object.fromEntries(cfg.groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); const a = effectiveAutopilot(r, id, cfg.rooms); return [id, { ...a, hold: holdOf(a), holdChosen: Array.isArray(a.hold), ...d.autopilot.status(id) }]; })) }; },
   // RP296f: what one repo needs before its autopilot turns on ({ ready, missing, results, summary }).
   // RP297a: the report of the last automatic period of one repo, and «confirm» of a provisional decision (only marks it as seen in the log).
   'GET /api/autopilot/report': (q) => reportFor(q.id),
@@ -304,6 +305,14 @@ const routes = {
   'POST /api/room/pause': (q, b, d) => d.roomOrders.setPaused(b.room, b.paused),
   // RP286: the last heartbeat and hourly summary the server wrote in a room's log.
   'GET /api/room/latido': (q, b, d) => d.latido.last(q.room),
+  // RP298a: the autopilot of a whole room (refused with 409 when a member does not meet its requirements; off always works; null stops the room
+  // driving its members, who run with their own mode again) and its joined report.
+  'POST /api/room/autopilot': async (q, b, d) => {
+    const saved = await setRoomModeChecked(b && b.room, b && b.mode, d.autopilotReady);
+    for (const id of saved.members) d.autopilot.reset(id);
+    return saved;
+  },
+  'GET /api/room/autopilot/report': (q) => reportForRoom(q.room),
   // RP229: /informe in a room's chat: the state of its members, as data, to the room's own session; never to a member.
   'POST /api/room/report': (q, b, d) => d.roomReport.report(b.room),
   // RP179: Web Push. The key is the PUBLIC one; the private key stays in push.json. A device is only a push-service endpoint (see server/push.js).
@@ -440,7 +449,8 @@ function createServer(port, deps = {}) {
   if (!deps.autopilot) {
     deps.autopilot = createAutopilot({
       ready: (repo) => deps.autopilotReady(repo),
-      repos: () => loadConfig().groups.flatMap((g) => g.repos).filter((r) => r.autopilot && r.autopilot.mode !== 'off').map((r) => ({ ...r, id: lib.repoId(r.path), name: path.basename(r.path) })),
+      // RP298a: each repo with the mode it runs with (its room's while the room has one set).
+      repos: () => { const cfg = loadConfig(); return cfg.groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); return { ...r, id, name: path.basename(r.path), autopilot: effectiveAutopilot(r, id, cfg.rooms) }; }).filter((r) => r.autopilot.mode !== 'off'); },
       host: deps.rpcHost,
       send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),
       tree: treeOf,

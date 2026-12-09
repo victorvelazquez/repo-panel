@@ -26,6 +26,15 @@ function cleanAutopilot(v) {
   }
   return out;
 }
+// RP298a: the autopilot a repo runs with. While its room has a mode set, the room's mode wins over the repo's own (and a value that is not a
+// mode is off: a typo never turns it on); `room` names it. A repo in no room, or in a room without a mode, keeps its own. The hold list stays the repo's.
+function effectiveAutopilot(repo, id, rooms) {
+  const own = cleanAutopilot(repo && repo.autopilot);
+  const room = (rooms || []).find((r) => r && Array.isArray(r.repos) && r.repos.includes(id) && Object.hasOwn(r, 'autopilot'));
+  if (!room) return own;
+  return { ...own, mode: AUTOPILOT_MODES.includes(room.autopilot) ? room.autopilot : 'off', room: room.name };
+}
+
 // The paths the autopilot holds for a repo: its chosen list, or `public/` when there is none.
 const holdOf = (a) => (a && Array.isArray(a.hold) ? a.hold : [...DEFAULT_HOLD]);
 // The hold entries the panel cannot use (POST /api/autopilot refuses them instead of dropping them).
@@ -93,7 +102,8 @@ function cleanRooms(list) {
     const repos = cleanIds(Array.isArray(r.repos) ? r.repos : []).filter((id) => !members.has(id));
     for (const id of repos) members.add(id);
     // RP300: the cap of the room's orders is kept as typed, so a save never erases it; server/roomorders.js decides if it is usable.
-    rooms.push({ name, path: r.path, repos, ...(r.cap !== undefined ? { cap: r.cap } : {}) });
+    // RP298a: the room's autopilot mode is kept as typed too; effectiveAutopilot reads a value that is not a mode as off.
+    rooms.push({ name, path: r.path, repos, ...(r.cap !== undefined ? { cap: r.cap } : {}), ...(r.autopilot !== undefined ? { autopilot: r.autopilot } : {}) });
   });
   return { rooms, issues, invalid };
 }
@@ -227,4 +237,4 @@ function repoByPath(p) {
   return null;
 }
 
-module.exports = { loadConfig, saveConfig, findRepo, cleanAutopilot, holdOf, badHold, AUTOPILOT_MODES, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };
+module.exports = { loadConfig, saveConfig, findRepo, cleanAutopilot, effectiveAutopilot, holdOf, badHold, AUTOPILOT_MODES, roomOf, roomByPath, repoByPath, roomIssues, PI_RUNTIMES, PERMISSION_MODES, nameProblem, pathProblem, ROOM_NAME_MAX, ROOMS_NOT_LIST };

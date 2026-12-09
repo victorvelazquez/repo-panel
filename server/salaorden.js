@@ -21,11 +21,16 @@ const UNIT_RE = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 // The folder of config.json, as the server computes it.
 const configDir = () => (process.env.REPO_PANEL_CONFIG ? path.dirname(process.env.REPO_PANEL_CONFIG) : ROOT);
 
-// RP300: the cap of the config.json room with the name of the sala, or undefined; the exit point decides if it is usable.
-const configCap = (name) => {
-  const room = (loadConfig().rooms || []).find((r) => r.name.toLowerCase() === String(name).toLowerCase());
-  return room ? room.cap : undefined;
-};
+// RP300: the cap of the config.json room with the name of the sala; RP298a: and its autopilot mode. Each only when written; the exit point decides if it is usable.
+// The mode goes only when every member of the sala is a member of that room (fail closed: a sala.json named like a room never borrows its mode).
+function salaRoom(sala) {
+  const room = (loadConfig().rooms || []).find((r) => r.name.toLowerCase() === String(sala.nombre).toLowerCase());
+  const extra = {};
+  if (room && room.cap !== undefined) extra.cap = room.cap;
+  const inRoom = room && Array.isArray(room.repos) && sala.miembros.every((m) => room.repos.includes(lib.repoId(m.ruta)));
+  if (inRoom && Object.hasOwn(room, 'autopilot')) extra.autopilot = room.autopilot;
+  return { name: sala.nombre, repos: [...new Set(sala.miembros.map((m) => m.nombre))], ...extra };
+}
 
 const defaultMerge = (repo, number) => require('./github.js').mergePr(repo, number, 'squash', true);
 
@@ -70,7 +75,7 @@ function createSalaOrders({ sala, dir = configDir(), git = realGit, gh = realGh,
 
   const exit = createRoomOrders({
     dir, send, merge, tree, prs, ...(now ? { now } : {}),
-    rooms: () => { const cap = configCap(sala.nombre); return [{ name: sala.nombre, repos: [...byName.keys()], ...(cap !== undefined ? { cap } : {}) }]; },
+    rooms: () => [salaRoom(sala)],
     repoOf: (name) => byName.get(name),
   });
 
@@ -84,4 +89,4 @@ function createSalaOrders({ sala, dir = configDir(), git = realGit, gh = realGh,
   return { orden, fusionar };
 }
 
-module.exports = { createSalaOrders, personConfirms, configDir };
+module.exports = { createSalaOrders, personConfirms, configDir, salaRoom };

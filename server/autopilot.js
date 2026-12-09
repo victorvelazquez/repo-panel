@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const lib = require('../lib.js');
 const { HttpError } = require('./errors.js');
-const { loadConfig, saveConfig, cleanAutopilot, holdOf, badHold, AUTOPILOT_MODES } = require('./config.js');
+const { loadConfig, saveConfig, cleanAutopilot, effectiveAutopilot, holdOf, badHold, AUTOPILOT_MODES, roomIssues, ROOMS_NOT_LIST } = require('./config.js');
 const { redactText } = require('./redact.js');
 
 const INTERVAL_MS = 5000;
@@ -74,8 +74,11 @@ function setMode(id, mode, hold) {
 
 // RP296f: POST /api/autopilot. Turning the autopilot on asks `ready(repo)` -> { ready, missing } first and refuses with 409 a repo that does not
 // meet its requirements, or whose requirements cannot be read; turning it off never asks.
+// RP298a: a repo that follows its room's mode refuses its own with 409 and nothing changes (saving it would do nothing while the room drives).
 async function setModeChecked(id, mode, hold, ready) {
-  const { repo } = modeTarget(id, mode, hold);
+  const { cfg, repo } = modeTarget(id, mode, hold);
+  const room = effectiveAutopilot(repo, id, cfg.rooms).room;
+  if (room !== undefined) throw new HttpError(409, `This repo follows the autopilot of room ${room}: change the room's mode`);
   if (mode !== 'off') {
     const target = { ...repo, id, autopilot: { ...(repo.autopilot || {}), ...(hold !== undefined ? { hold } : {}) } };
     const r = await Promise.resolve().then(() => ready(target)).catch(() => null);
@@ -109,6 +112,56 @@ function reportFor(id) {
   knownRepo(id);
   return lib.autopilotReport(readLog(), id);
 }
+const roomIn = (cfg, name) => {
+  if (roomIssues(cfg).includes(ROOMS_NOT_LIST)) throw new HttpError(409, 'rooms in config.json is not a list: fix it by hand first');
+  const room = (cfg.rooms || []).find((r) => r.name.toLowerCase() === String(name).trim().toLowerCase());
+  if (!room) throw new HttpError(404, 'Unknown room');
+  return room;
+};
+
+// RP298a: POST /api/room/autopilot, the mode of a whole room, which its members run with while it is set (config.js effectiveAutopilot).
+// Turning it on asks `ready` of every member with that mode first and refuses with 409, changing nothing, when one does not meet the
+// requirements or they cannot be read; off never asks. Each member gets its own `mode` entry in the log, so its report of RP297a keeps working.
+// A null mode removes the room's field without asking: the room stops driving and each member's entry carries its own mode again.
+async function setRoomModeChecked(name, mode, ready) {
+  if (mode !== null && !AUTOPILOT_MODES.includes(mode)) throw new HttpError(400, `mode must be one of ${AUTOPILOT_MODES.join(', ')}`);
+  const first = roomIn(loadConfig(), name);
+  if (mode !== null && mode !== 'off') {
+    const repos = new Map(loadConfig().groups.flatMap((g) => g.repos).map((r) => [lib.repoId(r.path), r]));
+    const failed = [];
+    for (const id of first.repos) {
+      const repo = repos.get(id);
+      const r = repo ? await Promise.resolve().then(() => ready({ ...repo, id, autopilot: { ...cleanAutopilot(repo.autopilot), mode } })).catch(() => null) : null;
+      if (!r || r.ready !== true) failed.push(`${repo ? path.basename(repo.path) : id} (${r && Array.isArray(r.missing) && r.missing.length ? r.missing.join(', ') : 'they could not be read'})`);
+    }
+    if (failed.length) throw new HttpError(409, `These members do not meet the autopilot requirements: ${failed.join('; ')}`);
+  }
+  // Read again after the checks, so an edit made while they ran is not overwritten.
+  const cfg = loadConfig();
+  const room = roomIn(cfg, name);
+  if (mode === null) delete room.autopilot;
+  else room.autopilot = mode;
+  saveConfig(cfg);
+  const at = new Date().toISOString();
+  const own = new Map(cfg.groups.flatMap((g) => g.repos).map((r) => [lib.repoId(r.path), cleanAutopilot(r.autopilot).mode]));
+  for (const id of room.repos) appendLog({ at, repo: id, event: 'mode', mode: mode === null ? own.get(id) || 'off' : mode, room: room.name });
+  return { room: room.name, mode, members: [...room.repos] };
+}
+
+// RP298a: GET /api/room/autopilot/report, the reports of RP297a of every member of a room joined: each entry names its member, and the lists
+// whose entries have an hour are sorted by it (the others keep the order of the members).
+function reportForRoom(name) {
+  const room = roomIn(loadConfig(), name);
+  const entries = readLog();
+  const reports = room.repos.map((id) => [id, lib.autopilotReport(entries, id)]);
+  const out = { room: room.name, members: reports.map(([repo, r]) => ({ repo, period: r.period })) };
+  for (const key of ['taken', 'prs', 'provisional', 'parked', 'stops', 'errors', 'usage']) {
+    const all = reports.flatMap(([repo, r]) => r[key].map((x) => (typeof x === 'object' && x ? { repo, ...x } : { repo, unit: x })));
+    out[key] = all.every((x) => typeof x.at === 'string') ? all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : all;
+  }
+  return out;
+}
+
 // RP297a: POST /api/autopilot/seen. «Confirm» only marks a provisional decision of that repo as seen in the log: nothing goes to any session.
 function markSeen(id, requestId) {
   if (typeof requestId !== 'string' || !requestId) throw new HttpError(400, 'requestId must be a string');
@@ -381,4 +434,4 @@ function createAutopilot(deps) {
   };
 }
 
-module.exports = { createAutopilot, reportFor, markSeen, revertDecision, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
+module.exports = { createAutopilot, reportFor, reportForRoom, setRoomModeChecked, markSeen, revertDecision, pickUnit, isHighRisk, touchesHold, reversibleChoice, usageHold, setMode, setModeChecked, holdOf, INTERVAL_MS, AUTO_ANSWER_MS, USAGE_HOLD };
