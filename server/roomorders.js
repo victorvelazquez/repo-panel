@@ -17,6 +17,10 @@
 // without it every merge is refused. A merge is never an order kind.
 // RP300: the cap is per member and per hour (a member in a loop never spends the places of another). A room of config.json may set its own `cap`,
 // a positive integer up to CAP_MAX; anything else falls back to the default, so a bad value never opens the gate.
+// RP248: with `open(repo)` (server/roomsession.js) an order first makes sure the member has a live, idle session, starting it when it has none.
+// It runs after the 'sending' line, so the pause and the cap keep their synchronous window; a session it started is logged as 'opened', the
+// pause is read again before the order goes out (a room paused while its member was starting sends nothing), and an open that fails is the
+// order's 'failed' line. Without `open` (the CLI of RP287b, which delivers through the feed) nothing is started, as before. Merges never open.
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError } = require('./errors.js');
@@ -57,7 +61,7 @@ function outOfClass(kind, { unit, byPerson, roomAuto, tree, prs }) {
 
 // `send(repo, key, extra)` is piSend bound to the server's host; `rooms` and `repoOf` read config.json (injectable for tests).
 // `tree(repo)` -> { current, base, dirty } and `prs(repo)` -> { prs } read the member; without them every order is refused (fails closed).
-function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = HOURLY_CAP }) {
+function createRoomOrders({ dir, send, open = null, merge: mergePr = null, rooms = () => loadConfig().rooms || [], repoOf = findRepo, tree = null, prs = null, now = () => new Date(), cap = HOURLY_CAP }) {
   const logFile = path.join(dir, 'room-orders.jsonl');
   const pauseFile = path.join(dir, 'room-orders.json');
   let seq = 0;
@@ -156,7 +160,14 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
       note(room, { ...stamp(), result: 'refused', reason: refusal[1] });
       throw new HttpError(refusal[0], refusal[2]);
     }
-    return dispatch(room, member, stamp, () => send(repo, KINDS[kind], unit !== undefined ? { unit } : {}));
+    return dispatch(room, member, stamp, async () => {
+      if (typeof open === 'function') {
+        const { opened } = await open(repo);
+        if (opened) { try { note(room, { ...stamp(), result: 'opened' }); } catch { /* the session is open; only its line is missing */ } }
+        if (isPaused(room)) throw new HttpError(409, `Orders of room ${room.name} are paused`);
+      }
+      return send(repo, KINDS[kind], unit !== undefined ? { unit } : {});
+    });
   }
 
   // The pause, the cap, the 'sending' line, the action and its outcome line, shared by order() and merge().
