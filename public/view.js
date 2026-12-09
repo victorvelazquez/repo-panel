@@ -560,12 +560,16 @@
     if (!pr || typeof pr !== 'object' || Array.isArray(pr) || typeof pr.ready !== 'boolean') return { enabled: false, label: word, title: hint(String(c.noPr || 'No open pull request for this branch')) };
     if (!pick) return { enabled: false, label: word, title: 'This repo allows no merge method: change it on GitHub, in the settings of the repo.' };
     const hold = c.hold ? String(c.hold) : '';
+    const merged = !!c.held || c.busy === 'done'; // P1: the card says so too, not only the button
     return {
       enabled: pr.ready === true && !c.busy && !c.held && !hold,
-      label: c.held || c.busy === 'done' ? 'Merged ✓' : c.busy ? 'Merging…' : word,
+      merged,
+      label: merged ? 'Merged ✓' : c.busy === 'checking' ? 'Checking merge…' : c.busy ? 'Merging…' : word,
       title: hold || hint(pr.ready ? `Merge into ${pr.base}` : pr.blockedReason || 'Not ready to merge'),
     };
   }
+  // P1: may a failed merge have happened on GitHub anyway? Only a refusal of the server (4xx) is sure; no answer (timeout, network) or a 5xx is not, so the page checks the list of PRs first.
+  const mergeErrorUnsure = (status) => !(Number.isInteger(status) && status >= 400 && status < 500);
   // RP151: should the Tasks tab of the column read the roadmap again by itself? Only when a whole minute has gone since the last try, the repo is open, the column is ON SCREEN with its Tasks tab, the page is visible,
   // no read is on its way (that one answers) and, on a phone, the Repo screen is the one showing. `at` is the time of the last TRY (a failed one counts, so a server that fails is not hammered). Total.
   const TASKS_REFRESH_MS = 60000;
@@ -1333,5 +1337,5 @@
     const rows = Math.max(1, Math.round((sc - pd) / ln));
     return { height: Math.min(Math.max(sc, one), cap), scrolls: sc - cap > 1, rows, expandable: rows > 4 };
   };
-  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, latidoOf, columnTabOf, mergeRooms };
+  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, mergeErrorUnsure, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, latidoOf, columnTabOf, mergeRooms };
 }));

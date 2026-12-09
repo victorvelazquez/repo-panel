@@ -253,7 +253,7 @@ test('B1a: precondition: the Merge button is enabled on the board and in the Sum
   assert.doesNotMatch(sumRow(page), /disabled/);
 });
 
-test('B1b: after a good merge, while GitHub still lists the PR, Merge stays disabled and says merged/in progress for 90 s; then it is released', async () => {
+test('B1b: after a good merge, while GitHub still lists the PR, Merge stays disabled and says merged/in progress; P1: the hold has no time limit any more', async () => {
   const { page } = await mergePage({ prs: () => reply(prsOf([openPr(7)])) });
   page.run(MERGE_CLICK);
   await page.tick(); // the merge and the whole refresh have answered; the fake /api/prs still lists #7
@@ -273,8 +273,8 @@ test('B1b: after a good merge, while GitHub still lists the PR, Merge stays disa
   assert.match(sumRow(page), /disabled/);
   page.advance(2 * 1000); // 91 s
   redraw(page);
-  assert.doesNotMatch(board(page), /disabled/, '91 s: released');
-  assert.doesNotMatch(sumRow(page), /disabled/, '91 s: released (Summary)');
+  assert.match(board(page), /disabled/, '91 s: still held, GitHub still lists the PR');
+  assert.match(sumRow(page), /disabled/, '91 s: still held (Summary)');
 });
 
 test('B1c: the hold is released as soon as a refresh no longer lists the PR', async () => {
@@ -294,10 +294,10 @@ test('B1c: the hold is released as soon as a refresh no longer lists the PR', as
   assert.doesNotMatch(board(page), /disabled/, 'released after the PR was seen gone');
 });
 
-test('B1d: a failed merge releases the button at once (even with the refresh still pending) and shows the error toast', async () => {
+test('B1d: a merge the server refuses (4xx) releases the button at once (even with the refresh still pending) and shows the error toast; P1: a 5xx waits for the refresh (test/p1-merge-result.test.js)', async () => {
   const hang = gate();
   const state = { prs: () => hang.promise };
-  const page = loadPage({ answers: { ...mergeAnswers(state), '/api/merge': () => fail(500, { error: 'Merge failed: conflicts' }) } });
+  const page = loadPage({ answers: { ...mergeAnswers(state), '/api/merge': () => fail(409, { error: 'Merge failed: conflicts' }) } });
   const S = seed(page, [MERGE_ROW(), card({ id: 'xyz', name: 'other' })]);
   S.prs.abc = prsOf([openPr(7)]);
   page.run(MERGE_CLICK);

@@ -54,7 +54,7 @@ test('m1: the Merge button is enabled ONLY for a ready PR with nothing in flight
 
 test('m2: the label and the title say what is happening: merged, merging, the method, the target, the reason it is off, or what is running', () => {
   const ready = CASES.ready;
-  assert.deepEqual(V.mergeButton(ready, { method: 'squash' }), { enabled: true, label: 'Merge · squash', title: 'Merge into main. Method: squash. Change it in Settings, Delivery.' });
+  assert.deepEqual(V.mergeButton(ready, { method: 'squash' }), { enabled: true, merged: false, label: 'Merge · squash', title: 'Merge into main. Method: squash. Change it in Settings, Delivery.' });
   assert.equal(V.mergeButton(ready, { method: 'rebase' }).label, 'Merge · rebase');
   assert.equal(V.mergeButton(ready, { method: 'squash', busy: true }).label, 'Merging…');
   assert.equal(V.mergeButton(ready, { method: 'squash', busy: 'done' }).label, 'Merged ✓');

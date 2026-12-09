@@ -119,13 +119,8 @@ function sessionOf(id) {
 }
 const loadPrs = (id) => track(id, pooled(() => api(`/api/prs?id=${id}`)).then((d) => { setFact('prs', id, d); stamp(id, 'prs'); wakeReady(id, d); releaseMerged(id, d); }, (e) => { setFact('prs', id, { error: e.message }); }));
 
-// A merged PR keeps its Merge button disabled (S.merged: key -> time of the merge) until GitHub no longer lists it, or MERGE_HOLD_MS.
-const MERGE_HOLD_MS = 90000;
-const mergeHeld = (id, n) => {
-  const at = S.merged[`${id}:${n}`];
-  if (at !== undefined && Date.now() - at >= MERGE_HOLD_MS) delete S.merged[`${id}:${n}`];
-  return S.merged[`${id}:${n}`] !== undefined;
-};
+// A merged PR keeps its Merge button disabled (S.merged: key -> time of the merge) until GitHub no longer lists it (P1: no time limit, a slow list of PRs never brings the button back).
+const mergeHeld = (id, n) => S.merged[`${id}:${n}`] !== undefined;
 function releaseMerged(id, d) {
   if (!Array.isArray(d && d.prs)) return;
   for (const key of Object.keys(S.merged)) if (key.startsWith(`${id}:`) && !d.prs.some((p) => `${id}:${p.number}` === key)) delete S.merged[key];
