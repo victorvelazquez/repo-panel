@@ -8,6 +8,8 @@
 // tree, no open pull request) and only the person picks its unit; a base order goes only to a member with no open pull request; a ship order
 // needs the person's confirmation (`confirmedBy: 'person'`, set only by the person's click). A member whose state cannot be read is refused.
 // Every order carries a five-field brief (objective, context, readings, delivery, limits); it goes to the log, never to the member.
+// RP298a: a room whose own `autopilot` is exactly 'auto-nowait' may send a ship order without the person (logged `by: 'autopilot'`); any other
+// value, or one inherited through the prototype, keeps the person's confirmation.
 // RP285: every line also goes to the room log (server/bitacora.js, bitacora/<room>/ next to config.json) as a tipo orden event, without the
 // brief. The 'sending' line fails closed: an order that cannot be written there is refused and never sent; the other lines are best effort.
 // RP287b: merging a member's pull request goes through this exit too (merge()): always with the person's confirmation (A17), the member, the
@@ -45,8 +47,8 @@ function briefOf(b) {
 }
 
 // The refusal of an order outside the classes of A9 and A17, or null when it is inside. `tree` is { current, base, dirty }, `prs` the open ones.
-function outOfClass(kind, { unit, byPerson, tree, prs }) {
-  if (kind === 'ship' && !byPerson) return [403, 'needs-person', "A ship order needs the person's confirmation"];
+function outOfClass(kind, { unit, byPerson, roomAuto, tree, prs }) {
+  if (kind === 'ship' && !byPerson && !roomAuto) return [403, 'needs-person', "A ship order needs the person's confirmation"];
   if (kind === 'next' && unit !== undefined && !byPerson) return [403, 'needs-person', 'Only the person can pick the unit of a next order'];
   if (kind === 'next' && (tree.current !== tree.base || tree.dirty)) return [409, 'not-free', 'The member is not free: it must be on its base branch with a clean tree'];
   if ((kind === 'next' || kind === 'base') && prs.length) return [409, 'pr-open', 'The member has an open pull request'];
@@ -129,7 +131,9 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
     if (typeof member !== 'string' || !member) throw new HttpError(400, 'A room order needs the member repo id');
     // Only the caller's own field counts: one inherited through the prototype of the arguments is not the person's click.
     const byPerson = confirmedBy === 'person' && Object.hasOwn(arguments[0], 'confirmedBy');
-    const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind, ...(unit !== undefined ? { unit } : {}), ...(byPerson ? { by: 'person' } : {}) };
+    const roomAuto = kind === 'ship' && !byPerson && Object.hasOwn(room, 'autopilot') && room.autopilot === 'auto-nowait';
+    const by = byPerson ? { by: 'person' } : roomAuto ? { by: 'autopilot' } : {};
+    const base = { id: `${Date.now().toString(36)}-${seq += 1}`, origin: 'room', room: room.name, member, kind, ...(unit !== undefined ? { unit } : {}), ...by };
     const stamp = () => ({ at: now().toISOString(), ...base });
     if (!Array.isArray(room.repos) || !room.repos.includes(member)) {
       note(room, { ...stamp(), result: 'refused', reason: 'not-a-member' });
@@ -147,7 +151,7 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
       note(room, { ...stamp(), result: 'refused', reason: 'state-unknown' });
       throw new HttpError(503, 'The state of the member could not be read');
     }
-    const refusal = outOfClass(kind, { unit, byPerson, ...seen });
+    const refusal = outOfClass(kind, { unit, byPerson, roomAuto, ...seen });
     if (refusal) {
       note(room, { ...stamp(), result: 'refused', reason: refusal[1] });
       throw new HttpError(refusal[0], refusal[2]);

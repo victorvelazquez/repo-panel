@@ -35,7 +35,9 @@ function folder(argv) {
     if (i !== -1 || !dir || dir.startsWith('--')) fail(USAGE);
     const loaded = require('../server/ronda.js').loadSala(dir);
     if (!loaded.ok) fail(`${loaded.error.code}: ${loaded.error.message}`);
-    return { dir: roomLogDir(path.join(configDir, 'bitacora'), loaded.sala.nombre), rest: argv.filter((_, j) => j !== d && j !== d + 1) };
+    // RP298a: the presence comes from the mode of the config.json room with the sala's name when it has one, as with --sala.
+    const room = (require('../server/config.js').loadConfig().rooms || []).find((r) => r.name.toLowerCase() === loaded.sala.nombre.toLowerCase());
+    return { dir: roomLogDir(path.join(configDir, 'bitacora'), loaded.sala.nombre), modo: room && Object.hasOwn(room, 'autopilot') ? room.autopilot : undefined, rest: argv.filter((_, j) => j !== d && j !== d + 1) };
   }
   if (i === -1) {
     if (!process.env.BITACORA_ESTADO) fail(`Give --sala <room> or set BITACORA_ESTADO\n${USAGE}`);
@@ -46,12 +48,13 @@ function folder(argv) {
   const { loadConfig } = require('../server/config.js');
   const room = (loadConfig().rooms || []).find((r) => r.name.toLowerCase() === name.trim().toLowerCase());
   if (!room) fail(`Unknown room: ${name}`);
-  return { dir: roomLogDir(path.join(configDir, 'bitacora'), room.name), rest: argv.filter((_, j) => j !== i && j !== i + 1) };
+  // RP298a: the presence of a config.json room comes from its autopilot mode when it has one.
+  return { dir: roomLogDir(path.join(configDir, 'bitacora'), room.name), modo: Object.hasOwn(room, 'autopilot') ? room.autopilot : undefined, rest: argv.filter((_, j) => j !== i && j !== i + 1) };
 }
 
 function main(argv) {
-  const { dir, rest: [cmd, ...args] } = folder(argv);
-  const log = createBitacora({ dir });
+  const { dir, modo, rest: [cmd, ...args] } = folder(argv);
+  const log = createBitacora({ dir, modo: () => modo });
   const jsonl = (events) => events.forEach((e) => process.stdout.write(`${JSON.stringify(e)}\n`));
   try {
     switch (cmd) {

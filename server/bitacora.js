@@ -4,12 +4,15 @@
 // local, without a zone), and sesiones.json ({ sesiones: { <role>: { id, nombre, desde } }, leidoHasta }). Only Node built-ins, so a CLI can
 // use it with the panel off. The hour is always the log's own: a caller cannot backdate an event past the read mark.
 // Presence: the last aviso with origen presencia; presente gives a 45-minute deadline, anything else (or none) is ausente with 0.
+// RP298a: when the room has an autopilot mode (`modo()` gives it), presence comes from that mode instead: auto-nowait is ausente (0) and off or
+// auto is presente (45); a value that is not a mode counts as off. The old avisos stay in the log as history.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const TIPOS = Object.freeze(['fusion', 'estado', 'decision', 'respuesta', 'bloqueo', 'falla', 'aviso', 'resumen', 'orden']);
 const ROLES = Object.freeze(['operativa', 'planeamiento']);
 const PLAZO_MIN = Object.freeze({ presente: 45, ausente: 0 });
+const MODOS = Object.freeze({ off: 'presente', auto: 'presente', 'auto-nowait': 'ausente' });
 const ARRANQUE_MAX = 25;
 
 // The folder of a room's log inside `base`: the room name made safe for a folder, never a way out of `base`.
@@ -20,7 +23,7 @@ function roomLogDir(base, name) {
 }
 
 // `offsetMinutes` is the local offset of the hour (east of UTC); by default the host's at that moment.
-function createBitacora({ dir, now = () => new Date(), offsetMinutes = null }) {
+function createBitacora({ dir, now = () => new Date(), offsetMinutes = null, modo = () => undefined }) {
   const reg = path.join(dir, 'sesiones.json');
   const rep = path.join(dir, 'reportes');
 
@@ -83,6 +86,11 @@ function createBitacora({ dir, now = () => new Date(), offsetMinutes = null }) {
   const pendientes = () => sinRespuesta(eventos());
 
   function presencia() {
+    const m = modo();
+    if (m !== undefined) {
+      const fijo = Object.hasOwn(MODOS, m) ? m : 'off';
+      return { presencia: MODOS[fijo], plazoMin: PLAZO_MIN[MODOS[fijo]], desde: null, modo: fijo };
+    }
     const p = eventos().filter((e) => e.tipo === 'aviso' && e.origen === 'presencia').at(-1);
     const estado = p && p.presencia === 'presente' ? 'presente' : 'ausente';
     return { presencia: estado, plazoMin: PLAZO_MIN[estado], desde: p ? p.hora ?? null : null };
