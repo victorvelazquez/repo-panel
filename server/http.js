@@ -396,6 +396,8 @@ function createServer(port, deps = {}) {
   async function login(req, res, rem) {
     if (limiter.locked()) return send(res, 429, { error: 'Too many attempts' });
     const body = await readBody(req);
+    // RP177b: checked again after the await, in the same tick as the evaluation, so parallel attempts and a connection opened before the lock stay bounded.
+    if (limiter.locked()) return send(res, 429, { error: 'Too many attempts' });
     if (!remote.secretOk(body && body.secret, rem.secret)) { limiter.fail(); return send(res, 401, { error: 'Wrong secret' }); }
     limiter.success();
     return send(res, 200, { ok: true }, undefined, { 'set-cookie': remote.sessionCookie(remote.signSession(rem.secret, clock()), req.headers['x-forwarded-proto'] === 'https') });

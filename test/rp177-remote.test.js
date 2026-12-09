@@ -144,6 +144,51 @@ test('five wrong secrets lock the login, even for the right one', async () => {
   });
 });
 
+// RP177b: the lock is checked again once the body is read, in the same tick as the evaluation, so parallel attempts and a connection opened before the lock are bounded.
+// Opens a remote POST /login and sends its headers only; `send()` writes the body later and `done` resolves with the response.
+const openLogin = (port, value) => {
+  const data = JSON.stringify({ secret: value });
+  let send;
+  const done = new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/login', method: 'POST', agent: false, headers: { host: HOST, 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.flushHeaders();
+    send = () => req.end(data);
+  });
+  return { send, done };
+};
+const settle = () => new Promise((r) => setTimeout(r, 200));
+
+test('a burst of parallel wrong secrets evaluates at most five of them', async () => {
+  writeConfig({ remote: { host: HOST, secret: SECRET } });
+  await withServer(async ({ port, remoteCall }) => {
+    const open = Array.from({ length: 30 }, (_, i) => openLogin(port, `bad-${i}`));
+    await settle();
+    open.forEach((o) => o.send());
+    const statuses = (await Promise.all(open.map((o) => o.done))).map((r) => r.status);
+    assert.ok(statuses.filter((s) => s === 401).length <= 5, statuses.join(','));
+    assert.equal(statuses.filter((s) => s !== 401 && s !== 429).length, 0, statuses.join(','));
+    assert.equal((await remoteCall('POST', '/login', { body: { secret: SECRET } })).status, 429);
+  });
+});
+
+test('a login opened before the lock and finished during it is refused, even with the right secret', async () => {
+  writeConfig({ remote: { host: HOST, secret: SECRET } });
+  await withServer(async ({ port, remoteCall }) => {
+    const early = openLogin(port, SECRET);
+    await settle();
+    for (let i = 0; i < 5; i++) assert.equal((await remoteCall('POST', '/login', { body: { secret: `bad-${i}` } })).status, 401);
+    assert.equal((await remoteCall('POST', '/login', { body: { secret: SECRET } })).status, 429);
+    early.send();
+    const late = await early.done;
+    assert.equal(late.status, 429);
+    assert.equal(cookieOf(late), undefined);
+  });
+});
+
 test('127.0.0.1 never needs the login, whatever the remote config says', async () => {
   writeConfig({ remote: { host: HOST, secret: SECRET } });
   await withServer(async ({ local }) => {
