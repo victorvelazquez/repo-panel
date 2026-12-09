@@ -48,6 +48,7 @@ const { createSessionOpener, feedSessionsFor } = require('./roomsession.js'); //
 const { createRoomReport } = require('./roomreport.js'); // RP229
 const { createRoomWake } = require('./roomwake.js'); // RP223
 const { createLatido } = require('./latido.js'); // RP286
+const { colaOfRoom } = require('./cola.js'); // RP256a
 const { baseBranchOf } = require('./local.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -306,6 +307,8 @@ const routes = {
   'POST /api/room/pause': (q, b, d) => d.roomOrders.setPaused(b.room, b.paused),
   // RP286: the last heartbeat and hourly summary the server wrote in a room's log.
   'GET /api/room/latido': (q, b, d) => d.latido.last(q.room),
+  // RP256a: the queue of a room (sala.json in its folder): its open tasks in waves and why the others wait. Computed on each request.
+  'GET /api/room/cola': (q) => colaOfRoom(q.room),
   // RP298a: the autopilot of a whole room (refused with 409 when a member does not meet its requirements; off always works; null stops the room
   // driving its members, who run with their own mode again) and its joined report.
   'POST /api/room/autopilot': async (q, b, d) => {

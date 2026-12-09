@@ -52,7 +52,7 @@ Lo que no pide criterio corre en código, sin modelo. El modelo se despierta sol
 | --- | --- | --- |
 | Adaptador del feed | `src/feed.js`, `contrato/feed-v1/` | RP257 |
 | Veredicto sin modelo | `src/veredicto.js` | RP249 |
-| Plan en olas y carriles | `src/plan.js`, `src/proximo.js` | RP256, P8 |
+| Plan en olas y carriles | `src/plan.js`, `src/proximo.js` | RP256a (hecha: `server/cola.js`), RP256b, P8 |
 | Pausa y registro de órdenes | `src/pausa.js`, `src/enviar.js` | RP221 |
 | Contrato fijado de Gentle Shell | `contrato/gentle-shell.json` | RP257 |
 
@@ -65,7 +65,7 @@ No se trae: el transporte por Orca, el instalador, `sala init` ni los bloques de
 ## Orden (el de la tabla y el de `siguiente`)
 
 - **A. Destrabar:** RP277, RP279, RP280, P2, RP281, RP282, RP283, F3b.
-- **B. La sala dentro del panel:** RP257, RP284, RP259, RP260, RP221, RP221b, RP285, RP244, RP229, RP223, RP286, RP287, RP248, RP256, RP247, RP249, RP250, RP251, RP225.
+- **B. La sala dentro del panel:** RP257, RP284, RP259, RP260, RP221, RP221b, RP285, RP244, RP229, RP223, RP286, RP287, RP248, RP256a, RP256b, RP247, RP249, RP250, RP251, RP225.
 - **C. Defectos de uso:** P1, P4, P3, P5, P6, P7, P8, RP289, RP290, RP291, RP292, RP276.
 - **D. Interfaz:** UI0a a UI0g, UI1a a UI1f, UI2a a UI2c, UI3a a UI3f con RP242, RP263, RP293 y RP258, UI5a, UI5c, UI5b, UI4, UI7, UI6, UI8, RP270 a RP275.
 - **E. Para después:** RP261, RP262, RP243, RP265, RP294. Postergada: RP295.
