@@ -98,6 +98,35 @@ test('abuse: a pause file that cannot be read counts as paused', async () => {
   assert.equal(s.calls.length, 0);
 });
 
+// RP221c: pausing or resuming a room over a pause file that cannot be read is refused and writes nothing, so every room stays paused.
+test('abuse: pausing or resuming one room over an unreadable pause file is refused and does not resume the others', async () => {
+  const dir = freshDir();
+  const pauseFile = path.join(dir, 'room-orders.json');
+  fs.writeFileSync(pauseFile, '{not json');
+  const s = sender();
+  const rooms = () => [{ name: 'Upen', repos: [MEMBER] }, { name: 'Other', repos: [OUTSIDER] }];
+  const orders = createRoomOrders({ ...OPEN, dir, rooms, repoOf: (id) => ({ id }), send: s.send });
+  for (const paused of [true, false]) {
+    assert.throws(() => orders.setPaused('Upen', paused), { status: 500, message: 'The pause of room orders cannot be read; fix or remove room-orders.json' });
+  }
+  assert.equal(fs.readFileSync(pauseFile, 'utf8'), '{not json');
+  await assert.rejects(orders.order({ ...BRIEFED, room: 'Other', member: OUTSIDER, kind: 'base' }), { status: 409 });
+  await assert.rejects(orders.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' }), { status: 409 });
+  assert.equal(s.calls.length, 0);
+});
+
+test('resuming one room keeps the pause of the others', async () => {
+  const s = sender();
+  const rooms = () => [{ name: 'Upen', repos: [MEMBER] }, { name: 'Other', repos: [OUTSIDER] }];
+  const orders = createRoomOrders({ ...OPEN, dir: freshDir(), rooms, repoOf: (id) => ({ id }), send: s.send });
+  orders.setPaused('Other', true);
+  orders.setPaused('Upen', true);
+  orders.setPaused('Upen', false);
+  await assert.rejects(orders.order({ ...BRIEFED, room: 'Other', member: OUTSIDER, kind: 'base' }), { status: 409 });
+  await orders.order({ ...BRIEFED, room: 'Upen', member: MEMBER, kind: 'base' });
+  assert.equal(s.calls.length, 1);
+});
+
 test('abuse: past its hourly cap the member gets nothing, a restart does not reset it, and an hour later it gets orders again', async () => {
   const dir = freshDir();
   const s = sender();

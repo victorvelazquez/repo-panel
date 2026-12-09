@@ -207,7 +207,10 @@ function createRoomOrders({ dir, send, merge: mergePr = null, rooms = () => load
   function setPaused(roomName, paused) {
     const room = roomNamed(roomName);
     if (typeof paused !== 'boolean') throw new HttpError(400, 'paused must be true or false');
-    const names = new Set(readPaused() || []);
+    // An unreadable file pauses every room: rewriting it with only this room would resume the others, so it is refused and left as is.
+    const current = readPaused();
+    if (!current) throw new HttpError(500, 'The pause of room orders cannot be read; fix or remove room-orders.json');
+    const names = new Set(current);
     if (paused) names.add(room.name.toLowerCase()); else names.delete(room.name.toLowerCase());
     try {
       fs.writeFileSync(`${pauseFile}.tmp`, `${JSON.stringify({ paused: [...names] })}\n`);
