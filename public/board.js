@@ -396,6 +396,7 @@ function prCard(r, pr, meta, running = null) {
     <a class="pr-title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">#${pr.number} ${esc(pr.title)}</a>
     <div class="branch one-line" title="${esc(pr.head + ' → ' + pr.base)}">${esc(pr.head)} → ${esc(pr.base)}</div>
     <div class="chips">
+      ${m.merged ? '<span class="chip purple" title="Merged on GitHub; it leaves the column when GitHub stops listing it">✓ merged</span>' : ''}
       ${checksChip(pr.checks)}
       ${pr.isDraft ? '<span class="chip gray">draft</span>' : ''}
       ${pr.reviewDecision === 'REVIEW_REQUIRED' ? '<span class="chip yellow">review required</span>' : ''}

@@ -11,20 +11,30 @@ async function doMerge(id, n) {
   const { method, del } = S.prefs;
   const key = `${id}:${n}`;
   S.busy[key] = true; draw();
+  let unsure = null; // P1: the error of a merge that may have happened anyway; the button waits for a fresh list of PRs
   try {
     const r = await api('/api/merge', { id, number: n, method, deleteBranch: del });
-    // Merged: S.merged keeps the button disabled until GitHub stops listing the PR (or MERGE_HOLD_MS), so it never comes back to life early.
+    // Merged: S.merged keeps the button disabled until GitHub stops listing the PR, so it never comes back to life early.
     S.merged[key] = Date.now();
     // RP172: a merge from the panel sends /flow-base by itself, only to a session that is open and free (the hold of the delivery buttons, RP159/RP163); otherwise the card keeps its button. It never starts a closed session.
     const go = V && sessionOf(id) === 'idle' && V.deliveryHold({ sending: S.sending[id], session: sessionOf(id), jobs: jobsOfRepo(id) }) === '';
     toast(`#${n} merged${r.branch === 'deleted' ? ' · branch deleted' : r.branch === 'auto' ? ' · branch auto-deleted' : ''}${r.requested ? ` · merged with ${r.method} (${r.requested} is not allowed here)` : ''} · ${go ? 'running /flow-base' : 'run /flow-base when the session is free'}`, 'ok');
     if (go) ACTIONS.pi({ dataset: { id, cmd: 'flow-base' }, disabled: false });
   } catch (e) {
-    toast(`#${n}: ${e.message}`, 'bad');
+    if (V && V.mergeErrorUnsure(e && e.status)) { unsure = e; S.busy[key] = 'checking'; } else toast(`#${n}: ${e.message}`, 'bad');
   }
-  delete S.busy[key];
+  if (!unsure) delete S.busy[key];
   draw();
-  try { await refreshRepo(id, { catchUp: true }); } finally { draw(); }
+  try { await refreshRepo(id, { catchUp: true }); } finally {
+    if (unsure) {
+      delete S.busy[key];
+      // Only a list of PRs read now proves the PR is gone: a failed read (often the same outage that lost the answer) proves nothing.
+      if (!S.prs[id] || !Array.isArray(S.prs[id].prs)) toast(`#${n}: ${unsure.message} · the pull requests could not be read: check the PR on GitHub before merging again`, 'bad');
+      else if (prOfId(id, n)) toast(`#${n}: ${unsure.message} · it is still listed as open`, 'bad');
+      else toast(`#${n} is no longer open on GitHub: it was merged or closed (the answer was lost)`, 'ok');
+    }
+    draw();
+  }
 }
 
 function persistLive() { try { localStorage.setItem('repo-panel.live', JSON.stringify(S.slive === true)); } catch { /* not persisted */ } } // RP158
