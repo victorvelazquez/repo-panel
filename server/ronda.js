@@ -1,6 +1,7 @@
 'use strict';
 // RP287a: the room's round, without a model and without sending anything. The members come from `sala.json` in the room folder
-// ({ nombre?, miembros: [{ nombre, ruta, carril? }], permisos? }; a relative `ruta` is resolved against that folder), so it works
+// ({ nombre?, miembros: [{ nombre, ruta, carril?, prefijo? }], permisos? }; a relative `ruta` is resolved against that folder; `prefijo`, RP256a,
+// names the member in a dependency of another member, as in CORE-E09), so it works
 // with the panel off. For each member it reads its live sessions in the Gentle Shell feed, its branch and whether its tree is clean,
 // its open PRs with their CI and the next row of its roadmap (on origin/<base>, as the panel reads it). It only reads: git and gh
 // run read commands, nothing is fetched and nothing is written. A member that cannot be read is reported with its problems and
@@ -17,6 +18,7 @@ const SALA_FILE = 'sala.json';
 const MAX_SALA = 256 * 1024;
 const NAME_MAX = 64;
 const TEXT_MAX = 200;
+const PREFIJO = /^[A-Z][A-Z0-9]{0,31}$/;
 const PR_FIELDS = 'number,title,headRefName,isDraft,statusCheckRollup';
 
 const clip = (s) => redactText(String(s ?? '')).replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX);
@@ -37,6 +39,7 @@ function loadSala(dir) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail('bad_sala', `${SALA_FILE} must hold an object`);
   if (!Array.isArray(data.miembros) || !data.miembros.length) return fail('bad_sala', 'miembros must be a non-empty list');
   const seen = new Set();
+  const prefijos = new Set();
   const miembros = [];
   for (const [i, m] of data.miembros.entries()) {
     const at = `miembros[${i}]`;
@@ -47,7 +50,11 @@ function loadSala(dir) {
     seen.add(nombre.toLowerCase());
     if (typeof m.ruta !== 'string' || !m.ruta.trim()) return fail('bad_sala', `${at}.ruta must be a folder`);
     if (m.carril !== undefined && m.carril !== null && typeof m.carril !== 'string') return fail('bad_sala', `${at}.carril must be text`);
-    miembros.push({ nombre, ruta: path.resolve(dir, m.ruta.trim()), carril: m.carril ? m.carril.trim() || null : null });
+    const prefijo = m.prefijo === undefined || m.prefijo === null ? null : m.prefijo;
+    if (prefijo !== null && (typeof prefijo !== 'string' || !PREFIJO.test(prefijo))) return fail('bad_sala', `${at}.prefijo must be capitals and digits, for example CORE`);
+    if (prefijo !== null && prefijos.has(prefijo)) return fail('bad_sala', `${at}.prefijo is repeated: ${prefijo}`);
+    if (prefijo !== null) prefijos.add(prefijo);
+    miembros.push({ nombre, ruta: path.resolve(dir, m.ruta.trim()), carril: m.carril ? m.carril.trim() || null : null, ...(prefijo !== null && { prefijo }) });
   }
   const nombre = typeof data.nombre === 'string' && data.nombre.trim() ? data.nombre.trim().slice(0, NAME_MAX) : path.basename(path.resolve(dir));
   return { ok: true, sala: { nombre, dir: path.resolve(dir), miembros } };
