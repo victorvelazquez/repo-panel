@@ -89,6 +89,8 @@ const roomList = () => (V ? V.mergeRooms(S.rooms, allRepos(), S.roomData.data &&
 const projectRepos = () => (V ? V.projectRepos(allRepos(), roomList()) : allRepos());
 // RP220: the room whose folder is the repo with this id (the open chat), or null.
 const roomByFolder = (id) => (V ? V.roomOfFolder(roomList(), id) : null);
+// RP298b: the entry of /api/config of the room whose chat is open (it carries the room's `autopilot`), or null.
+const apRoomOf = (id) => { const m = roomByFolder(id); return m ? S.rooms.find((c) => c && c.name === m.name) || null : null; };
 
 // Audits every project (filters do not apply). Asks the server only when the roadmap facts changed.
 function refreshConformity() {

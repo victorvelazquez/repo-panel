@@ -92,15 +92,32 @@ async function createRoom() {
 
 // The commands whose result is judged from Git: the page reads a fresh baseline of the repo before sending them.
 // RP297a: open (or refresh) the dialog with the report of the last automatic period of a repo.
-async function openApReport(id) {
+// RP298b: a room's chat opens the joined report of its members (S.apReportRoom names the room; Confirm and Revert carry the member's id).
+async function openApReport(id, room = '') {
   if (!R) return;
   S.apReportId = id;
+  S.apReportRoom = room;
   const dlg = $('#apReportDialog');
   let r;
-  try { r = await api(`/api/autopilot/report?id=${encodeURIComponent(id)}`); } catch (e) { toast(`Autopilot report: ${e.message}`, 'bad'); return; }
-  if (S.apReportId !== id) return;
-  $('#apReportBody').innerHTML = R.autopilotReportHtml(r, nameOf(id));
+  try { r = await api(room ? `/api/room/autopilot/report?room=${encodeURIComponent(room)}` : `/api/autopilot/report?id=${encodeURIComponent(id)}`); } catch (e) { toast(`Autopilot report: ${e.message}`, 'bad'); return; }
+  if (S.apReportId !== id || S.apReportRoom !== room) return;
+  $('#apReportBody').innerHTML = R.autopilotReportHtml(r, room || nameOf(id), nameOf);
   if (!dlg.open) dlg.showModal();
+}
+
+// RP298b: the mode of a whole room (null: Per member). A refusal (409: a member does not meet the requirements) is said as the server wrote it and
+// changes nothing; turning it off from on opens the joined report. The members' chips follow on the next read of /api/autopilot.
+async function setRoomAutopilot(id, room, mode) {
+  S.apBusy[id] = true; draw();
+  const before = R ? R.roomAutopilotView(room) : { on: false };
+  try {
+    const r = await api('/api/room/autopilot', { room: room.name, mode });
+    if (r && r.mode === null) delete room.autopilot; else room.autopilot = r ? r.mode : mode;
+    if (before.on && (mode === null || mode === 'off')) openApReport(id, room.name);
+    toast(`Room autopilot: ${R ? R.roomAutopilotView(room).label : mode}`, 'ok');
+    loadAutopilot();
+  } catch (e) { toast(`Room autopilot: ${e.message}`, 'bad'); }
+  delete S.apBusy[id]; draw();
 }
 
 const JUDGED_CMDS = ['flow-ship', 'flow-ship-unstage', 'flow-commit', 'flow-commit-unstage', 'flow-pr', 'flow-base', 'flow-base-stash'];
@@ -138,6 +155,8 @@ const ACTIONS = {
   'autopilot-set': async (el) => {
     const id = S.chat.id; const mode = el.dataset.mode;
     if (!id || S.apBusy[id]) return;
+    const room = apRoomOf(id);
+    if (room) { setRoomAutopilot(id, room, mode === '' ? null : mode); return; } // RP298b: in a room's chat the switch is the room's
     S.apBusy[id] = true; draw();
     const wasOn = !!S.autopilot[id] && S.autopilot[id].mode !== undefined && S.autopilot[id].mode !== 'off';
     try { const r = await api('/api/autopilot', { id, mode }); if (wasOn && mode === 'off') openApReport(id); S.autopilot[id] = { ...(r.autopilot || {}), phase: r.phase, unit: r.unit, pr: r.pr, paused: r.paused, parked: r.parked || [] }; toast(`Autopilot: ${R ? R.autopilotView(S.autopilot[id]).label : mode}`, 'ok'); } catch (e) { toast(`Autopilot: ${e.message}`, 'bad'); if (e.status === 409) loadApRequirements(id); } // RP296g: a refused mode re-reads what is missing
@@ -579,25 +598,25 @@ const ACTIONS = {
   'add-dialog': () => { $('#scanResults').innerHTML = ''; $('#addSelected').hidden = true; $('#addDialog').showModal(); },
   'close-dialog': () => $('#addDialog').close(),
   // RP297a: the report of the autopilot of the open chat's repo, and «Confirm» of one provisional decision (only marks it as seen).
-  'autopilot-report': () => { if (S.chat.id) openApReport(S.chat.id); },
+  'autopilot-report': () => { if (S.chat.id) { const room = apRoomOf(S.chat.id); openApReport(S.chat.id, room ? room.name : ''); } },
   'close-ap-report': () => $('#apReportDialog').close(),
   'autopilot-seen': async (el) => {
-    const id = S.apReportId; const requestId = el.dataset.request;
+    const id = el.dataset.id || S.apReportId; const requestId = el.dataset.request; // RP298b: a line of a room's report names its member
     if (!id || !requestId) return;
     el.disabled = true;
     try { await api('/api/autopilot/seen', { id, requestId }); } catch (e) { toast(`Confirm: ${e.message}`, 'bad'); }
-    openApReport(id);
+    openApReport(S.apReportId, S.apReportRoom);
   },
   // RP297b: «Revert to …» of one provisional decision; the server sends the correction to the session, or only logs it if the task was delivered.
   'autopilot-revert': async (el) => {
-    const id = S.apReportId; const requestId = el.dataset.request; const option = el.dataset.option;
+    const id = el.dataset.id || S.apReportId; const requestId = el.dataset.request; const option = el.dataset.option;
     if (!id || !requestId || typeof option !== 'string') return;
     el.disabled = true;
     try {
       const r = await api('/api/autopilot/revert', { id, requestId, option });
       toast(r && r.delivered ? 'Reverted in the report: the task was already delivered, nothing was sent' : 'Correction sent to the session', r && r.delivered ? '' : 'ok');
     } catch (e) { toast(`Revert: ${e.message}`, 'bad'); }
-    openApReport(id);
+    openApReport(S.apReportId, S.apReportRoom);
   },
   'add-one': async () => { const p = $('#addPath').value.trim(); if (p) { await addRepos([p]); $('#addPath').value = ''; } },
   'scan': async () => {
