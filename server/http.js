@@ -44,6 +44,7 @@ const { createQueueStore } = require('./queuestore.js'); // F3
 const { createModeLog } = require('./modelog.js'); // RP279
 const { createAutopilot, setModeChecked, reportFor, markSeen, revertDecision, setRoomModeChecked, reportForRoom } = require('./autopilot.js'); // RP296, RP297a, RP297b, RP298a
 const { createRoomOrders } = require('./roomorders.js'); // RP221
+const { createSessionOpener, feedSessionsFor } = require('./roomsession.js'); // RP248
 const { createRoomReport } = require('./roomreport.js'); // RP229
 const { createRoomWake } = require('./roomwake.js'); // RP223
 const { createLatido } = require('./latido.js'); // RP286
@@ -439,7 +440,9 @@ function createServer(port, deps = {}) {
   if (!deps.autopilotReady) deps.autopilotReady = autopilotRequirementsFor; // RP296f
   // RP221: every order of a room goes through here to piSend; its pause file and log live next to config.json.
   // RP221b: the member's tree and open pull requests decide what the room may order on its own.
-  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
+  // RP248: a member with no session gets one from this host before the order; the feed tells whether the repo already has a live session
+  // outside the panel, and a feed with any warning (a snapshot or folder that cannot be read) counts as unreadable, so nothing is started.
+  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, open: createSessionOpener({ host: deps.rpcHost, feed: (id) => feedSessionsFor(readFeedOf(deps), id) }).open, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
   // RP229: the report reads the members from the Summary and the cached PRs; the token never goes into it.
   if (!deps.roomReport) deps.roomReport = createRoomReport({ host: deps.rpcHost, lock: deps.lock, scrub, rows: async () => (await summaryFor(deps)).rows, prsOf: (id) => { const c = deps.summaryStore && typeof deps.summaryStore.cachedOf === 'function' ? deps.summaryStore.cachedOf(id) : null; return c ? c.prs : null; } });
   // RP223: a member's failing CI wakes its room with that report; the pause is the one of the room's orders, and the room's session is never started.
