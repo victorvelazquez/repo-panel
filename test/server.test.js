@@ -181,7 +181,7 @@ async function withRoadmap(repo, fn) {
       }).on('error', reject);
     });
     await fn(call);
-  } finally { child.kill(); fs.rmSync(repo.tmp, { recursive: true, force: true }); }
+  } finally { child.kill(); fs.rmSync(repo.tmp, { recursive: true, force: true, maxRetries: 5 }); }
 }
 
 test('roadmap: the remote base branch wins over a dirty working tree', async () => {
@@ -513,7 +513,7 @@ const statuses = (json) => Object.fromEntries(json.results.map((r) => [r.id, r.s
 async function withRepoPanel(repo, fn) {
   const repoId = require('../lib.js').repoId(repo.work);
   await withPanel({ groups: [{ name: 'g', repos: [{ path: repo.work, base: 'main', ...repo.extra }] }] }, async (ctx) => {
-    try { await fn({ ...ctx, id: repoId }); } finally { fs.rmSync(repo.tmp, { recursive: true, force: true }); }
+    try { await fn({ ...ctx, id: repoId }); } finally { fs.rmSync(repo.tmp, { recursive: true, force: true, maxRetries: 5 }); }
   });
 }
 
@@ -774,7 +774,7 @@ test('remoteFile: a file absent from the base branch is missing; an unreadable o
     const good = await remoteFile(r, 'docs/PLAN.md');
     assert.equal(good.available, true);
     assert.match(good.text, /P1/);
-  } finally { fs.rmSync(repo.tmp, { recursive: true, force: true }); }
+  } finally { fs.rmSync(repo.tmp, { recursive: true, force: true, maxRetries: 5 }); }
 });
 
 test('an unreadable roadmap is reported as error, never cached, and requirements/conformity treat it as unavailable', async () => {
@@ -873,7 +873,7 @@ test('roomRequirementsFor: reads AGENTS.md and ENLACES.md (root or estrategia/) 
     const lost = await roomRequirementsFor({ id: 'r4', path: path.join(under.tmp, 'nope') });
     assert.deepEqual([lost.available, lost.base], [false, null]);
     assert.equal(lost.results.find((x) => x.id === 'room-base-branch').status, 'unavailable');
-  } finally { for (const r of [under, bare, root]) fs.rmSync(r.tmp, { recursive: true, force: true }); }
+  } finally { for (const r of [under, bare, root]) fs.rmSync(r.tmp, { recursive: true, force: true, maxRetries: 5 }); }
 });
 
 test('GET /api/requirements: a room member also gets the member-only results and its room; others are unchanged', async () => {
@@ -900,7 +900,7 @@ test('GET /api/requirements: a room member also gets the member-only results and
       assert.equal(o.results.find((x) => x.id === 'ciclo-block').level, 'required');
       assert.deepEqual(o.summary, { required: { pass: 11, total: 12 }, recommended: { pass: 1, total: 2 }, ready: false }); // RP46: this clone does not ignore .panel/, and that is required
     });
-  } finally { for (const r of [member, outside]) fs.rmSync(r.tmp, { recursive: true, force: true }); }
+  } finally { for (const r of [member, outside]) fs.rmSync(r.tmp, { recursive: true, force: true, maxRetries: 5 }); }
 });
 
 // ---------- RP12c: manual and waiting on /api/queue ----------
