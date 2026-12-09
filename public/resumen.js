@@ -480,14 +480,15 @@
   function autopilotView(a) {
     const x = a && typeof a === 'object' && !Array.isArray(a) ? a : {};
     const known = AUTOPILOT_MODES.find(([m]) => m !== 'off' && m === x.mode);
-    if (!known) return { mode: 'off', on: false, paused: false, label: 'Manual', line: '' };
+    const by = typeof x.room === 'string' && x.room ? { room: x.room } : {}; // RP298b: the room whose mode it runs with
+    if (!known) return { mode: 'off', on: false, paused: false, label: 'Manual', line: '', ...by };
     const [mode, label] = known;
     const unit = typeof x.unit === 'string' && x.unit ? x.unit : '';
     const pr = Number.isSafeInteger(x.pr) && x.pr > 0 ? x.pr : 0;
     const of = unit ? ` (${unit})` : '';
     if (typeof x.paused === 'string' && x.paused) {
       const why = Object.hasOwn(AUTOPILOT_REASONS, x.paused) ? AUTOPILOT_REASONS[x.paused] : x.paused;
-      return { mode, on: true, paused: true, label, line: `Autopilot paused: ${why}${of}. Choose a mode again to resume` };
+      return { mode, on: true, paused: true, label, line: `Autopilot paused: ${why}${of}. Choose a mode again to resume`, ...by };
     }
     const doing = {
       pick: 'picking the next row', next: unit ? `working on ${unit}` : 'working', ship: unit ? `delivering ${unit}` : 'delivering',
@@ -495,54 +496,85 @@
     };
     const n = Array.isArray(x.parked) ? x.parked.length : 0;
     const left = n ? ` · ${n} ${n === 1 ? 'PR' : 'PRs'} left open for you` : '';
-    return { mode, on: true, paused: false, label, line: `Autopilot ${label}: ${Object.hasOwn(doing, x.phase) ? doing[x.phase] : 'starting'}${left}` };
+    return { mode, on: true, paused: false, label, line: `Autopilot ${label}: ${Object.hasOwn(doing, x.phase) ? doing[x.phase] : 'starting'}${left}`, ...by };
+  }
+  // RP298b: the autopilot of a room, from its entry of /api/config: it drives its members only while it has the field (a value that is not a mode counts as Manual, like the server).
+  function roomAutopilotView(room) {
+    const x = room && typeof room === 'object' && !Array.isArray(room) ? room : {};
+    if (!Object.hasOwn(x, 'autopilot')) return { set: false, mode: null, on: false, label: 'Per member', line: 'Each member runs with its own autopilot mode' };
+    const v = autopilotView({ mode: x.autopilot });
+    return { set: true, mode: v.mode, on: v.on, label: v.label, line: `Room autopilot ${v.label}: every member runs with it` };
+  }
+  // RP298b: the switch of a room: its three modes, and Per member (mode null: the room stops driving and each member runs with its own mode again).
+  function roomAutopilotModes(room, busy = false) {
+    const v = roomAutopilotView(room);
+    return AUTOPILOT_MODES.map(([mode, label]) => ({ mode, label, pressed: v.set && v.mode === mode, disabled: busy, title: '' }))
+      .concat([{ mode: null, label: 'Per member', pressed: !v.set, disabled: busy || !v.set, title: 'Each member runs with its own mode again' }]);
   }
   // RP296b: the switch of the chat head (Manual, Auto, Auto, no wait); choosing a mode again clears a pause.
   // RP296g: `blocked` (autopilotReqView) disables the modes that turn it on, with the reason as their help; Manual always works.
   function autopilotModes(a, busy = false, blocked = '') {
     const v = autopilotView(a);
+    const byRoom = v.room ? `Set by room ${v.room}: change it in the chat of the room` : ''; // RP298b: the server refuses its own mode with 409
     return AUTOPILOT_MODES.map(([mode, label]) => {
       const held = !!blocked && mode !== 'off';
+      if (byRoom) return { mode, label, pressed: v.mode === mode, disabled: true, title: byRoom };
       return { mode, label, pressed: v.mode === mode, disabled: busy || held, title: held ? blocked : '' };
     });
   }
   // RP296h: ONE chip in the head row (on the phone only its icon: the colour, a filled chip for no wait and the dot say the mode; the label stays in aria-label and title) (the mode, ⏸ when paused, a dot when the repo is not ready) that opens a menu with the modes, Not ready and Report.
-  function autopilotSwitchHtml(a, busy = false, blocked = '', open = false) {
-    const v = autopilotView(a);
-    const tip = v.line || blocked || 'Autopilot off: every step waits for you';
+  // RP298b: `room` (an entry of /api/config) makes it the switch of that room: its modes, Per member, and the joined report; a member driven by its room says so.
+  function autopilotSwitchHtml(a, busy = false, blocked = '', open = false, room = null) {
+    const rv = room ? roomAutopilotView(room) : null;
+    const v = rv ? { ...rv, paused: false } : autopilotView(a);
+    if (v.room || rv) blocked = ''; // the room's mode is checked against its members by the server
+    const own = v.room ? `${v.line || `Autopilot ${v.label}`} · set by room ${v.room}` : '';
+    const tip = own || v.line || blocked || 'Autopilot off: every step waits for you';
     const dot = blocked && v.mode === 'off' ? '<i class="ap-dot" aria-hidden="true"></i>' : '';
-    const chip = `<button type="button" id="apPickBtn" class="ap-pill${v.on ? ' on' : ''}${v.mode === 'auto-nowait' && !v.paused ? ' nowait' : ''}${v.paused ? ' paused' : ''}" data-act="ap-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(`Autopilot: ${v.paused ? 'paused' : v.label}`)}" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span><span class="ap-lbl">${v.label}</span>${dot}<span class="ap-caret" aria-hidden="true">▾</span></button>`;
+    const chip = `<button type="button" id="apPickBtn" class="ap-pill${v.on ? ' on' : ''}${v.mode === 'auto-nowait' && !v.paused ? ' nowait' : ''}${v.paused ? ' paused' : ''}" data-act="ap-menu" aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(`${rv ? 'Room autopilot' : 'Autopilot'}: ${v.paused ? 'paused' : v.label}`)}" title="${esc(tip)}"><span class="ap-tag">${v.paused ? '⏸' : '⟳'}</span><span class="ap-lbl">${v.label}</span>${dot}<span class="ap-caret" aria-hidden="true">▾</span></button>`;
     if (!open) return `<span class="ap-pick" id="apPickWrap">${chip}</span>`;
-    const btns = autopilotModes(a, busy, blocked).map((m) => `<button type="button" class="ch-mi ap-opt" role="menuitemradio" data-act="autopilot-set" data-mode="${m.mode}" aria-checked="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
-    const line = v.line ? `<p class="ap-line">${esc(v.line)}</p>` : '';
+    const btns = (rv ? roomAutopilotModes(room, busy) : autopilotModes(a, busy, blocked)).map((m) => `<button type="button" class="ch-mi ap-opt" role="menuitemradio" data-act="autopilot-set" data-mode="${m.mode === null ? '' : m.mode}" aria-checked="${m.pressed}"${m.disabled ? ' disabled' : ''}${m.title ? ` title="${esc(m.title)}"` : ''}>${m.label}</button>`).join('');
+    const line = own || v.line ? `<p class="ap-line">${esc(own || v.line)}</p>` : '';
     const why = blocked && v.mode === 'off' ? `<button type="button" class="ch-mi ap-why" role="menuitem" data-act="tab" data-tab="conformity" title="${esc(blocked)}">Not ready: see Conformity</button>` : '';
-    const report = '<button type="button" class="ch-mi" role="menuitem" data-act="autopilot-report" title="What the autopilot did since it was turned on">Report</button>'; // RP297a
+    const report = `<button type="button" class="ch-mi" role="menuitem" data-act="autopilot-report" title="${rv ? 'What the autopilot did in every member of the room' : 'What the autopilot did since it was turned on'}">Report</button>`; // RP297a, RP298b
     return `<span class="ap-pick" id="apPickWrap">${chip}<div class="ch-menu-list ap-menu" id="apMenu" role="menu" aria-label="Autopilot">${line}${btns}${why ? `<hr>${why}` : ''}<hr>${report}</div></span>`;
   }
 
   // RP297a: the report of the last automatic period (GET /api/autopilot/report), as HTML for its dialog. «Confirm» only marks a provisional decision as seen.
   // RP297b: «Revert to …», one per other option, sends the session a correction (or only logs it when the task was already delivered).
-  function autopilotReportHtml(r, name = '') {
+  // RP298b: the joined report of a room (GET /api/room/autopilot/report: `members`, and every entry names its `repo`) gets the period of each member on top
+  // and the member at the start of each line; `nameOf` gives the name of a member's id. Confirm and Revert carry the member's id.
+  function autopilotReportHtml(r, name = '', nameOf = (id) => id) {
     const when = (iso) => { const t = Date.parse(iso); return Number.isNaN(t) ? '—' : new Date(t).toLocaleString(); };
-    const head = `<h2>Autopilot report${name ? `: ${esc(name)}` : ''}</h2>`;
-    if (!r || !r.period) return `${head}<p class="muted">The autopilot has not run in this repo yet.</p>`;
-    const p = r.period;
-    const span = `<p class="muted">${p.open ? `On since ${esc(when(p.from))}` : `From ${esc(when(p.from))} to ${esc(when(p.to))}`}</p>`;
-    const list = (title, items, row) => `<section class="ap-rep-sec"><h3>${title} <span class="muted">(${items.length})</span></h3>${items.length ? `<ul>${items.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}</section>`;
+    const joined = !!r && Array.isArray(r.members);
+    const head = `<h2>${joined ? 'Room autopilot report' : 'Autopilot report'}${name ? `: ${esc(name)}` : ''}</h2>`;
+    const spanOf = (p) => (p.open ? `On since ${esc(when(p.from))}` : `From ${esc(when(p.from))} to ${esc(when(p.to))}`);
+    let span;
+    if (joined) {
+      const ran = r.members.filter((m) => m && m.period);
+      if (!ran.length) return `${head}<p class="muted">The autopilot has not run in the members of this room yet.</p>`;
+      span = `<ul class="ap-rep-members">${r.members.filter((m) => m && typeof m === 'object').map((m) => `<li><span class="ap-rep-who">${esc(nameOf(m.repo))}</span> ${m.period ? spanOf(m.period) : '<span class="muted">has not run yet</span>'}</li>`).join('')}</ul>`;
+    } else {
+      if (!r || !r.period) return `${head}<p class="muted">The autopilot has not run in this repo yet.</p>`;
+      span = `<p class="muted">${spanOf(r.period)}</p>`;
+    }
+    const who = (x) => (joined && x && x.repo ? `<span class="ap-rep-who">${esc(nameOf(x.repo))}</span> ` : '');
+    const idAttr = (x) => (joined && x && x.repo ? ` data-id="${esc(x.repo)}"` : '');
+    const list = (title, items, row) => `<section class="ap-rep-sec"><h3>${title} <span class="muted">(${items.length})</span></h3>${items.length ? `<ul>${items.map((x) => `<li>${who(x)}${row(x)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}</section>`;
     const unit = (u) => (u ? `<code>${esc(u)}</code>` : '—');
     const reason = (k) => esc(AUTOPILOT_REASONS[k] || k || 'no reason given');
     const prov = (d) => {
       const others = (Array.isArray(d.options) ? d.options : []).filter((o) => o !== d.answer);
       const rv = d.reverted;
-      const revert = others.map((o) => `<button type="button" data-act="autopilot-revert" data-request="${esc(d.requestId)}" data-option="${esc(o)}">Revert to ${esc(o)}</button>`).join(' ');
+      const revert = others.map((o) => `<button type="button" data-act="autopilot-revert"${idAttr(d)} data-request="${esc(d.requestId)}" data-option="${esc(o)}">Revert to ${esc(o)}</button>`).join(' ');
       const act = rv ? `<span class="ap-rep-reverted">↩ Reverted to <strong>${esc(rv.option)}</strong>${rv.delivered ? ' (already delivered: fix it by hand or in a new task)' : ' (the session got the correction)'}</span>`
         : d.seen ? '<span class="ap-rep-seen">✓ Confirmed</span>'
-        : `<button type="button" class="primary" data-act="autopilot-seen" data-request="${esc(d.requestId)}">Confirm</button> ${revert}`;
+        : `<button type="button" class="primary" data-act="autopilot-seen"${idAttr(d)} data-request="${esc(d.requestId)}">Confirm</button> ${revert}`;
       return `<div class="ap-rep-q">${unit(d.unit)} ${esc(d.question)}</div><div>Answered: <strong>${esc(d.answer)}</strong>${others.length ? ` <span class="muted">(other options: ${others.map(esc).join(', ')})</span>` : ''}</div><div class="muted">${esc(when(d.at))} ${act}</div>`;
     };
     return head + span
       + list('Provisional decisions', r.provisional || [], prov)
-      + list('Rows taken', r.taken || [], unit)
+      + list('Rows taken', r.taken || [], (x) => unit(joined && x && typeof x === 'object' ? x.unit : x))
       + list('Pull requests', r.prs || [], (x) => `#${esc(x.pr)} ${unit(x.unit)} ${x.merged ? 'merged' : 'not merged'}`)
       + list('Parked', r.parked || [], (x) => `${unit(x.unit)}${x.pr ? ` #${esc(x.pr)}` : ''}: ${esc(x.reason === 'hold' ? 'it touches a held path' : x.reason || 'held')}`)
       + list('Stops', r.stops || [], (x) => `${esc(when(x.at))} ${unit(x.unit)}: ${reason(x.reason)}`)
@@ -704,7 +736,7 @@
     const backBtn = `<button type="button" class="ch-back" data-act="chat-back" aria-label="Back to the list of repos" title="Back to the list">${svgIcon('<path d="M10 3L5 8l5 5"/>', 20)}</button>`;
     const closeBtn = '<button type="button" class="x" data-act="chat-close" aria-label="Close the chat" title="Close the chat (Esc)">✕</button>';
     const tabsHtml = `<div class="ch-tabs" role="tablist" aria-label="Panel">${tabs}${dtab}</div>`;
-    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true, typeof ctx.apBlocked === 'string' ? ctx.apBlocked : '', ctx.apOpen === true) : ''; // RP296b, RP296g, RP296h
+    const apHtml = Object.hasOwn(ctx, 'autopilot') ? autopilotSwitchHtml(ctx.autopilot, ctx.apBusy === true, typeof ctx.apBlocked === 'string' ? ctx.apBlocked : '', ctx.apOpen === true, ctx.apRoom || null) : ''; // RP296b, RP296g, RP296h; RP298b: apRoom, the room of a room's chat
     if (narrow) {
       // RP198: ONE block of a fixed 57 px: the arrow, the central block (two rows, ONE button that opens Repo) and the actions (the panel button, the ⋮)
       const br = st.branch ? `<span class="ch-br" title="${esc(st.branch)}">${ICON_TAB.status}<span class="ch-brn">${esc(st.branch)}</span></span>` : '';
@@ -1814,5 +1846,5 @@
     };
   }
 
-  return { feedSessionView, autopilotView, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  return { feedSessionView, autopilotView, roomAutopilotView, roomAutopilotModes, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));
