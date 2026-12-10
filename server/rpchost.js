@@ -335,11 +335,9 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     return entry;
   };
   // A failed command is a fixed message: RpcError texts are fixed already, anything else is hidden.
+  const refusal = (e) => (e instanceof RpcError ? new HttpError(409, e.message) : new HttpError(500, 'The session failed'));
   const ask = async (entry, type, fields, opts) => {
-    try { return await entry.client.request(type, fields, ...(opts ? [opts] : [])); } catch (e) {
-      if (e instanceof RpcError) throw new HttpError(409, e.message);
-      throw new HttpError(500, 'The session failed');
-    }
+    try { return await entry.client.request(type, fields, ...(opts ? [opts] : [])); } catch (e) { throw refusal(e); }
   };
   const askLong = (entry, type, fields) => ask(entry, type, fields, { timeoutMs: SHELL_MS });
 
@@ -631,7 +629,15 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       if (entry.delivering) await entry.delivering; // a new message goes behind it
       const how = entry.restored ? 'followUp' : behavior;
       if (how && message.startsWith('/')) throw new HttpError(409, COMMAND_WAITS);
-      return ask(entry, 'prompt', { message, ...(how ? { streamingBehavior: how } : {}), ...(pics.length ? { images: pics } : {}) });
+      const fields = { message, ...(pics.length ? { images: pics } : {}) };
+      if (how) return ask(entry, 'prompt', { ...fields, streamingBehavior: how });
+      // P4: the page may still think the session is free (right after a merge its /flow-base already runs). pi refuses a plain prompt then: the same
+      // message goes once more, queued for the end of the run. Never a command, never another refusal.
+      try { return await entry.client.request('prompt', fields); } catch (e) {
+        const busy = e instanceof RpcError && typeof e.reason === 'string' && e.reason.startsWith('Agent is already processing');
+        if (!busy || message.startsWith('/')) throw refusal(e);
+      }
+      return ask(entry, 'prompt', { ...fields, streamingBehavior: 'followUp' });
     },
     async steer(id, value, { images } = {}) {
       repoOf(id);
