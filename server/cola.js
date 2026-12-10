@@ -1,5 +1,5 @@
 'use strict';
-// RP256a: the queue of a room, brought from sala-kit's queue.js into the core. Every open task of every member of `sala.json`, in the
+// RP256a: the queue of a room. Every open task of every member of `sala.json`, in the
 // order the room runs them, grouped in waves that can run in parallel (one task per member and per wave), and for each task that
 // gets no wave, why it waits. It reads the roadmap of origin/<base> and the open PRs of each member; nothing is fetched (the panel
 // fetches its repos itself), nothing is stored and nothing is written. A member that cannot be read never hides the others.
