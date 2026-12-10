@@ -24,7 +24,7 @@ const { requirementsFor, autopilotRequirementsFor, prerequisites } = require('./
 const { roomsState, createRoom, removeRoom, assignRoom } = require('./rooms.js');
 const { queueFor, conformityFor } = require('./queue.js');
 const { summaryFor } = require('./summary.js');
-const { jobsOf } = require('./jobs.js');
+const { jobsOf, jobNamesOf } = require('./jobs.js');
 const { subagentsOf } = require('./presence.js');
 const { createSummaryStore } = require('./summarystore.js');
 const { createCodeWatch } = require('./codewatch.js'); // RP201
@@ -273,7 +273,7 @@ const routes = {
   // RP291: a field the route does not know is a 400, never ignored: the browser cannot slip anything else into the order.
   'POST /api/pi': (q, b, d) => {
     if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => !PI_BODY_KEYS.has(k))) throw new HttpError(400, 'The body of /api/pi takes only id, command, pr, scope and args');
-    return piSend(findRepo(b.id), b.command, d.rpcHost, d.requirements, { pr: b.pr, prs: d.prs, lock: d.lock, jobs: d.jobsOf, args: b.args, ...(b.scope !== undefined ? { scope: b.scope, autopilotReqs: d.autopilotReady } : {}) });
+    return piSend(findRepo(b.id), b.command, d.rpcHost, d.requirements, { pr: b.pr, prs: d.prs, lock: d.lock, jobs: d.jobsOf, jobNames: d.jobNamesOf, args: b.args, ...(b.scope !== undefined ? { scope: b.scope, autopilotReqs: d.autopilotReady } : {}) });
   },
   // RP99: a session cannot be adopted while the repo has one live or starting (a start takes up to five minutes): it would end with the adopted session in the chat and another one running.
   'POST /api/sessions/adopt': (q, b, d) => {
@@ -393,7 +393,7 @@ function isPanelRunning(port) {
   });
 }
 
-// `deps` replaces what the pi routes talk to ({ wait, requirements, prs, lock, jobsOf, summaryStore, noSummaryStore }); tests inject fakes, the real server passes none.
+// `deps` replaces what the pi routes talk to ({ wait, requirements, prs, lock, jobsOf, jobNamesOf, summaryStore, noSummaryStore }); tests inject fakes, the real server passes none.
 function createServer(port, deps = {}) {
   // RP234: one send lock per server (tests may inject theirs).
   deps = { lock: sendLock(), ...deps };
@@ -439,6 +439,7 @@ function createServer(port, deps = {}) {
   deps.mergedPrs = createMergedMemo(); // RP280: the PRs this server merged, hidden from GET /api/attention until the store catches up
   // RP161: the background jobs a session waits for, counted from its session file; only for a session the panel started (`startedAtOf`); an injected host with none leaves them out.
   if (!deps.jobsOf && typeof deps.rpcHost.startedAtOf === 'function') deps.jobsOf = (id) => jobsOf(id, deps.rpcHost.startedAtOf(id), deps.sessionsDir);
+  if (!deps.jobNamesOf && typeof deps.rpcHost.startedAtOf === 'function') deps.jobNamesOf = (id) => jobNamesOf(id, deps.rpcHost.startedAtOf(id), deps.sessionsDir);
   // RP164: what the subagents of that session do, read from the presence folder next to the sessions one (shown only, never a hold); only for a session the panel started, like the jobs.
   if (!deps.subagentsOf && typeof deps.rpcHost.startedAtOf === 'function') deps.subagentsOf = (id) => (typeof deps.rpcHost.startedAtOf(id) === 'number' ? subagentsOf(id, { base: deps.sessionsDir }) : null);
   // RP228: how the last task of a free session ended, from the host's events (memory only); an injected host with none leaves it out.
@@ -456,7 +457,7 @@ function createServer(port, deps = {}) {
   // RP221b: the member's tree and open pull requests decide what the room may order on its own.
   // RP248: a member with no session gets one from this host before the order; the feed tells whether the repo already has a live session
   // outside the panel, and a feed with any warning (a snapshot or folder that cannot be read) counts as unreadable, so nothing is started.
-  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, open: createSessionOpener({ host: deps.rpcHost, feed: (id) => feedSessionsFor(readFeedOf(deps), id) }).open, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
+  if (!deps.roomOrders) deps.roomOrders = createRoomOrders({ dir: configDir, open: createSessionOpener({ host: deps.rpcHost, feed: (id) => feedSessionsFor(readFeedOf(deps), id) }).open, send: (repo, key, { unit } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf, jobNames: deps.jobNamesOf }), tree: treeOf, prs: (repo) => (deps.prs || prState)(repo) });
   // RP229: the report reads the members from the Summary and the cached PRs; the token never goes into it.
   if (!deps.roomReport) deps.roomReport = createRoomReport({ host: deps.rpcHost, lock: deps.lock, scrub, rows: async () => (await summaryFor(deps)).rows, prsOf: (id) => { const c = deps.summaryStore && typeof deps.summaryStore.cachedOf === 'function' ? deps.summaryStore.cachedOf(id) : null; return c ? c.prs : null; } });
   // RP223: a member's failing CI wakes its room with that report; the pause is the one of the room's orders, and the room's session is never started.
@@ -469,7 +470,7 @@ function createServer(port, deps = {}) {
       // RP298a: each repo with the mode it runs with (its room's while the room has one set).
       repos: () => { const cfg = loadConfig(); return cfg.groups.flatMap((g) => g.repos).map((r) => { const id = lib.repoId(r.path); return { ...r, id, name: path.basename(r.path), autopilot: effectiveAutopilot(r, id, cfg.rooms) }; }).filter((r) => r.autopilot.mode !== 'off'); },
       host: deps.rpcHost,
-      send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf }),
+      send: (repo, key, { unit, pr, row } = {}) => piSend(repo, key, deps.rpcHost, deps.requirements, { unit, pr, row, prs: deps.prs, lock: deps.lock, jobs: deps.jobsOf, jobNames: deps.jobNamesOf }),
       tree: treeOf,
       roadmap: roadmapState,
       panelState: (repo) => readState(repo),

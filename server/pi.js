@@ -32,6 +32,18 @@ function jobsCount(jobs, id) {
   } catch { return 0; }
 }
 
+// RP292: what the 409 shows of those jobs: the names jobs.js gives (a jobId, `subagent <taskId>`), five at most. Names that cannot be read show nothing: the 409 keeps its plain text.
+const NAMES_SHOWN = 5;
+function jobsShown(jobNames, id) {
+  let names;
+  try { names = typeof jobNames === 'function' ? jobNames(id) : []; } catch { return ''; }
+  if (!Array.isArray(names)) return '';
+  names = names.filter((n) => typeof n === 'string' && n);
+  if (!names.length) return '';
+  const more = names.length - NAMES_SHOWN;
+  return ` (${names.slice(0, NAMES_SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''})`;
+}
+
 // Appended to the orders that make a session edit files: /flow-ship and /flow-commit refuse to start when the index is not empty.
 const INDEX_RULE = 'Never use git mv or git add; keep the git index empty (/flow-ship refuses to start with staged files).';
 
@@ -126,7 +138,7 @@ const REFUSALS = { closed: 'The session is not started', starting: 'The session 
 // `unit` (RP296) is the roadmap ID of /flow-next only; `row` (RP296e) is that unit's roadmap row, sent with it as data.
 // `scope` (RP296g) is 'autopilot' only, with put-in-conditions: the order then names the autopilot requirements (`autopilotReqs`) instead of the standard ones.
 // `args` (RP291) is the branch of flow-base only.
-async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null, unit, row, scope, args, autopilotReqs = autopilotRequirementsFor } = {}) {
+async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null, jobNames = null, unit, row, scope, args, autopilotReqs = autopilotRequirementsFor } = {}) {
   if (typeof key !== 'string' || (key !== PUT_IN_CONDITIONS && key !== FIX_PR && !Object.hasOwn(lib.PI_COMMANDS, key))) throw new HttpError(400, 'Unknown command');
   if (key === FIX_PR && !(Number.isInteger(pr) && pr > 0)) throw new HttpError(400, 'fix-pr needs the pr number of an open pull request (a positive integer)');
   if (unit !== undefined && (key !== 'flow-next' || typeof unit !== 'string' || !UNIT_RE.test(unit))) throw new HttpError(400, 'Only flow-next takes a unit, and it must be a roadmap ID');
@@ -142,7 +154,7 @@ async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs
   if (state !== 'idle') throw new HttpError(409, REFUSALS[state] || 'The session is busy');
   // RP234: a background subagent leaves the session free while it works; a delivery order waits for it. Put in conditions and Fix PR are not delivery.
   const waiting = name ? jobsCount(jobs, repo.id) : 0;
-  if (waiting) throw new HttpError(409, `The session still has ${waiting} background job${waiting === 1 ? '' : 's'} running: wait for ${waiting === 1 ? 'it' : 'them'} to finish`);
+  if (waiting) throw new HttpError(409, `The session still has ${waiting} background job${waiting === 1 ? '' : 's'} running${jobsShown(jobNames, repo.id)}: wait for ${waiting === 1 ? 'it' : 'them'} to finish`);
   // Taken after the last await before the prompt, so two clicks in flight cannot both pass; freed when pi answers or fails.
   if (lock) lock.take(repo);
   let answer;
