@@ -160,8 +160,9 @@ test('POST /api/pi with fix-pr sends the order through the real server, and refu
     assert.equal((await post('/api/pi', { id: 'nope', command: 'fix-pr', pr: 7 })).status, 404);
     assert.equal((await post('/api/pi', { id, command: 'fix-pr', pr: 7 }, false)).status, 401);
     assert.equal(h.sent.length, 1);
-    // the browser cannot supply text: an extra text field is ignored
-    await post('/api/pi', { id, command: 'fix-pr', pr: 7, text: 'rm -rf /' });
+    // the browser cannot supply text: an extra text field is refused (RP291) and sends nothing
+    assert.equal((await post('/api/pi', { id, command: 'fix-pr', pr: 7, text: 'rm -rf /' })).status, 400);
+    await post('/api/pi', { id, command: 'fix-pr', pr: 7 });
     assert.deepEqual(h.sent, [fixPrOrder(failing), fixPrOrder(failing)]);
     // the fixed keys keep working through the same route, and the carry-over key sends exactly /flow-base --stash
     await post('/api/pi', { id, command: 'flow-base' });
