@@ -200,6 +200,7 @@ main { max-width: none; padding: 8px; }
 .opt { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .card-top .repo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-top .mem.mode { flex: none; } /* P7: the permission mode keeps its width next to the repo name */
 button.x { margin-left: auto; background: transparent; border-color: transparent; color: var(--muted); padding: 0 6px; }
 button.x:hover:not(:disabled) { color: var(--red); border-color: var(--red); }
 .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
