@@ -119,7 +119,7 @@ test('send: valid images go to pi in the same request as { type, data, mimeType 
 // ---------- the HTTP routes ----------
 async function withServer(fn) {
   const calls = [];
-  const rpcHost = { prompt: async (id, text, opts) => { calls.push(['prompt', id, text, opts]); return { ok: true }; }, steer: async (id, text, opts) => { calls.push(['steer', id, text, opts]); return { ok: true }; }, abort: async (id) => { calls.push(['abort', id]); return { ok: true }; }, closeAll() {} };
+  const rpcHost = { prompt: async (id, text, opts) => { calls.push(['prompt', id, text, opts]); return { ok: true }; }, promptWithin(id, text, opts) { return this.prompt(id, text, opts); }, steer: async (id, text, opts) => { calls.push(['steer', id, text, opts]); return { ok: true }; }, abort: async (id) => { calls.push(['abort', id]); return { ok: true }; }, closeAll() {} };
   const port = await new Promise((resolve) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => resolve(p)); }); });
   const server = createServer(port, { rpcHost, noSummaryStore: true });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

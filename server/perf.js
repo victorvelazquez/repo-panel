@@ -39,4 +39,21 @@ function createPerf({ now = Date.now, ringSize = 200, slowMs = 1500, warn = cons
   return { record, summary };
 }
 
-module.exports = { createPerf };
+// RP290: the process itself stops answering (RP-22: GET / unanswered for 10 s while sessions ran tests). `tick` runs every `everyMs`; a tick that comes
+// `stallMs` late or more means the event loop was blocked that long, and the routes in flight then are kept with it (the last `keep`).
+function createStallWatch({ now = Date.now, everyMs = 500, stallMs = 1000, keep = 20, warn = console.warn } = {}) {
+  let last = now();
+  const kept = [];
+  function tick(inFlight = []) {
+    const t = now();
+    const ms = t - last - everyMs;
+    last = t;
+    if (ms < stallMs) return;
+    kept.push({ at: t - ms, ms, inFlight: [...inFlight] });
+    if (kept.length > keep) kept.shift();
+    warn(`panel blocked for ${ms} ms (in flight: ${inFlight.join(', ') || 'nothing'})`); // console.warn ignores write errors by default
+  }
+  return { tick, stalls: () => kept.map((s) => ({ ...s, inFlight: [...s.inFlight] })) };
+}
+
+module.exports = { createPerf, createStallWatch };

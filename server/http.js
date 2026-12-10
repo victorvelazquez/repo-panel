@@ -8,7 +8,7 @@ const lib = require('../lib.js');
 const view = require('../public/view.js');
 const { HttpError } = require('./errors.js');
 const { firstLine, withContext, withPriority, singleFlight, stats, git, gh } = require('./exec.js');
-const { createPerf } = require('./perf.js');
+const { createPerf, createStallWatch } = require('./perf.js');
 const { fetchRepo } = require('./fetcher.js');
 const { loadConfig, saveConfig, findRepo, roomIssues, cleanAutopilot, effectiveAutopilot, holdOf } = require('./config.js');
 const { resolveRuntime, handshake } = require('./piruntime.js');
@@ -416,6 +416,11 @@ function createServer(port, deps = {}) {
     return send(res, 200, { ok: true }, undefined, { 'set-cookie': remote.sessionCookie(remote.signSession(rem.secret, clock()), req.headers['x-forwarded-proto'] === 'https') });
   }
   const perf = createPerf();
+  // RP290: when the process stops answering, for how long and with which routes in flight (GET /api/perf, `stalls`).
+  const inFlight = new Map();
+  const stallWatch = createStallWatch();
+  const stallTimer = setInterval(() => stallWatch.tick([...inFlight.keys()]), 500);
+  if (stallTimer.unref) stallTimer.unref();
   const flights = new Map();
   const hub = deps.hub || createEventHub();
   // RPC1b: the pi sessions live in this process (a restart ends them; they come back with the same --session-id). Their events go to the hub as `rpc`.
@@ -485,6 +490,8 @@ function createServer(port, deps = {}) {
     try { pathname = new URL(req.url, 'http://x').pathname; } catch { badUrl = true; }
     const key = `${req.method} ${pathname}`;
     const priority = (req.method === 'POST' && !READ_ONLY_POSTS.has(key)) || (req.method === 'GET' && req.headers['x-priority'] === 'user') ? 'user' : 'background';
+    inFlight.set(key, (inFlight.get(key) || 0) + 1);
+    res.once('close', () => { const n = inFlight.get(key) - 1; if (n > 0) inFlight.set(key, n); else inFlight.delete(key); });
     let executed = true;
     // Every JSON answer is timed (errors too); GET /api/perf does not record itself.
     const reply = (status, body, type, extra = {}) => {
@@ -524,7 +531,7 @@ function createServer(port, deps = {}) {
         const handler = routes[key];
         if (!handler && key !== 'GET /api/perf') throw new HttpError(404, 'Not found');
         if (req.headers['x-token'] !== TOKEN) throw new HttpError(401, 'Invalid token');
-        if (!handler) return reply(200, { routes: perf.summary(), queue: stats() });
+        if (!handler) return reply(200, { routes: perf.summary(), queue: stats(), stalls: stallWatch.stalls() });
         const body = req.method === 'POST' ? await readBody(req, BIG_BODY.has(key) ? BIG_BODY_MAX : undefined) : {};
         const run = async () => {
           executed = true;
@@ -555,6 +562,7 @@ function createServer(port, deps = {}) {
   // RP238: the callback waits for the pi sessions too (each one gets its grace to exit by itself).
   server.close = (cb) => {
     if (notifier) notifier.stop();
+    clearInterval(stallTimer);
     deps.autopilot.stop();
     hub.closeAll();
     const gone = Promise.resolve(deps.rpcHost.closeAll({ final: true })).catch(() => {});
