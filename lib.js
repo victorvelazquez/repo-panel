@@ -399,6 +399,27 @@ function nextUnit(rows, derived) {
   return rmNext(rows, byId, rmFindCycles(byId, () => {}), derived || {});
 }
 
+// P8d: one key for every form of a remote URL (https, scp-like, ssh), so clones of one repository group together; null when unusable.
+function normalizeRemote(url) {
+  const s = typeof url === 'string' ? url.trim() : '';
+  if (!s) return null;
+  const m = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^/:]+)[:/](.+?)(?:\.git)?\/*$/i.exec(s);
+  return m ? `${m[1]}/${m[2]}`.toLowerCase() : s.toLowerCase();
+}
+
+// P8d: the lane of one clone on its card. `now` is the open row its current branch works on; `next` is the first free row,
+// skipping the rows other clones of the same remote work on by their current branch (`siblingBranches`).
+function cardNext(rows, derived, { current = null, siblingBranches = [] } = {}) {
+  const open = (r) => r.estado !== 'Completada' && r.estado !== 'Bloqueada';
+  const list = rows || [];
+  const now = current ? list.find((r) => open(r) && matchesUnitId(current, r.id)) || null : null;
+  const d = { ...(derived || {}) };
+  for (const r of list) {
+    if (!d[r.id] && open(r) && siblingBranches.some((b) => b && matchesUnitId(b, r.id))) d[r.id] = { state: 'En curso', via: 'clone' };
+  }
+  return { now, next: nextUnit(list, d) };
+}
+
 // What the repo card shows about a parsed roadmap; null when there is nothing usable to show.
 // Unit shown: the first active one (derived state or En curso in the file) by precedence, else `next`.
 function roadmapSummary(rp) {
@@ -567,5 +588,5 @@ module.exports = {
   PI_COMMANDS, piCommandName, pickMergeMethod,
   repoId, parseStatus, parseNumstat, parseGoneBranches, parseBaseBranch, staleBranch, statusLetter,
   summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, parseRoadmapWithHistory, roadmapHistoryPath, safeRelPath, roadmapSummary,
-  matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED, autopilotReport,
+  matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, normalizeRemote, cardNext, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED, autopilotReport,
 };

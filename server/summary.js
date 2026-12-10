@@ -125,11 +125,15 @@ function analyse(f) {
   const error = f.error || (f.local && f.local.error) || (f.prs && f.prs.error) || null;
   const last = f.last && f.last.at ? { at: f.last.at, what: f.last.what ?? null } : { at: null, what: null };
   if (error || !f.local || !f.prs) {
-    return { row: { id, name, group, room: room ?? null, branch: null, progress: noProgress, session, next: null, blocking: [], lastMovement: last, action: null, error: String(error || 'No data'), needs: false, rank: WORKING + 2 }, why: [] };
+    return { row: { id, name, group, room: room ?? null, branch: null, progress: noProgress, session, now: null, next: null, blocking: [], lastMovement: last, action: null, error: String(error || 'No data'), needs: false, rank: WORKING + 2 }, why: [] };
   }
   const rm = f.roadmap;
-  const nx = rm && rm.available === true ? rm.next : null;
-  const next = nx ? { id: nx.id, entrega: nx.entrega, resultadoVisible: nx.resultadoVisible } : null;
+  // P8d: the lane of this clone: the row its branch works on (`now`) and, with clones of the same remote, the first row none of them took.
+  const lane = rm && rm.available === true ? lib.cardNext(rm.rows, rm.derived, { current: f.local.branch, siblingBranches: f.siblings || [] }) : null;
+  const nx = !lane ? null : (f.siblings || []).length ? lane.next : rm.next;
+  const brief = (u) => (u ? { id: u.id, entrega: u.entrega, resultadoVisible: u.resultadoVisible } : null);
+  const next = brief(nx);
+  const now = brief(lane && lane.now);
   const blocking = blockingOf(rm);
   const why = [];
   if (session.state === 'waiting') why.push('The session is waiting for an answer');
@@ -139,13 +143,28 @@ function analyse(f) {
   if (!nx && rm && rm.available === true && rm.rows.some((r) => r.estado === 'Bloqueada')) why.push(`Blocked: ${blocking.filter((b) => rm.rows.find((r) => r.id === b.unit && r.estado === 'Bloqueada')).map((b) => b.unit).join(', ')}`);
   const action = actionOf(f, session, nx);
   const row = {
-    id, name, group, room: room ?? null, branch: f.local.branch ?? null, progress: progressOf(rm), session, next, blocking,
+    id, name, group, room: room ?? null, branch: f.local.branch ?? null, progress: progressOf(rm), session, now, next, blocking,
     lastMovement: last, action, error: null, needs: why.length > 0, rank: rankOf(session, failingCi.length > 0, action, blocking),
   };
   return { row, why };
 }
 
 const summarize = (facts) => analyse(facts).row;
+
+// P8d: for each repo, the current branches of the OTHER configured clones of the same remote (`origin`); a repo without one has none.
+function siblingBranches(entries) {
+  const out = new Map();
+  for (const e of entries) {
+    out.set(e.id, e.origin ? entries.filter((o) => o.id !== e.id && o.origin === e.origin && o.branch).map((o) => o.branch) : []);
+  }
+  return out;
+}
+const laneOf = (f) => ({ id: f.repo.id, origin: (f.roadmap && f.roadmap.origin) || null, branch: (f.local && f.local.branch) || null });
+// The gathered facts of every repo, each with the branches of its clones.
+function withSiblings(list) {
+  const map = siblingBranches(list.map(laneOf));
+  return list.map((f) => ({ ...f, siblings: map.get(f.repo.id) || [] }));
+}
 
 // analyse runs outside the per-repo isolation of gather: an exception in it is that repo's error row, never the summary's.
 function safeAnalyse(f) {
@@ -212,7 +231,7 @@ function tally(results, now) {
 
 // RP78: the row of a repo whose facts have not all been read yet. It counts as idle, needs nothing and sorts after every real row.
 const loadingRow = ({ id, name, group, room }) => ({
-  id, name, group, room: room ?? null, loading: true, branch: null, progress: noProgress, session: { state: 'unknown' }, next: null,
+  id, name, group, room: room ?? null, loading: true, branch: null, progress: noProgress, session: { state: 'unknown' }, now: null, next: null,
   blocking: [], lastMovement: { at: null, what: null }, action: null, error: null, needs: false, rank: WORKING + 3,
 });
 
@@ -221,7 +240,8 @@ async function build(deps) {
   const now = (deps.now || Date.now)();
   const roomOf = new Map((cfg.rooms || []).flatMap((r) => r.repos.map((id) => [id, r.name])));
   const repos = cfg.groups.flatMap((g) => g.repos.map((r) => ({ ...r, id: lib.repoId(r.path), group: g.name })));
-  return tally(await pool(repos, POOL, async (repo) => safeAnalyse(await gather(repo, { deps, cfg, roomOf, now }))), now);
+  const gathered = await pool(repos, POOL, (repo) => gather(repo, { deps, cfg, roomOf, now }));
+  return tally(withSiblings(gathered).map(safeAnalyse), now);
 }
 
 // `deps` replaces what the route talks to ({ sessionOf, prs, local, roadmap, state, git, now, summaryStore }); the cache lives with `deps`.
@@ -240,4 +260,4 @@ function summaryFor(deps = {}, query = {}) {
   return p;
 }
 
-module.exports = { jobsFrom, subagentsFrom, outcomeFrom, LIVE_RAW, stateFrom, summarize, summaryFor, safeAnalyse, tally, loadingRow, lastMovementOf, pool };
+module.exports = { jobsFrom, subagentsFrom, outcomeFrom, LIVE_RAW, stateFrom, summarize, summaryFor, safeAnalyse, tally, loadingRow, lastMovementOf, pool, siblingBranches };
