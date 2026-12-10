@@ -279,7 +279,11 @@ function parseRoadmap(markdown) {
   const col = (name) => cols.get(rmNorm(name));
   const rows = [];
   const pending = [];
-  for (let n = table.start + 2; n < table.end; n++) {
+  // RP308a: later tables with the same header line continue this one, so a long roadmap can be split into
+  // blocks small enough for viewers that render one block at a time.
+  const headOf = (b) => rmCells(lines[b.start]).map(rmNorm).join('|');
+  const segments = tables.filter((b) => b.start >= table.start && headOf(b) === headOf(table));
+  for (const seg of segments) for (let n = seg.start + 2; n < seg.end; n++) {
     let cells = rmCells(lines[n]);
     if (cells.every((c) => c === '')) continue;
     if (cells.length > ncols) {
@@ -321,19 +325,21 @@ function parseRoadmap(markdown) {
     add(dep.line, 'error', 'circular-dependency', `Circular dependency: ${[...cycle, dep].map((r) => r.id).join(' -> ')}`);
   });
 
-  // A table that ends at a text line was cut, usually by a line break inside a row.
-  if (table.end < lines.length && lines[table.end].trim() !== '') {
-    const after = blocks.find((b) => b.start === table.end + 1);
-    const lost = after ? `; ${after.end - after.start} rows after it are ignored` : '';
-    add(table.end + 1, 'error', 'table-cut', `Table ends at a line that is not a row (a line break inside a row?)${lost}`);
-  }
+  for (const seg of segments) {
+    // A table that ends at a text line was cut, usually by a line break inside a row.
+    if (seg.end < lines.length && lines[seg.end].trim() !== '') {
+      const after = blocks.find((b) => b.start === seg.end + 1);
+      const lost = after ? `; ${after.end - after.start} rows after it are ignored` : '';
+      add(seg.end + 1, 'error', 'table-cut', `Table ends at a line that is not a row (a line break inside a row?)${lost}`);
+    }
 
-  // A table separated from the chosen one by a blank line must itself be a valid table.
-  let k = table.end;
-  if (k < lines.length && lines[k].trim() === '') {
-    while (k < lines.length && lines[k].trim() === '') k++;
-    const stray = blocks.find((b) => b.start === k && !b.valid);
-    if (stray) add(k + 1, 'error', 'row-after-blank', 'Table row after a blank line is ignored; remove the blank line');
+    // A table separated from the chosen one by a blank line must itself be a valid table.
+    let k = seg.end;
+    if (k < lines.length && lines[k].trim() === '') {
+      while (k < lines.length && lines[k].trim() === '') k++;
+      const stray = blocks.find((b) => b.start === k && !b.valid);
+      if (stray) add(k + 1, 'error', 'row-after-blank', 'Table row after a blank line is ignored; remove the blank line');
+    }
   }
 
   return result(rows, rmNext(rows, byId, cyclic, {}));
