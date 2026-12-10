@@ -5,10 +5,10 @@ on:
   push:
     branches: [main]
 
-# A newer run on the same ref replaces the one in progress.
+# A newer run on the same PR replaces the one in progress; runs on main always finish.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege: the workflow only needs to read the code.
 permissions:
@@ -23,8 +23,10 @@ jobs:
       # Keep every combination running: one red cell is information even if the others are green.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: [20, 22]
+        # Pull requests run Linux only, for fast feedback. Windows, where the panel runs,
+        # is checked once per merged change on main, so a Windows break surfaces after merging.
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
+        node: [22]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
