@@ -18,7 +18,7 @@ const { readState } = require('./state.js');
 const { requirementsFor } = require('./requirements.js');
 const { fetchRepo } = require('./fetcher.js');
 const view = require('../public/view.js');
-const { stateFrom, jobsFrom, subagentsFrom, outcomeFrom, LIVE_RAW, safeAnalyse, tally, loadingRow, lastMovementOf, pool } = require('./summary.js');
+const { stateFrom, jobsFrom, subagentsFrom, outcomeFrom, LIVE_RAW, safeAnalyse, tally, loadingRow, lastMovementOf, pool, siblingBranches } = require('./summary.js');
 
 const KINDS = ['local', 'prs', 'roadmap', 'state', 'last', 'req', 'fetch'];
 const SUMMARY_KINDS = KINDS.filter((k) => k !== 'req' && k !== 'fetch'); // the Summary never shows req or fetch, so they are never one of its stale marks
@@ -235,7 +235,11 @@ const outcome = (fact) => JSON.stringify([fact.failed, fact.error, fact.value ==
     wake();
     const cfg = loadCfg();
     const t = now();
-    const results = reposOf(cfg).map((repo) => {
+    const repos = reposOf(cfg);
+    // P8d: each clone's card skips the rows its clones of the same remote work on.
+    const value = (id, k) => { const f = facts.get(id); return (f && f[k].value) || {}; };
+    const siblings = siblingBranches(repos.map((r) => ({ id: r.id, origin: value(r.id, 'roadmap').origin || null, branch: value(r.id, 'local').branch || null })));
+    const results = repos.map((repo) => {
       const info = { id: repo.id, name: path.basename(repo.path), group: repo.group, room: repo.room };
       const f = facts.get(repo.id);
       if (!f || NEEDED.some((k) => f[k].tried === null)) return { row: loadingRow(info), why: [] };
@@ -249,7 +253,7 @@ const outcome = (fact) => JSON.stringify([fact.failed, fact.error, fact.value ==
       const ended = outcomeOf && session === 'idle' ? outcomeFrom(outcomeOf, repo.id) : null; // RP228: how its last task ended, read now like the state (free sessions only)
       const broken = NEEDED.find((k) => f[k].value === undefined);
       if (broken) return safeAnalyse({ repo: info, last, session, jobs, subagents, outcome: ended, now: t, error: f[broken].error });
-      const out = safeAnalyse({ repo: info, snoozed: cfg.snoozed, now: t, local: f.local.value, prs: f.prs.value, roadmap: f.roadmap.value, state: f.state.value, session, jobs, subagents, outcome: ended, now: t, last });
+      const out = safeAnalyse({ repo: info, snoozed: cfg.snoozed, now: t, local: f.local.value, prs: f.prs.value, roadmap: f.roadmap.value, state: f.state.value, siblings: siblings.get(repo.id) || [], session, jobs, subagents, outcome: ended, now: t, last });
       const stale = staleOf(f, t);
       return stale.length && !out.row.error ? { ...out, row: { ...out.row, stale: { facts: stale } } } : out;
     });

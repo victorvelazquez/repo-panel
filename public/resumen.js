@@ -84,10 +84,12 @@
   // ONE line: the next unit (full entrega and result in the title), or what a blocked repo waits for.
   function nextHtml(r) {
     if (r.error) return `<div class="rs-next rs-err" title="${esc(r.error)}">${esc(r.error)}</div>`;
-    if (r.next) {
-      const line = `${r.next.id} — ${r.next.entrega ?? ''}`;
-      const result = /[^\s—–-]/.test(r.next.resultadoVisible ?? '') ? `\nResult: ${r.next.resultadoVisible}` : '';
-      return `<div class="rs-next" title="${esc(line + result)}"><span class="rs-sub">Next</span> · ${esc(line)}</div>`;
+    // P8d: a clone on a task branch shows that task (Now); otherwise the next row of its lane.
+    const unit = r.now || r.next;
+    if (unit) {
+      const line = `${unit.id} — ${unit.entrega ?? ''}`;
+      const result = /[^\s—–-]/.test(unit.resultadoVisible ?? '') ? `\nResult: ${unit.resultadoVisible}` : '';
+      return `<div class="rs-next" title="${esc(line + result)}"><span class="rs-sub">${r.now ? 'Now' : 'Next'}</span> · ${esc(line)}</div>`;
     }
     const waits = (b) => [...(b.waitsFor || []), ...(b.external || [])];
     const text = (b) => (waits(b).length ? `${b.unit} → ${waits(b).join(', ')}` : `${b.unit} is blocked`);
@@ -147,7 +149,7 @@
     if (r.loading) return loadingCard(r, id);
     const lm = r.lastMovement || {};
     const a = r.error ? null : r.action;
-    const cls = r.session && r.session.state === 'waiting' ? ' ask' : !r.error && !r.next && (r.blocking || []).length ? ' block' : '';
+    const cls = r.session && r.session.state === 'waiting' ? ' ask' : !r.error && !r.now && !r.next && (r.blocking || []).length ? ' block' : '';
     const prs = !r.error && ctx.prsFor ? ctx.prsFor(r.id) : null;
     const chips = r.error ? '' : chipsOf(ctx.changesFor ? ctx.changesFor(r.id) : null, r.id) + viewChip('idleChip', ctx.idleFor ? ctx.idleFor(r.id) : null, ctx.now) + prChipOf(prs) + viewChip('conflictChip', prs) + viewChip('sizeChip', prs) + (a && a.kind === 'manual' ? '<span class="chip red">▲ manual action</span>' : '');
     // RP88b: the frame is V.RepoCard (view.js), shared with the board card; what is specific to the Summary card is built here.

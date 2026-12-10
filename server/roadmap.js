@@ -61,8 +61,9 @@ async function roadmapState(repo) {
   }
   if (!data.available) return data;
   // The file is cached by sha, but the derived states depend on live Git and GitHub state.
-  const derived = lib.deriveUnitStates(data.rows, await derivedFacts(repo, base).catch(() => ({})));
-  return { ...data, derived, next: lib.nextUnit(data.rows, derived), summary: lib.roadmapSummary({ ...data, derived }) };
+  const [facts, origin] = await Promise.all([derivedFacts(repo, base).catch(() => ({})), originOf(repo)]);
+  const derived = lib.deriveUnitStates(data.rows, facts);
+  return { ...data, origin, derived, next: lib.nextUnit(data.rows, derived), summary: lib.roadmapSummary({ ...data, derived }) };
 }
 
 // Live facts that link units to work: branches (bounded) and open PRs. Any failure means "no info".
@@ -78,6 +79,12 @@ async function openPrsFor(repo) {
   try { if (r.code === 0) prs = JSON.parse(r.stdout).map((p) => ({ number: p.number, title: p.title, head: p.headRefName })); } catch { /* no PRs */ }
   prsCache.set(repo.id, { t: Date.now(), prs });
   return prs;
+}
+
+// P8d: the remote this clone comes from, as one key for its clones; null when there is none.
+async function originOf(repo) {
+  const r = await git(repo.path, ['remote', 'get-url', 'origin']).catch(() => null);
+  return r && r.code === 0 ? lib.normalizeRemote(r.stdout) : null;
 }
 
 async function derivedFacts(repo, base) {

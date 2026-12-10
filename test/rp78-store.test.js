@@ -67,7 +67,7 @@ const REAL_MAX_RANK = 2 + Math.max(...Object.values(lib.QUEUE_RANK)) + 3;
 const LOADING = (name, room = null) => ({
   id: idOf(name), name, group: 'G', room, loading: true, branch: null,
   progress: { total: null, completada: null, enRevision: null, bloqueada: null, pendiente: null, enCurso: null },
-  session: { state: 'unknown' }, next: null, blocking: [], lastMovement: { at: null, what: null }, action: null, error: null, needs: false,
+  session: { state: 'unknown' }, now: null, next: null, blocking: [], lastMovement: { at: null, what: null }, action: null, error: null, needs: false,
 });
 
 // ---------- points 1-2: facts and snapshot ----------
