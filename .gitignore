@@ -11,3 +11,5 @@ autopilot-log.jsonl
 room-orders.json
 room-orders.json.tmp
 room-orders.jsonl
+bitacora/
+.env
