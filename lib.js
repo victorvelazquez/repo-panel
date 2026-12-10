@@ -345,6 +345,30 @@ function parseRoadmap(markdown) {
   return result(rows, rmNext(rows, byId, cyclic, {}));
 }
 
+// RP310: closed rows can move to a history file next to the roadmap, with the same table header.
+function roadmapHistoryPath(file) {
+  return String(file).replace(/(\.md)?$/i, (ext) => `-historial${ext}`);
+}
+
+// The roadmap and its history read as one: the history goes after the roadmap, so its tables continue the roadmap's
+// table (RP308a). Rows and problems that come from the history say so (`file: 'history'`) with their own line.
+function parseRoadmapWithHistory(markdown, history) {
+  if (typeof history !== 'string') return parseRoadmap(markdown);
+  const head = (typeof markdown === 'string' ? markdown : '').replace(/\r\n/g, '\n').replace(/\n*$/, '\n\n');
+  const offset = head.split('\n').length - 1;
+  const r = parseRoadmap(head + history);
+  const fromHistory = (x) => { if (x.line > offset) { x.line -= offset; x.file = 'history'; } };
+  r.rows.forEach(fromHistory);
+  r.problems.forEach(fromHistory);
+  const rowLine = (l) => /^\s*\|/.test(l) && !/^\s*\|\s*:?-/.test(l) && !/^\s*\|\s*ID\s*\|/i.test(l);
+  if (!r.rows.some((x) => x.file === 'history') && history.split('\n').some(rowLine)) {
+    r.problems.push({ line: 1, severity: 'error', code: 'history-unread', file: 'history',
+      message: 'The history has rows but no table with the same header as the roadmap; they are ignored' });
+  }
+  r.problems.sort((a, b) => (a.file === 'history') - (b.file === 'history') || a.line - b.line);
+  return r;
+}
+
 // RP138: the matcher lives in view.js (the page needs it too); this is the same function.
 const { matchesUnitId, pickMergeMethod, pendingSequence } = require('./public/view.js'); // RP227: pickMergeMethod is the one rule the page shows too; RP299: so is pendingSequence
 
@@ -542,6 +566,6 @@ module.exports = {
   limitResetAt,
   PI_COMMANDS, piCommandName, pickMergeMethod,
   repoId, parseStatus, parseNumstat, parseGoneBranches, parseBaseBranch, staleBranch, statusLetter,
-  summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, safeRelPath, roadmapSummary,
+  summarizeChecks, blockedReason, enrichPr, encodeRef, parseRoadmap, parseRoadmapWithHistory, roadmapHistoryPath, safeRelPath, roadmapSummary,
   matchesUnitId, pendingSequence, deriveUnitStates, nextUnit, workQueue, QUEUE_RANK, conformityReport, RM_REQUIRED, autopilotReport,
 };

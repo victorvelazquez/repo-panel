@@ -46,13 +46,16 @@ async function roadmapState(repo) {
   if (rf.reason === 'no-repo') return { available: false, reason: 'no-repo' };
   if (rf.reason === 'no-base') return { available: false, reason: 'no-base', base: rf.base, path: file };
   if (rf.reason === 'error') return { available: false, reason: 'error', base: rf.base, path: file };
+  // RP310: the closed rows may live in the history file; a failed read is an error, never a roadmap without them.
+  const hf = rf.available ? await remoteFile(repo, lib.roadmapHistoryPath(file)) : null;
+  if (hf && hf.reason === 'error') return { available: false, reason: 'error', base: rf.base, path: file };
   const { base, sha } = rf;
   const key = `${repo.id}|${file}`;
   const hit = roadmapCache.get(key);
   let data = hit && hit.sha === sha ? hit.data : null;
   if (!data) {
     data = rf.available
-      ? withSummary({ available: true, base, sha, path: file, ...lib.parseRoadmap(rf.text) })
+      ? withSummary({ available: true, base, sha, path: file, ...lib.parseRoadmapWithHistory(rf.text, hf.available ? hf.text : null) })
       : { available: false, reason: 'missing', base, path: file };
     roadmapCache.set(key, { sha, data });
   }

@@ -1,6 +1,6 @@
 'use strict';
 // RPC4 (S6, S8): the series that replaced the terminal program with pi over RPC is closed. Nothing outside the history names that program any more, the CSS keeps no class of the
-// cards that were deleted on the way (RP95, absorbed by RPC4), and the README says where the page code lives. History is only docs/ROADMAP.md, the fichas under odd/ and the mockups
+// cards that were deleted on the way (RP95, absorbed by RPC4), and the README says where the page code lives. History is only docs/ROADMAP.md and its docs/ROADMAP-historial.md (RP310), the fichas under odd/ and the mockups
 // under design/: they tell what happened and may name it. The word is built in pieces so this file does not name it either.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,7 +13,7 @@ const ROOT = path.join(__dirname, '..');
 const NAME = new RegExp('or' + 'ca', 'i');
 const SKIP_DIRS = new Set(['node_modules', '.git', '.panel', '.atl']); // the person's own scratch folders: Git ignores them, so they are not part of the repository
 const HISTORY_DIRS = ['odd', 'design'];
-const HISTORY_FILES = ['docs/ROADMAP.md'];
+const HISTORY_FILES = ['docs/ROADMAP.md', 'docs/ROADMAP-historial.md'];
 const TEXT = /\.(js|json|md|html|css|yml|yaml|txt|cmd|sh)$/i;
 
 function walk(dir = ROOT, rel = '') {
@@ -41,7 +41,7 @@ test('no file outside the history names the program the series replaced', () => 
 });
 
 test('the history exemption is exactly the roadmap, the fichas and the mockups, and those places exist', () => {
-  assert.deepEqual(HISTORY_FILES, ['docs/ROADMAP.md']);
+  assert.deepEqual(HISTORY_FILES, ['docs/ROADMAP.md', 'docs/ROADMAP-historial.md']);
   assert.deepEqual(HISTORY_DIRS, ['odd', 'design']);
   for (const p of [...HISTORY_FILES, ...HISTORY_DIRS]) assert.ok(fs.existsSync(path.join(ROOT, p)), p);
   assert.ok(files().length > 100, 'the list sees the repository');
