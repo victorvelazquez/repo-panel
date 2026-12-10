@@ -123,6 +123,12 @@
     return open(label, `${label} · ${a.label ?? ''}`, 'primary', a.kind === 'answer' || a.kind === 'waiting' ? a.kind : '');
   }
 
+  // RP311: the note a session that already ended left in .panel/state.json, as data: a gray line, never a button. `ctx.noteFor` gives its text or ''.
+  function endedNoteHtml(r, ctx) {
+    const text = !r.error && ctx.noteFor ? String(ctx.noteFor(r.id) || '') : '';
+    return text ? `<div class="rs-sub rs-ended" title="${esc(`${text}\n\nThe session that wrote this already ended`)}"><span class="dot dot-gray"></span> ${esc(text)}</div>` : '';
+  }
+
   // RP78: a repo whose facts are still being read is a calm placeholder: no button, no action, not clickable, never an error look.
   const loadingCard = (r, id) => `<article class="rs-card rs-loading" data-id="${id}" aria-busy="true" aria-label="${esc(r.name)}">
       <div class="rs-l1"><b class="rs-name" title="${esc(r.name)}">${esc(r.name)}</b><span class="rs-spacer"></span><span class="rs-sub" role="status">Loading…</span></div>
@@ -149,7 +155,7 @@
       // RP94c: the subject of the last commit (the row already had it as the tooltip of the time), on its own small line.
       commit: !r.error && typeof lm.what === 'string' && lm.what.trim() ? `<span class="rs-sub rs-commit" title="${esc(lm.what.trim())}">${esc(lm.what.trim())}</span>` : '',
       meta: `<span class="rs-sub rs-when" title="${esc(lm.what ?? '')}">${esc(relativeTime(lm.at, ctx.now))}</span>${r.error ? '<span class="chip red">▲ error</span>' : sessionChip(r, ctx)}`,
-      body: `${r.error ? noData : progressHtml(r.progress, r.id)}${nextHtml(r)}${actionButton(r, ctx)}`,
+      body: `${r.error ? noData : progressHtml(r.progress, r.id)}${nextHtml(r)}${endedNoteHtml(r, ctx)}${actionButton(r, ctx)}`,
     }, 'summary');
   }
 

@@ -366,6 +366,7 @@ details.pop > summary:focus-visible { outline: 2px solid var(--blue); outline-of
 .rs-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rs-err { color: var(--red); }
 .rs-sub { color: var(--muted); font-size: 12px; }
+.rs-ended { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* RP311: the note of an ended session, one gray line */
 .rs-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); flex: 1; min-width: 60px; }
 .rs-seg { display: block; }
 .rs-done { background: var(--green); } .rs-pr { background: var(--blue); } .rs-blk { background: var(--red); } .rs-pend { background: #3a4350; }

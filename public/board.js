@@ -215,7 +215,7 @@ function reqWarn(r) {
 // RP94b2: it is left out only where it would repeat the roadmap block (a `working` or outdated state on a card that has the block); see V.stateLineHidden.
 const hasRoadmapBlock = (r) => !!(S.roadmap[r.id] && S.roadmap[r.id].available && S.roadmap[r.id].summary);
 function stateRow(r) {
-  const l = V ? V.stateLine(S.state[r.id]) : null;
+  const l = V ? V.stateLine(S.state[r.id], { session: sessionOf(r.id) }) : null;
   if (!l || V.stateLineHidden(S.state[r.id], l, hasRoadmapBlock(r))) return '';
   if (l.kind === 'outdated') return `<div class="state-line" title="${esc(l.title)}"><span class="dot dot-${l.dot}"></span></div>`;
   return `<div class="state-line" title="${esc(l.title)}"><span class="dot dot-${l.dot}"></span><span class="state-text">${esc(l.text)}</span></div>`;

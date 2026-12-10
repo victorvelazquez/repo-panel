@@ -30,7 +30,7 @@ function queueItems() {
     const { p, prs, dirty, unpushed } = m;
     const rm = m.roadmap;
     const s = rm && rm.available ? rm.summary : null;
-    const flags = V ? V.queueFlags(S.local[r.id], m.state, verdictOf(r), { override: S.showCommit.has(r.id) }) : {};
+    const flags = V ? V.queueFlags(S.local[r.id], m.state, verdictOf(r), { override: S.showCommit.has(r.id), session: sessionOf(r.id) }) : {};
     return {
       id: r.id, name: r.name, dirty, unpushed, stale: !!p.stale, hasPrs: (V ? V.taskPrs(prs, S.roadmap[r.id] && S.roadmap[r.id].available === true ? S.roadmap[r.id].rows : null, { branch: S.local[r.id].branch }) : prs).length > 0, ...flags, // RP138
       ready: prs.filter((x) => x.ready && !S.snoozed.has(snoozeKey(r.id, x.number))).map((x) => ({ number: x.number, title: x.title })),
@@ -423,7 +423,7 @@ function drawSummary() {
   const box = $('#summary');
   const ctx = {
     now: Date.now(), scope, rooms: S.rooms, q: S.q, group: S.group, roomData: { rooms: roomList() }, filter: S.sfilter, live: S.slive, collapsed: S.collapsed, failed: S.summaryFailed,
-    flowFor: summaryFlow, holdFor: summaryHold, liveFor: summaryLive, changesFor: summaryChanges, prsFor: summaryPrs, idleFor: summaryIdle, sending: S.sending, busy: busyView(), chatId: S.chat.id,
+    flowFor: summaryFlow, holdFor: summaryHold, noteFor: (id) => (V ? V.endedSessionNote(S.state[id], { session: sessionOf(id) }) : ''), liveFor: summaryLive, changesFor: summaryChanges, prsFor: summaryPrs, idleFor: summaryIdle, sending: S.sending, busy: busyView(), chatId: S.chat.id,
   };
   drawListHead(ctx, kept);
   const changed = paint(box, R.summaryView(summaryShown(), ctx));
