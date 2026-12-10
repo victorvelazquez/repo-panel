@@ -112,6 +112,8 @@ const COMMAND_WAITS = 'Commands wait until the session is free: send it when the
 const SHELL_WAITS = 'Shell commands wait until the session is free: send it when the run ends';
 const SHELL_MAX = TEXT_MAX;
 const SHELL_MS = 30 * 60 * 1000;
+// RP290: how long POST /api/rpc/prompt waits for pi's answer before it says `sent` (callers such as the room's `say` give up at 40 s).
+const ACK_MS = 10000;
 // The abort sent after that wait is short, so the 409 reaches the page (which waits one minute more) even when pi does not answer it.
 const SHELL_ABORT_MS = 15000;
 // RP239: how long Stop waits for abort_retry before it sends the abort anyway.
@@ -226,7 +228,7 @@ function wire(e) {
   return e;
 }
 
-function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore(), permissionMode = null, modeLog = NO_LOG, desktopMs = 5000, reposeRetryMs = 2000, limitOf = () => null, limitSlackMs = 60000 }) {
+function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClient, max = 6, adoptedOf = (id) => (loadConfig().sessions || {})[id], adopt = () => {}, replaceAdopted = () => {}, env = process.env, contextMs = 10000, commandsMs = 5000, compactMs = 600000, suffix = () => crypto.randomBytes(3).toString('hex'), queues = createQueueStore(), permissionMode = null, modeLog = NO_LOG, desktopMs = 5000, reposeRetryMs = 2000, limitOf = () => null, limitSlackMs = 60000, ackMs = ACK_MS }) {
   const live = new Map(); // repo id -> { client, sessionId, ready }
   // F3: `held` (repo id -> { steering, followUp, confirmed }) is the saved queue that is not in pi: left by an earlier panel or by a session that ended without the person.
   // The store always holds, in order, pi's queue of the live session (`entry.queue`), what was sent to pi and pi has not shown it took (`entry.pending`), and `held`;
@@ -340,6 +342,16 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
     try { return await entry.client.request(type, fields, ...(opts ? [opts] : [])); } catch (e) { throw refusal(e); }
   };
   const askLong = (entry, type, fields) => ask(entry, type, fields, { timeoutMs: SHELL_MS });
+  // RP290: pi answers a prompt only after its preflight (input hooks, templates, the start of the run: tens of seconds on a loaded machine), longer than a caller
+  // waits. Past `ackMs` the order counts as `sent` and the rest goes on behind the answer; a later refusal is published with its fixed message only.
+  // Checks that refuse before pi still reject at once: prompt() runs them before its first await.
+  async function answerWithin(id, work) {
+    let late = false;
+    let timer;
+    work.catch((e) => { if (late) publish(id, { kind: 'prompt-failed', error: e instanceof HttpError ? e.message : 'The session failed' }); });
+    const sent = new Promise((resolve) => { timer = setTimeout(() => { late = true; resolve({ disposition: 'sent' }); }, ackMs); });
+    try { return await Promise.race([work, sent]); } finally { clearTimeout(timer); }
+  }
 
   // RP279: the request goes through the client's own Desktop RPC transport (one at a time, answered by requestId, null after desktopMs).
   async function keepMode(id, entry, event, fell = null) {
@@ -626,6 +638,7 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       const entry = notRenewing(running(id));
       if (entry.compacting) throw new HttpError(409, 'The session is compacting its context: wait a moment'); // pi would refuse it too
       deliver(id, entry); // F3 (S5): a saved queue that may go goes first, also while start() still loads the commands
+      if (entry.restored && message.startsWith('/')) throw new HttpError(409, COMMAND_WAITS); // RP290: told at once, not after the queue went
       if (entry.delivering) await entry.delivering; // a new message goes behind it
       const how = entry.restored ? 'followUp' : behavior;
       if (how && message.startsWith('/')) throw new HttpError(409, COMMAND_WAITS);
@@ -639,6 +652,8 @@ function createRpcHost({ resolve, repoOf, publish, createClient = createRpcClien
       }
       return ask(entry, 'prompt', { ...fields, streamingBehavior: 'followUp' });
     },
+    // RP290: POST /api/rpc/prompt only. The panel's own callers (piSend, the room's report) keep awaiting prompt(): their send lock holds until pi answers.
+    promptWithin(id, value, opts) { return answerWithin(id, this.prompt(id, value, opts)); },
     async steer(id, value, { images } = {}) {
       repoOf(id);
       const pics = sentImages(images);
@@ -834,7 +849,7 @@ function rpcApi(host) {
       return host.start(id, { fresh: body.new === true });
     },
     close: (b) => host.close(idOf(bodyOf(b))),
-    prompt: (b) => host.prompt(idOf(bodyOf(b)), b.text, { ...(b.behavior === undefined ? {} : { behavior: b.behavior }), ...(b.images === undefined ? {} : { images: b.images }) }),
+    prompt: (b) => host.promptWithin(idOf(bodyOf(b)), b.text, { ...(b.behavior === undefined ? {} : { behavior: b.behavior }), ...(b.images === undefined ? {} : { images: b.images }) }),
     steer: (b) => host.steer(idOf(bodyOf(b)), b.text, ...(b.images === undefined ? [] : [{ images: b.images }])),
     abort: (b) => host.abort(idOf(bodyOf(b))),
     clearQueue: (b) => host.clearQueue(idOf(bodyOf(b))),
