@@ -1182,13 +1182,17 @@
   // RP237: the permission and configuration commands of the runtime stay in the terminal (the server refuses them too); the text stays in the box with the reason.
   const panelRefusal = (text) => (typeof text === 'string' && /^\/gentle:(desktop|mode|yolo)(?::\d+)?(?![\w:-])/i.test(text.replace(/\p{Default_Ignorable_Code_Point}/gu, '').trim()) ? 'Permission and configuration commands (/gentle:desktop, /gentle:mode, /gentle:yolo) are not available from the panel: use the terminal' : '');
   const steerRefusal = (text) => (typeof text === 'string' && text.trimStart().startsWith('/') ? 'Commands wait until the session is free: send it when the run ends' : '');
-  // RP236: the messages waiting for the session, above the box: each with its kind and its text (escaped, on one line), and Clear queue, which puts them back in the box.
-  function queueRowHtml(q) {
+  // RP236: the messages waiting for the session, above the box: each with its kind and its text (escaped), and Clear queue, which puts them back in the box.
+  // RP289: a text wraps up to 3 lines; Show more starts hidden and chat.js shows it when the text overflows. `open` holds the keys (s<i>, f<i>) the person opened: all the text and Show less.
+  function queueRowHtml(q, open) {
     const steering = q && Array.isArray(q.steering) ? q.steering.filter((t) => typeof t === 'string') : [];
     const followUp = q && Array.isArray(q.followUp) ? q.followUp.filter((t) => typeof t === 'string') : [];
     if (!steering.length && !followUp.length) return '';
-    const item = (kind, t) => `<li class="q-item" title="${esc(t)}"><span class="q-kind">${kind}</span> <span class="q-text">${esc(t)}</span></li>`;
-    return `<div class="q-row" role="status"><span class="q-head">Queued · ${steering.length + followUp.length}</span><ul class="q-list">${steering.map((t) => item('Correction', t)).join('')}${followUp.map((t) => item('After the run', t)).join('')}</ul><button type="button" class="q-clear" data-act="chat-unqueue">Clear queue</button></div>`;
+    const item = (kind, t, key) => {
+      const on = !!(open && typeof open.has === 'function' && open.has(key));
+      return `<li class="q-item${on ? ' open' : ''}"><div class="q-clip"><span class="q-kind">${kind}</span> <span class="q-text">${esc(t)}</span></div><button type="button" class="q-more" data-act="chat-qmore" data-key="${key}"${on ? '' : ' hidden'}>${on ? 'Show less' : 'Show more'}</button></li>`;
+    };
+    return `<div class="q-row" role="status"><span class="q-head">Queued · ${steering.length + followUp.length}</span><ul class="q-list">${steering.map((t, i) => item('Correction', t, `s${i}`)).join('')}${followUp.map((t, i) => item('After the run', t, `f${i}`)).join('')}</ul><button type="button" class="q-clear" data-act="chat-unqueue">Clear queue</button></div>`;
   }
 
   // The message-box history (RP83, S3), like the prompt of pi: the texts the person sent to the session (the chat's own messages, then the
