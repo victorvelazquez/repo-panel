@@ -96,6 +96,10 @@
   }
 
   // ONE primary button reusing the page's own data-act machinery.
+  // P8b: the accessible name of a button that sends a command to a session says which repo it is for, so the buttons of
+  // several cards are told apart. It keeps the visible label inside it. Without a repo name there is no label (the title stays).
+  function piLabel(label, name) { return name ? `Send ${label} to ${name}` : ''; }
+  const piAria = (label, name) => { const t = piLabel(label, name); return t ? ` aria-label="${esc(t)}"` : ''; };
   function actionButton(r, ctx) {
     const id = esc(r.id);
     const a = r.error ? null : r.action;
@@ -110,12 +114,12 @@
     if (r.error) return open('See error', 'See error in the chat');
     if (!a) return '';
     if (a.kind === 'merge') return `<button class="merge" data-act="merge" data-id="${id}" data-n="${esc(a.pr)}" title="Merge #${esc(a.pr)}" aria-label="Merge #${esc(a.pr)}"${ctx.busy && ctx.busy[`${r.id}:${a.pr}`] ? ' disabled' : ''}>${esc(clip(`Merge #${a.pr}`, LABEL_MAX))}</button>`;
-    if (a.kind === 'branch') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-base" title="${esc(held || 'Send /flow-base to the open session of this repo')}"${heldAttr}>/flow-base</button>`;
-    if (a.kind === 'start') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-next" title="${esc(held || `Send /flow-next to the open session of this repo (starts ${r.next ? r.next.id : ''})`)}"${heldAttr}>/flow-next</button>`;
+    if (a.kind === 'branch') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-base" title="${esc(held || 'Send /flow-base to the open session of this repo')}"${piAria('/flow-base', r.name)}${heldAttr}>/flow-base</button>`;
+    if (a.kind === 'start') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-next" title="${esc(held || `Send /flow-next to the open session of this repo (starts ${r.next ? r.next.id : ''})`)}"${piAria('/flow-next', r.name)}${heldAttr}>/flow-next</button>`;
     if (a.kind === 'deliver') {
       const f = ctx.flowFor ? ctx.flowFor(r.id) : null;
       return f
-        ? `<button class="primary" data-act="pi" data-id="${id}" data-cmd="${esc(f.cmd)}" title="${esc(held || f.reason || `Send /${f.cmd} to the open session of this repo`)}"${f.disabled || held ? ' disabled' : ''}>${esc(f.label)}</button>`
+        ? `<button class="primary" data-act="pi" data-id="${id}" data-cmd="${esc(f.cmd)}" title="${esc(held || f.reason || `Send /${f.cmd} to the open session of this repo`)}"${piAria(f.label, r.name)}${f.disabled || held ? ' disabled' : ''}>${esc(f.label)}</button>`
         : '<button class="primary" disabled title="This repo\'s local state is not loaded yet">Deliver</button>';
     }
     // answer and waiting get data-kind so the stylesheet can colour them amber; manual stays neutral.
@@ -1243,7 +1247,7 @@
   // actionMenu). Nothing available draws nothing: the session state above the box already says why. `ctx.sending` disables them while an order is on its way.
   function actionButtonsHtml(menu, id, ctx = {}) {
     const items = menu && Array.isArray(menu.items) ? menu.items : [];
-    return items.filter((i) => i && i.available).map((i) => `<button type="button" class="c-act" data-act="pi" data-id="${esc(id)}" data-cmd="${esc(i.cmd)}" title="${esc(i.why || `Send ${i.label} to the open session of this repo`)}"${ctx.sending ? ' disabled' : ''}>${esc(i.label)}</button>`).join('');
+    return items.filter((i) => i && i.available).map((i) => `<button type="button" class="c-act" data-act="pi" data-id="${esc(id)}" data-cmd="${esc(i.cmd)}" title="${esc(i.why || `Send ${i.label} to the open session of this repo`)}"${piAria(i.label, ctx.name)}${ctx.sending ? ' disabled' : ''}>${esc(i.label)}</button>`).join('');
   }
   // RP175: the Merge button of the composer (it left the footer of the column). `g` is what columnGit gives (id, the open PR of THE CURRENT branch, and merge: what V.mergeButton decides plus `why`). It is the same button as the card
   // (data-act="merge"); with no PR nothing is drawn. It is only the button: the reason it is off is not written here (RP191, S22: the PR's reason is the placeholder of the message box, V.mergeNote). Total.
@@ -1853,5 +1857,5 @@
     };
   }
 
-  return { feedSessionView, autopilotView, roomAutopilotView, roomAutopilotModes, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
+  return { feedSessionView, autopilotView, roomAutopilotView, roomAutopilotModes, autopilotReqView, autopilotModes, autopilotSwitchHtml, autopilotReportHtml, fitImageSize, attachPick, attachStripHtml, ATTACH_MAX, tokensShort, yesNoOf, mergeSheetHtml, repoStatus, esc, mdHtml, settingsView, memoryChipHtml, modeChipHtml, ctxChipHtml, sessionTotals, compactButtonHtml, legendHtml, listCount, blockWidths, columnView, membersView, ROOM_COLUMN_TABS, treeFolderPaths, fileView, COLUMN_TABS, columnDetail, chatMenuHtml, headChipsHtml, statusIconsHtml, composerState, askAllowed, askCard, actionMenu, piLabel, actionButtonsHtml, composerMergeHtml, composerNote, chatHead, optionCut, footButtons, busyBehavior, bashOf, shellHtml, SHELL_WAITS, steerRefusal, panelRefusal, queueRowHtml, notesView, notesStatus, tasksView, parseDiff, changesView, filesView, inputHistory, historyStep, canRecall, sessionState, sessionLabelHtml, sessionCloseHtml, sessionTerminalHtml, terminalBlockHtml, recentlyActive, chatBody, quickReplies, quickOf, quickRow, userCount, normalizeScope, filterRows, relativeTime, scopeBar, summaryView, summaryTools, visibleRows };
 }));

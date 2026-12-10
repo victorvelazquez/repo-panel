@@ -185,7 +185,7 @@ const repoName = (r, url) => (url
 const removeItem = (r) => `<button role="menuitem" data-act="remove" data-id="${r.id}" title="Remove from panel (deletes nothing)">Remove from panel…</button>`;
 
 // Sends the command to the repo's pi session over RPC; the server refuses when that is not safe.
-const piBtn = (r, cmd, label = `/${cmd}`, { title = `Send /${cmd} to the open session of this repo`, pr, disabled = false } = {}) => `<button data-act="pi" data-id="${r.id}" data-cmd="${cmd}"${pr ? ` data-pr="${pr}"` : ''} title="${esc(title)}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
+const piBtn = (r, cmd, label = `/${cmd}`, { title = `Send /${cmd} to the open session of this repo`, pr, disabled = false } = {}) => `<button data-act="pi" data-id="${r.id}" data-cmd="${cmd}"${pr ? ` data-pr="${pr}"` : ''} title="${esc(title)}"${R && r.name ? ` aria-label="${esc(R.piLabel(label, r.name))}"` : ''}${disabled ? ' disabled' : ''}>${esc(label)}</button>`; // P8b: the repo in the accessible name
 
 // "⋯" menu of a card. Its open state lives in S (the page redraws on every refresh); `slot` tells apart
 // the several cards of one repo. Empty while the requirements are not loaded or nothing is left to do.

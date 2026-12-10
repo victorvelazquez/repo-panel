@@ -61,7 +61,7 @@ const view = (rows, ctx = {}) => R.summaryView({ rows, attention: [], generatedA
 
 test('start action: a primary /flow-next button that sends the key through data-act="pi"', () => {
   const html = view([row()]);
-  assert.match(html, /<button class="primary" data-act="pi" data-id="r1" data-cmd="flow-next" title="Send \/flow-next to the open session of this repo \(starts T5\)">\/flow-next<\/button>/);
+  assert.match(html, /<button class="primary" data-act="pi" data-id="r1" data-cmd="flow-next" title="Send \/flow-next to the open session of this repo \(starts T5\)" aria-label="Send \/flow-next to repo">\/flow-next<\/button>/);
   assert.doesNotMatch(html, /Start T5/);
 });
 
