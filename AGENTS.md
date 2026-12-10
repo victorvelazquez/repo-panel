@@ -156,6 +156,7 @@ Decisión de la persona (9 de diciembre de 2026, RP308a). `docs/ROADMAP.md` tien
 - Cada línea de la cabecera dice solo el estado actual; lo de las unidades anteriores queda en Git.
 - Al cerrar una fila, sus `Notas` quedan en una línea (hasta 300 caracteres) y el detalle va a su ficha.
 - La tabla está partida en tablas con el mismo encabezado, que el panel lee como una sola. Cuando la última llega a 40 filas o a 20.000 caracteres, abrí otra igual debajo, separada por una línea vacía.
+- Decisión de la persona (9 de diciembre de 2026, RP310): `docs/ROADMAP-historial.md` es parte del roadmap y el panel lo lee junto con `docs/ROADMAP.md`. Al cerrar una fila, en el mismo diff pasa a `Completada` y la movés al final de `docs/ROADMAP-historial.md`, abriendo otra tabla igual si la última llegó a 40 filas o a 20.000 caracteres. `docs/ROADMAP.md` solo tiene filas abiertas.
 - `test/rp308-roadmap-continuation.test.js` falla si alguna de estas reglas no se cumple.
 
 ## Piloto automático

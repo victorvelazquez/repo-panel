@@ -103,7 +103,8 @@ test('rp256a-f: sala.json takes an optional prefijo (capitals and digits, not re
 const fakeGit = (roadmaps) => async (cwd, args) => {
   const name = path.basename(cwd);
   if (args[0] === 'symbolic-ref') return { code: 0, stdout: 'refs/remotes/origin/main\n' };
-  if (args[0] === 'show' && roadmaps[name]) return { code: 0, stdout: roadmaps[name] };
+  if (args[0] === 'show' && args[1].endsWith(':docs/ROADMAP.md') && roadmaps[name]) return { code: 0, stdout: roadmaps[name] };
+  if (args[0] === 'show' && args[1].endsWith(':docs/ROADMAP-historial.md') && roadmaps[`${name}-historial`]) return { code: 0, stdout: roadmaps[`${name}-historial`] };
   return { code: 128, stdout: '', stderr: 'fatal' };
 };
 const fakeGh = (prs) => async (cwd) => (prs[path.basename(cwd)] === null ? { code: 1, stdout: '' } : { code: 0, stdout: JSON.stringify(prs[path.basename(cwd)] || []) });
@@ -132,4 +133,15 @@ test('rp256a-h: colaOfRoom answers 404 for an unknown room or a room without sal
   for (const [name, status] of [['nope', 404], ['None', 404], ['Bad', 400], [undefined, 404]]) {
     await assert.rejects(colaOfRoom(name, deps), (e) => e.status === status);
   }
+});
+
+test('rp310: cola reads the history next to the roadmap, so a row of another member that waits on a closed row in it can run', async () => {
+  const git = fakeGit({
+    core: roadmap([['A3', '', 'Pendiente']]), 'core-historial': roadmap([['A1', '', 'Completada']]),
+    web: roadmap([['B1', 'CORE-A1', 'Pendiente']]),
+  });
+  const sala = loadSala(salaDir('s-hist', [{ nombre: 'core', ruta: 'core', prefijo: 'CORE' }, { nombre: 'web', ruta: 'web' }])).sala;
+  const c = await cola({ sala, git, gh: fakeGh({ core: [], web: [] }), now: () => new Date('2026-12-09T12:00:00Z') });
+  assert.deepEqual(ids(c), [['core:A3', 'web:B1']]);
+  assert.deepEqual(c.esperan, []);
 });

@@ -129,12 +129,13 @@ function buildCola(members) {
 async function readMember(m, git, gh) {
   const sym = await git(m.ruta, ['symbolic-ref', 'refs/remotes/origin/HEAD']).catch(() => null);
   const base = lib.parseBaseBranch(sym && sym.code === 0 ? sym.stdout : '');
-  const [show, prs] = await Promise.all([
+  const [show, hist, prs] = await Promise.all([
     git(m.ruta, ['show', `origin/${base}:docs/ROADMAP.md`]).catch(() => null),
+    git(m.ruta, ['show', `origin/${base}:${lib.roadmapHistoryPath('docs/ROADMAP.md')}`]).catch(() => null),
     gh(m.ruta, ['pr', 'list', '--state', 'open', '--limit', '50', '--json', 'title']).catch(() => null),
   ]);
   const out = { nombre: m.nombre, prefijo: m.prefijo || null, read: { error: 'no-roadmap' }, prs: [] };
-  if (show && show.code === 0) out.read = lib.parseRoadmap(show.stdout);
+  if (show && show.code === 0) out.read = lib.parseRoadmapWithHistory(show.stdout, hist && hist.code === 0 ? hist.stdout : null);
   let list = null;
   try { list = prs && prs.code === 0 ? JSON.parse(prs.stdout) : null; } catch { list = null; }
   if (Array.isArray(list)) out.prs = list.filter((p) => p && typeof p.title === 'string');
