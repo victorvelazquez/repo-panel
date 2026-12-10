@@ -59,6 +59,8 @@ const scrubbed = (v) => JSON.parse(scrub(JSON.stringify(v)));
 
 // RP76: these POSTs only calculate; every other POST is an action of the person and goes through the interactive lane.
 const READ_ONLY_POSTS = new Set(['POST /api/queue', 'POST /api/conformity']);
+// RP291: the only body fields POST /api/pi takes.
+const PI_BODY_KEYS = new Set(['id', 'command', 'pr', 'scope', 'args']);
 // RP80b: after these actions end (success or failure) the store catches up that repo, fire-and-forget.
 const CATCH_UP_POSTS = new Set(['POST /api/merge', 'POST /api/rerun', 'POST /api/fetch', 'POST /api/pi']);
 // No client, no work: a store that has never been asked (awake() false) is left alone; a store without awake() is always called.
@@ -268,7 +270,11 @@ const routes = {
   'POST /api/rerun': (q, b) => rerunFailed(findRepo(b.id), Number(b.number)),
   'POST /api/snooze': (q, b) => setSnoozed(b.id, Number(b.number), !!b.on, !!b.wasReady),
   'POST /api/dismiss': (q, b) => setDismissed(b.id, !!b.on),
-  'POST /api/pi': (q, b, d) => piSend(findRepo(b.id), b.command, d.rpcHost, d.requirements, { pr: b.pr, prs: d.prs, lock: d.lock, jobs: d.jobsOf, ...(b && b.scope !== undefined ? { scope: b.scope, autopilotReqs: d.autopilotReady } : {}) }),
+  // RP291: a field the route does not know is a 400, never ignored: the browser cannot slip anything else into the order.
+  'POST /api/pi': (q, b, d) => {
+    if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => !PI_BODY_KEYS.has(k))) throw new HttpError(400, 'The body of /api/pi takes only id, command, pr, scope and args');
+    return piSend(findRepo(b.id), b.command, d.rpcHost, d.requirements, { pr: b.pr, prs: d.prs, lock: d.lock, jobs: d.jobsOf, args: b.args, ...(b.scope !== undefined ? { scope: b.scope, autopilotReqs: d.autopilotReady } : {}) });
+  },
   // RP99: a session cannot be adopted while the repo has one live or starting (a start takes up to five minutes): it would end with the adopted session in the chat and another one running.
   'POST /api/sessions/adopt': (q, b, d) => {
     if (d.rpcHost && d.rpcHost.stateOf(b && b.id) !== 'closed') throw new HttpError(409, 'This repo has a session running: close it first');

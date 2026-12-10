@@ -76,6 +76,12 @@ async function fixPrOrderFor(repo, number, prs) {
 // RP296: the roadmap ID /flow-next may carry (the autopilot picks the row): the ID grammar of the roadmap, one word, never an option or a second line.
 const UNIT_RE = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 
+// RP291: the branch /flow-base may carry, one token of the skill's grammar, never an option, a second line or a second word. What git refuses as a branch
+// (`..`, `//`, a `/.` component, a `.lock` component, a trailing `/` or `.`, `HEAD`) is refused too, and so is what the skill reads as something else: its
+// `list` keyword in any case and a bare number, which it takes as a pick from a listing. The order must land on a branch.
+const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+const isBranchName = (s) => typeof s === 'string' && BRANCH_RE.test(s) && !/\.\.|\/\/|\/\.|[/.]$|\.lock($|\/)/.test(s) && !/^(HEAD|list|\d+)$/i.test(s);
+
 // RP296e: the row the autopilot picked goes after the ID, one field per line, as data: a field never starts a line of its own (no line break, no control or
 // separator character) and is cut at ROW_FIELD_MAX characters (never half of one), so the first line stays the only command. Invisible and direction marks
 // go too: the model reads what the person would see in the table.
@@ -91,6 +97,7 @@ const PERSON_ONLY = new Set(['autopilot-hold']);
 async function orderText(repo, key, requirements, extra) {
   if (key === FIX_PR) return fixPrOrderFor(repo, extra.pr, extra.prs);
   if (extra.unit !== undefined) return `${lib.PI_COMMANDS[key]} ${extra.unit}${extra.row ? rowText(extra.row) : ''}`;
+  if (extra.args !== undefined) return `${lib.PI_COMMANDS[key]} ${extra.args}`;
   if (key === PUT_IN_CONDITIONS && extra.scope === 'autopilot') {
     const req = await Promise.resolve().then(() => extra.autopilotReqs(repo)).catch(() => null);
     if (!req || !req.available || !Array.isArray(req.results)) throw new HttpError(409, 'The autopilot requirements could not be evaluated (is the base branch available?)');
@@ -118,13 +125,15 @@ const REFUSALS = { closed: 'The session is not started', starting: 'The session 
 // server always passes one; without it nothing is refused as a repeat) and the count of background jobs per repo id. `host` is the rpc host (status, prompt).
 // `unit` (RP296) is the roadmap ID of /flow-next only; `row` (RP296e) is that unit's roadmap row, sent with it as data.
 // `scope` (RP296g) is 'autopilot' only, with put-in-conditions: the order then names the autopilot requirements (`autopilotReqs`) instead of the standard ones.
-async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null, unit, row, scope, autopilotReqs = autopilotRequirementsFor } = {}) {
+// `args` (RP291) is the branch of flow-base only.
+async function piSend(repo, key, host, requirements = requirementsFor, { pr, prs = prState, lock = null, jobs = null, unit, row, scope, args, autopilotReqs = autopilotRequirementsFor } = {}) {
   if (typeof key !== 'string' || (key !== PUT_IN_CONDITIONS && key !== FIX_PR && !Object.hasOwn(lib.PI_COMMANDS, key))) throw new HttpError(400, 'Unknown command');
   if (key === FIX_PR && !(Number.isInteger(pr) && pr > 0)) throw new HttpError(400, 'fix-pr needs the pr number of an open pull request (a positive integer)');
   if (unit !== undefined && (key !== 'flow-next' || typeof unit !== 'string' || !UNIT_RE.test(unit))) throw new HttpError(400, 'Only flow-next takes a unit, and it must be a roadmap ID');
   if (row !== undefined && (unit === undefined || !row || typeof row !== 'object' || row.id !== unit)) throw new HttpError(400, 'A row goes only with the /flow-next unit it describes');
   if (scope !== undefined && (key !== PUT_IN_CONDITIONS || scope !== 'autopilot')) throw new HttpError(400, 'Only put-in-conditions takes a scope, and it must be autopilot');
-  const text = await orderText(repo, key, requirements, { pr, prs, unit, row, scope, autopilotReqs });
+  if (args !== undefined && (key !== 'flow-base' || unit !== undefined || !isBranchName(args))) throw new HttpError(400, 'Only flow-base takes args, and it must be one branch name');
+  const text = await orderText(repo, key, requirements, { pr, prs, unit, row, scope, args, autopilotReqs });
   // RP233: a fixed command the session did not load would reach the model as plain chat. An unknown list (null) blocks nothing.
   const name = lib.piCommandName(key);
   const loaded = name && typeof host.commandsOf === 'function' ? host.commandsOf(repo.id) : null;
