@@ -150,6 +150,14 @@ En la zona crítica:
 - que la persona apruebe cada pantalla mirándola;
 - el CI en verde antes de fusionar.
 
+## Tamaño del roadmap
+
+Decisión de la persona (9 de diciembre de 2026, RP308a). `docs/ROADMAP.md` tiene que seguir viéndose con formato y costar pocos tokens:
+- Cada línea de la cabecera dice solo el estado actual; lo de las unidades anteriores queda en Git.
+- Al cerrar una fila, sus `Notas` quedan en una línea (hasta 300 caracteres) y el detalle va a su ficha.
+- La tabla está partida en tablas con el mismo encabezado, que el panel lee como una sola. Cuando la última llega a 40 filas o a 20.000 caracteres, abrí otra igual debajo, separada por una línea vacía.
+- `test/rp308-roadmap-continuation.test.js` falla si alguna de estas reglas no se cumple.
+
 ## Piloto automático
 
 Decisión de la persona (1 de diciembre de 2026, RP296). Prevalece sobre los bloques `entrega` y `ciclo` solo en esto:
