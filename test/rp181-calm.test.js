@@ -26,19 +26,6 @@ test('S1: the Updating line of the Tasks tab (an answer to its own button) is st
   assert.match(read('public', 'resumen.js'), /ctx\.refreshing \? 'Updating…'/);
 });
 
-test('S2: the page has a quiet, hidden-by-default notice with role status, and it is not the red "outdated" banner', () => {
-  const html = read('public', 'index.html');
-  const m = /<div id="stalled"([^>]*)>([^<]+)<\/div>/.exec(html);
-  assert.ok(m, 'a #stalled element');
-  assert.match(m[1], /class="stalled"/);
-  assert.match(m[1], /role="status"/);
-  assert.match(m[1], /\bhidden\b/);
-  assert.match(m[2], /not updating/i);
-  const css = read('public', 'style.css');
-  assert.match(css, /\.stalled\s*\{/);
-  assert.match(css, /\.stalled\[hidden\]\s*\{\s*display:\s*none/);
-});
-
 test('stalledNow: true only when the page is visible and 90 s have passed since the later of the last answer and the moment it became visible', () => {
   assert.equal(V.STALLED_MS, 90000);
   const base = { now: 1_000_000, aliveAt: 1_000_000 - 91_000, visibleAt: 0, hidden: false };
@@ -66,13 +53,6 @@ test('S2: every good answer of the server, and every byte of the event stream, c
   assert.ok(api.indexOf('S.aliveAt') > api.indexOf('if (!res.ok)'), 'only after a good answer');
   assert.match(read('public', 'feed.js'), /ev\.lastByteAt = Date\.now\(\);\s*S\.aliveAt = ev\.lastByteAt;|S\.aliveAt = Date\.now\(\)/);
   assert.match(read('public', 'app.js'), /aliveAt: Date\.now\(\)/);
-});
-
-test('S2: a timer toggles the notice from the pure rule, and it never touches anything else', () => {
-  const src = appSource();
-  assert.match(src, /V\.stalledNow\(/);
-  assert.match(src, /\$\('#stalled'\)\.hidden = /);
-  assert.match(src, /setInterval\(stalledTick, \d+\)/);
 });
 
 test('S3: coming back asks for the Summary and the chat at once, on visibility, pageshow and online', () => {

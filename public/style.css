@@ -260,7 +260,11 @@ a.repo-name:hover { text-decoration: none; color: var(--blue); }
 .queue .chip-btn { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
 .outdated { position: sticky; top: 0; z-index: 6; padding: 8px 16px; background: #2a1213; color: var(--red); border-bottom: 2px solid var(--red); font-weight: 600; }
 .outdated[hidden] { display: none; }
-.stalled { position: sticky; top: 0; z-index: 5; padding: 6px 16px; font-size: 12px; background: color-mix(in srgb, var(--yellow) 14%, var(--panel)); color: color-mix(in srgb, var(--yellow) 70%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--yellow) 40%, var(--panel)); }
+.stalled { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: #2a1213; color: var(--red); border-bottom: 2px solid var(--red); font-weight: 600; }
+.stalled .stalled-hint { font-weight: 400; color: color-mix(in srgb, var(--red) 70%, #fff); }
+.stalled button { margin-left: auto; }
+/* P6: stale cards are dimmed and grey at a glance; they stay usable */
+#summary.is-stale .rs-list { opacity: .55; filter: grayscale(1); transition: opacity .2s, filter .2s; }
 .stalled[hidden] { display: none; }
 .conf-error { color: var(--red); padding: 12px 0; }
 .conf-title, .conf-heading { font-weight: 600; margin: 2px 0; }

@@ -212,12 +212,6 @@ test('an empty payload and a missing payload say so instead of drawing empty car
   assert.match(R.summaryView(null, { now: NOW, scope: { kind: 'all' }, rooms: [], failed: true }), /Summary unavailable/);
 });
 
-test('a failed refresh keeps the cards and adds a small note', () => {
-  const html = view([row()], { failed: true });
-  assert.match(html, /summary unavailable/i);
-  assert.match(html, /alpha/);
-});
-
 test('the bar legend is no longer part of the list (RP121: it is the panel of the info icon in the header of the repos column)', () => {
   assert.doesNotMatch(view(SCOPE_ROWS), /rs-legend/);
   const legend = require('../public/resumen.js').legendHtml();
@@ -365,7 +359,7 @@ test('an unchanged payload (only generatedAt differs) does not rewrite #summary 
   assert.match(page.get('#summary').html, /other/);
 });
 
-test('a failed fetch keeps the last data and shows a small note instead of blanking the cards', async () => {
+test('a failed fetch keeps the last data and raises the red stale notice (P6) instead of blanking the cards', async () => {
   const page = loadPage();
   withRepos(page);
   page.answer(payload([row({ id: 'abc', name: 'demo' })]));
@@ -375,11 +369,12 @@ test('a failed fetch keeps the last data and shows a small note instead of blank
   await page.run('loadSummary()');
   page.flush();
   assert.match(page.get('#summary').html, /demo/);
-  assert.match(page.get('#summary').html, /summary unavailable/i);
+  assert.equal(page.get('#stalled').hidden, false);
+  assert.match(page.get('#stalledText').textContent, /^Not updating · last data /);
   page.answer(payload([row({ id: 'abc', name: 'demo' })]));
   await page.run('loadSummary()');
   page.flush();
-  assert.doesNotMatch(page.get('#summary').html, /summary unavailable/i);
+  assert.equal(page.get('#stalled').hidden, true);
 });
 
 test('the 20 s tick asks only while the Summary tab is shown and the document is visible', async () => {
