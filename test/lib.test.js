@@ -272,7 +272,8 @@ test('parseRoadmap accepts tables without final pipe or final newline', () => {
 
 test('parseRoadmap uses the first table with the required columns', () => {
   const r = lib.parseRoadmap(`| Foo | Bar |\n| --- | --- |\n| 1 | 2 |\n\ntext\n\n${HEAD}| A | a | — | Pendiente |\n\n${HEAD}| Z | z | — | Pendiente |\n`);
-  assert.deepEqual(r.rows.map((x) => x.id), ['A']);
+  // RP308a: a later table with the same header continues it.
+  assert.deepEqual(r.rows.map((x) => x.id), ['A', 'Z']);
   assert.equal(r.rows[0].line, 9);
   assert.deepEqual(r.problems, []);
 });
