@@ -1028,7 +1028,12 @@ button.c-round { flex: none; align-self: flex-end; display: inline-flex; align-i
 .q-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 8px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; font-size: 12px; min-width: 0; }
 .q-head { color: var(--muted); font-weight: 600; }
 .q-list { flex: 1 1 100%; order: 3; list-style: none; margin: 0; padding: 0; min-width: 0; }
-.q-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-item { min-width: 0; padding: 2px 0; }
+.q-clip { overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; } /* RP289: a long queued message wraps inside the box, up to 3 lines */
+.q-item.open .q-clip { display: block; overflow: visible; }
+.q-more { font-size: 12px; padding: 0; border: 0; background: transparent; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.q-more[hidden] { display: none; }
+@media (pointer: coarse) { .q-more { min-height: 44px; } }
 .q-kind { color: var(--muted); }
 .q-clear { margin-left: auto; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); cursor: pointer; }
 @media (pointer: coarse) { .q-clear { min-height: 44px; padding: 0 14px; } }

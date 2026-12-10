@@ -657,7 +657,13 @@ function drawChat() {
   const note = gm ? V.mergeNote(gm, gm.held) : ''; // RP191 (S22): the reason of the PR, muted, where the person writes; a hold reason is shown nowhere
   $('#msgBox').placeholder = note || cs.placeholder;
   footRefresh(id, cs);
-  paint($('#queueRow'), R.queueRowHtml(S.rpc[id] && S.rpc[id].queue)); // RP236: what waits for the session, above the box
+  const queued = R.queueRowHtml(S.rpc[id] && S.rpc[id].queue, S.qOpen[id]);
+  if (!queued) delete S.qOpen[id]; // RP289: an empty queue forgets what was opened
+  paint($('#queueRow'), queued); // RP236: what waits for the session, above the box
+  for (const li of $('#queueRow').querySelectorAll('.q-item:not(.open)')) { // RP289: Show more only for a text cut at 3 lines
+    const clip = li.querySelector('.q-clip'), more = li.querySelector('.q-more');
+    if (clip && more) more.hidden = !(clip.scrollHeight > clip.clientHeight + 1);
+  }
   paint($('#attachRow'), R.attachStripHtml(attachedOf(id))); // RP215b: the images that go with the next message
   const row = S.summary && Array.isArray(S.summary.rows) ? S.summary.rows.find((r) => r.id === id) : null;
   const live = (S.rpc[id] && S.rpc[id].compacting ? 'working' : REASON_OF[S.rpc[id] && S.rpc[id].state]) || 'unknown'; // RP140: a compacting session takes no order either; RPC2b-1: the reason follows the session of the RPC host

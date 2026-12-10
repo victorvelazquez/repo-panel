@@ -319,6 +319,8 @@ const ACTIONS = {
     draw();
   },
   'chat-queue': () => sendChatMessage('followUp'), // RP236
+  // RP289: opens or closes one queued message (all its text, or 3 lines).
+  'chat-qmore': (el) => { const id = S.chat.id, k = el.dataset.key; if (!id || !k) return; const o = S.qOpen[id] || (S.qOpen[id] = new Set()); if (o.has(k)) o.delete(k); else o.add(k); draw(); },
   // RP236: takes the queued messages back from pi and puts their texts in the box (corrections first, in their order), so nothing written is lost.
   'chat-unqueue': async () => {
     const id = S.chat.id;
