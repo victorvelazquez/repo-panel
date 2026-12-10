@@ -1811,7 +1811,7 @@
       const noLive = ctx.live === true && visibleRows(payload.rows, { ...ctx, live: false }).length > 0; // RP158: there are repos, none has a session
       body = rows.length ? parts.join('') : noLive ? '<div class="empty">No repository has a session open right now.</div>' : '<div class="empty">No repositories in this scope.</div>';
     }
-    return `${ctx.failed ? '<div class="rs-note" role="status">⚠ Summary unavailable: showing the last data we have.</div>' : ''}<div class="rs-list">${body}</div>`;
+    return `<div class="rs-list">${body}</div>`; // P6: a failed refresh is the red notice above and the dimmed list, not a note here
   }
 
   // RP259: what the page offers for a session of the feed (a Gentle Shell session the panel does not host): a message while no question

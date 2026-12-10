@@ -313,9 +313,8 @@ test('room cards: every room in All, only its own in a room scope, none in No ro
 });
 
 // ---------- states ----------
-test('a failed refresh keeps the cards and adds the note; empty and missing payloads say so', () => {
+test('a failed refresh keeps the cards; empty and missing payloads say so', () => {
   const html = view([row()], { failed: true });
-  assert.match(html, /⚠ Summary unavailable: showing the last data we have\./);
   assert.match(html, /alpha/);
   assert.match(view([]), /No repositories in this scope/);
   assert.match(R.summaryView(null, { now: NOW }), /Loading summary/);

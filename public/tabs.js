@@ -289,11 +289,13 @@ async function loadSummary() {
     // The whole-board build takes 20 to 30 s on a slow machine until RP78 serves it from memory: a 25 s limit would show a false failure.
     const d = await api('/api/summary', undefined, { timeoutMs: SUMMARY_TIMEOUT_MS });
     S.failSince.summary = null;
+    S.summaryAt = Date.now(); // P6: the age of the stale notice
     if (seq < summaryApplied) return;
     summaryApplied = seq;
     const key = JSON.stringify({ ...d, generatedAt: null });
     const recovered = S.summaryFailed;
     S.summaryFailed = false;
+    if (recovered && typeof stalledTick === 'function') stalledTick(); // P6: the notice goes at once, not on the next 5 s tick
     if (key !== S.summaryKey || recovered) {
       S.summary = d;
       S.summaryKey = key;
@@ -303,7 +305,7 @@ async function loadSummary() {
     if (Array.isArray(d.rows) && d.rows.some((r) => r.loading)) setTimeout(summaryTick, SUMMARY_LOADING_MS);
   } catch {
     if (S.failSince.summary === null) S.failSince.summary = Date.now(); // F4
-    if (seq >= summaryApplied && !S.summaryFailed) { S.summaryFailed = true; draw(); }
+    if (seq >= summaryApplied && !S.summaryFailed) { S.summaryFailed = true; draw(); if (typeof stalledTick === 'function') stalledTick(); }
   }
 }
 const summaryTick = () => { if (S.tab === 'summary' && !document.hidden) loadSummary(); };

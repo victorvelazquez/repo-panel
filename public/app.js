@@ -39,7 +39,7 @@ const S = {
   prefs: store('prefs', { method: 'squash', del: true }),
   lastRefresh: 0, lastAt: {}, scan: [],
   boardRev: 0, boardRefreshing: [], factAt: {},
-  tab: 'summary', scope: { kind: 'all' }, summary: null, summaryKey: '', summaryFailed: false, sfilter: 'all', slive: store('repo-panel.live', false) === true, collapsed: {},
+  tab: 'summary', scope: { kind: 'all' }, summary: null, summaryKey: '', summaryFailed: false, summaryAt: null, sfilter: 'all', slive: store('repo-panel.live', false) === true, collapsed: {},
   timeouts: { get: 25000, post: 70000 },
   tasks: {}, tasksOpenDone: false, tasksMore: false, tasksFold: {}, changes: {}, files: {}, filesOpen: {}, fileData: {}, pad: {},
   lh: { search: false, menu: false, focus: false }, // RP121: the header of the repos column (search box open, filter menu open, focus the box on the next draw)
@@ -189,8 +189,8 @@ if (typeof addEventListener === 'function') {
   addEventListener('hashchange', () => addressApply(addressNow()));
 }
 setInterval(quietTick, 10000);
-// RP181: the quiet "not updating" notice; coming back to the app asks for the Summary and the chat at once.
-function stalledTick() { $('#stalled').hidden = !(V ? V.stalledNow({ now: Date.now(), aliveAt: S.aliveAt, visibleAt: S.visibleAt, hidden: document.hidden }) : false); }
+// RP181, P6: the strong "not updating" notice (red, with its age and Refresh) and the dimmed list; coming back to the app asks for the Summary and the chat at once.
+function stalledTick() { const n = V ? V.staleNotice({ now: Date.now(), aliveAt: S.aliveAt, visibleAt: S.visibleAt, hidden: document.hidden, failed: S.summaryFailed, summaryAt: S.summaryAt }) : null; $('#stalled').hidden = !n; const t = $('#stalledText'); if (t && n) t.textContent = n.text; const box = $('#summary'); if (box && box.classList) box.classList.toggle('is-stale', !!n); }
 setInterval(stalledTick, 5000);
 // F4: the strong notice of a panel that stopped updating (the server says so, or the page's own reads keep failing).
 function downTick() { $('#down').hidden = !(V && V.panelDown({ now: Date.now(), serverOk: S.serverOk, failSince: S.failSince })); }
