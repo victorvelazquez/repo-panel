@@ -376,10 +376,11 @@
   // The commit button stays unless a usable state says the work is not ready to commit. No state never blocks.
   // `override` is the page's "Show /flow-ship anyway" choice for this repo.
   // RP311: a needs-input or blocked note of a session that already ended (`session` 'closed') holds nothing.
-  function commitAllowed(data, { now = Date.now(), override = false, session } = {}) {
+  // P8c: nor does it after a /flow-ship cut in its commit (`retry`): the note is usually about that failure, and the live session still holds the button.
+  function commitAllowed(data, { now = Date.now(), override = false, session, retry = false } = {}) {
     if (override) return true;
     const s = usableState(data, now);
-    return !s || s.state === 'ready-to-commit' || (askingNote(s.state) && session === 'closed');
+    return !s || s.state === 'ready-to-commit' || (askingNote(s.state) && (session === 'closed' || retry));
   }
 
   // RP311: the text of the needs-input or blocked note of a session that already ended, shown as data (the Summary card); '' otherwise. Total.
@@ -641,11 +642,12 @@
     const held = live ? { disabled: true, reason: live } : {};
     if (local.files.length > 0 && prInfo && prInfo.stale) return verdict === 'running' ? [] : [{ cmd: 'flow-base-stash', label: '/flow-base --stash', reason: FLOW_STASH_HINT, ...held }];
     if (local.files.length > 0) {
-      if (!commitAllowed(stateData, { now, override, session: ctx.session })) return [];
+      if (!commitAllowed(stateData, { now, override, session: ctx.session, retry })) return [];
       const again = retry ? 'Retry ' : '';
+      const mark = retry ? { retry: true } : {}; // P8c: the Summary card and the chat offer a retry whatever the server row says
       const hold = override ? null : sessionHold(ctx.session) || jobsHold(ctx.jobs) || (quietPeriod(local.lastChangeMs, now) ? QUIET_REASON : null);
-      if (local.stagedCount > 0) return [{ cmd: 'flow-ship-unstage', label: `${again}/flow-ship --unstage`, reason: hold || UNSTAGE_HINT, ...(hold ? { disabled: true } : {}) }];
-      return [{ cmd: 'flow-ship', label: `${again}/flow-ship`, ...(hold ? { disabled: true, reason: hold } : {}) }];
+      if (local.stagedCount > 0) return [{ cmd: 'flow-ship-unstage', label: `${again}/flow-ship --unstage`, ...mark, reason: hold || UNSTAGE_HINT, ...(hold ? { disabled: true } : {}) }];
+      return [{ cmd: 'flow-ship', label: `${again}/flow-ship`, ...mark, ...(hold ? { disabled: true, reason: hold } : {}) }];
     }
     const pa = local.ahead > 0 ? prAction(local, prInfo, verdict) : null;
     if (pa && pa.show) return [{ cmd: 'flow-pr', label: pa.update ? '/flow-pr (update PR)' : '/flow-pr', ...held }];

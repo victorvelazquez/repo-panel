@@ -116,8 +116,9 @@
     if (a.kind === 'merge') return `<button class="merge" data-act="merge" data-id="${id}" data-n="${esc(a.pr)}" title="Merge #${esc(a.pr)}" aria-label="Merge #${esc(a.pr)}"${ctx.busy && ctx.busy[`${r.id}:${a.pr}`] ? ' disabled' : ''}>${esc(clip(`Merge #${a.pr}`, LABEL_MAX))}</button>`;
     if (a.kind === 'branch') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-base" title="${esc(held || 'Send /flow-base to the open session of this repo')}"${piAria('/flow-base', r.name)}${heldAttr}>/flow-base</button>`;
     if (a.kind === 'start') return `<button class="primary" data-act="pi" data-id="${id}" data-cmd="flow-next" title="${esc(held || `Send /flow-next to the open session of this repo (starts ${r.next ? r.next.id : ''})`)}"${piAria('/flow-next', r.name)}${heldAttr}>/flow-next</button>`;
-    if (a.kind === 'deliver') {
-      const f = ctx.flowFor ? ctx.flowFor(r.id) : null;
+    // P8c: after a /flow-ship cut in its commit the server row says waiting or manual; the retry the page computed takes the Check or Fix place.
+    const f = ['deliver', 'waiting', 'manual'].includes(a.kind) && ctx.flowFor ? ctx.flowFor(r.id) : null;
+    if (a.kind === 'deliver' || (f && f.retry)) {
       return f
         ? `<button class="primary" data-act="pi" data-id="${id}" data-cmd="${esc(f.cmd)}" title="${esc(held || f.reason || `Send /${f.cmd} to the open session of this repo`)}"${piAria(f.label, r.name)}${f.disabled || held ? ' disabled' : ''}>${esc(f.label)}</button>`
         : '<button class="primary" disabled title="This repo\'s local state is not loaded yet">Deliver</button>';
@@ -1237,7 +1238,7 @@
     items[3].why = 'The branch has not been merged yet';
     const f = ctx.flow;
     if (kind === 'branch' && !f) Object.assign(items[3], { available: true, why: 'Start a new cycle' });
-    else if ((kind === 'deliver' || kind === 'branch') && f) {
+    else if (((kind === 'deliver' || kind === 'branch') && f) || (f && f.retry)) { // P8c: a retry of a cut /flow-ship, whatever the server row says
       const slot = f.cmd.startsWith('flow-ship') ? 1 : f.cmd.startsWith('flow-pr') ? 2 : f.cmd.startsWith('flow-base') ? 3 : -1;
       if (slot >= 0) items[slot] = { cmd: f.cmd, label: f.label, available: !f.disabled, why: f.disabled ? f.reason || 'Not available right now' : '' };
     }
