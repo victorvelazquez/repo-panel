@@ -5,7 +5,7 @@
 // (that dialog is the person's), and the permission mode is one of the four Gentle Shell knows (any of them, by decision of the person
 // on 2026-12-04; the session still refuses an escalation written while it works). The panel never creates the inbox and never
 // writes through a link.
-// Ported from sala-kit/src/feed.js (sendAction), up to date with Gentle Shell 5.1.0 (docs/desktop-feed.md) plus
+// The actions of the feed, up to date with Gentle Shell 5.1.0 (docs/desktop-feed.md) plus
 // set_permission_mode and abort_turn.
 
 const fs = require('node:fs');

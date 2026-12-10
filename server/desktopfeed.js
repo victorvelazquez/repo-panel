@@ -3,7 +3,7 @@
 // (gentle-shell.desktop-feed/v1); this module turns them into one clean summary per session, per configured repo, without tokens.
 // Every string goes through the server's redaction, a summary is built field by field (a raw snapshot never gets out), a dead pid
 // or a session the panel hosts itself counts as nothing, and an unknown format only warns, so the panel works as before.
-// Ported from sala-kit/src/feed.js (readFeed); the actions of that file are RP257b (server/desktopaction.js), which find their
+// Reads the feed; its actions are RP257b (server/desktopaction.js), which find their
 // target here with findSession.
 
 const fs = require('node:fs');
