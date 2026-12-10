@@ -126,7 +126,7 @@ const row = (action, extra = {}) => ({
 });
 const cardOf = (r) => resumen.summaryView({ rows: [r], counts: {}, attention: [], generatedAt: '2026-05-01T12:00:00Z' }, { now: Date.parse('2026-05-01T12:00:00Z'), scope: { kind: 'all' }, rooms: [] });
 test('summary: only the answer and waiting Open buttons carry data-kind', () => {
-    for (const kind of ['answer', 'waiting']) assert.match(cardOf(row({ kind, label: 'L', pr: null })), new RegExp(`<button class="primary" data-act="focus-repo" data-id="r1" data-kind="${kind}"`), kind);
+    for (const kind of ['answer', 'waiting']) assert.match(cardOf(row({ kind, label: 'L', pr: null })), new RegExp(`<button class="primary" data-act="chat-open" data-id="r1" data-kind="${kind}"`), kind);
   for (const kind of ['manual']) assert.doesNotMatch(cardOf(row({ kind, label: 'L', pr: null })), /data-kind/, kind);
   assert.doesNotMatch(cardOf(row(null, { error: 'boom' })), /data-kind/);
 });

@@ -188,7 +188,7 @@ test('p4: the row of the server that says working holds it as well, and the answ
   await page.show(START, { state: 'working' });
   assert.match(btn(page.html(), 'flow-next'), / disabled/);
   await page.show({ kind: 'answer', label: 'Answer the session', pr: null }, { state: 'waiting' });
-  assert.match(page.html(), /data-act="focus-repo"/);
+  assert.match(page.html(), /data-act="chat-open"/);
 });
 
 test('s4: the deliver button (/flow-ship, /flow-pr) of the card is held by the hold of the page too, with its reason as the title, even when the flow button itself is enabled', () => {

@@ -161,10 +161,12 @@ test('deliver uses the flow button the board would show; without local state it 
   assert.match(unknown, /<button[^>]*disabled[^>]*>Deliver</);
 });
 
-test('answer, waiting and manual only offer a non-sending Open button; no action means no button', () => {
+test('answer, waiting and manual only offer a non-sending button that opens the chat and names what to do; no action means no button', () => {
   for (const kind of ['answer', 'waiting', 'manual']) {
     const html = view([row({ action: { kind, label: 'L', pr: null } })]);
-    assert.match(html, /<button class="primary" data-act="focus-repo" data-id="r1"[^>]*>Open</, kind);
+    assert.match(html, new RegExp(`<button class="primary" data-act="chat-open" data-id="r1"[^>]*>${{ answer: 'Answer', waiting: 'Check', manual: 'Fix' }[kind]}<`), kind);
+    const label = html.match(/data-act="chat-open" data-id="r1"[^>]* aria-label="([^"]*)">([^<]*)</);
+    assert.ok(label && label[1].includes(label[2]), `${kind}: the accessible name holds the visible text`);
     assert.doesNotMatch(html, /data-act="pi"|data-act="merge"/, kind);
   }
   assert.doesNotMatch(view([row()]).split('<article')[1], /<button/);
@@ -176,11 +178,11 @@ test('a repo with an order on its way (sending) or a merge in flight (busy) has 
   assert.match(view([row({ action: { kind: 'merge', label: 'm', pr: 3 } })], { busy: { 'r1:3': true } }), /data-act="merge"[^>]*disabled/);
 });
 
-test('an error row shows the error text, "no data", no zeros and an Open button', () => {
+test('an error row shows the error text, "no data", no zeros and a See error button', () => {
   const html = view([row({ id: 'e', name: 'broken', error: 'git exploded', progress: NO_PROGRESS, next: null, session: { state: 'unknown' } })]);
   assert.match(html, /git exploded/);
   assert.match(html, /no data/);
-  assert.match(html, /data-act="focus-repo" data-id="e"[^>]*>Open</);
+  assert.match(html, /data-act="chat-open" data-id="e"[^>]* aria-label="See error[^"]*">See error</);
   assert.doesNotMatch(html, /rs-seg|\d+\/\d+|data-act="merge"|data-act="diff"/);
 });
 
