@@ -234,11 +234,13 @@ function roomTag(r) {
 // RP94b: the group tag only when several groups are visible (more than one group and the filter on "All groups"); otherwise it repeats what the person already knows.
 const showGroupTag = () => S.groups.length > 1 && !S.group;
 const identityHtml = (r, url) => `${showGroupTag() ? groupTag(r.group) : ''}${roomTag(r)}${repoName(r, url)}`;
+// P7: the permission mode of the repo's session (auto, yolo, super-yolo) on the card too, the same chip as the chat head; nothing in the normal mode.
+const modeChip = (r) => (R && S.rpc[r.id] ? R.modeChipHtml({ rpc: S.rpc[r.id] }) : '');
 const branchLabel = (l) => l.branch || (l.detached ? '(detached)' : '');
 
 // Repo name + group on the left, more options and remove (with confirmation) pinned to the right.
-function cardTop(r, url, slot, extra = []) {
-  return `<div class="card-top">${identityHtml(r, url)}${moreMenu(r, slot, extra)}</div>`;
+function cardTop(r, url, slot, extra = [], chips = '') {
+  return `<div class="card-top">${identityHtml(r, url)}${chips}${moreMenu(r, slot, extra)}</div>`;
 }
 
 // What the project is working on, from the remote roadmap. Empty when the repo has no usable one.
@@ -293,7 +295,7 @@ function cleanRow(r) {
   return V.RepoCard({
     identity: identityHtml(r, p.repo?.url),
     branch: { text: branchLabel(l), title: l.branch || '' },
-    tail: `${behind}${warn}`,
+    tail: `${modeChip(r)}${behind}${warn}`,
     actions: `<span class="row-actions">${moreMenu(r, 'row')}</span>`,
     after: [reqWarn(r), roadmapBlock(r), feedRows(r)],
   }, 'compact');
@@ -351,7 +353,7 @@ function repoCard(r, attn = false, verdict = null) {
   // RP88b: the frame (top line, branch line, chips block, order of the lines) is V.RepoCard; what is specific to the board card is built here.
   return V.RepoCard({
     attn,
-    top: cardTop(r, p.repo?.url, 'repo', overrideItem ? [overrideItem] : []),
+    top: cardTop(r, p.repo?.url, 'repo', overrideItem ? [overrideItem] : [], modeChip(r)),
     before: [
       manual ? `<div class="manual-bar">⚠ Needs manual action: ${esc(manual)}</div>` : '',
       verdictRow(r, verdict),
@@ -391,7 +393,7 @@ function prCard(r, pr, meta, running = null) {
   const m = V ? V.mergeButton(pr, { method: S.prefs.method, methods: S.prs[r.id] && S.prs[r.id].repo ? S.prs[r.id].repo.methods : null, busy, held, hold }) : { enabled: false, label: `Merge · ${S.prefs.method}`, title: 'view.js did not load' };
   const rr = V ? V.rerunButton(pr, { busy, held, hold }) : { show: false, enabled: false, title: '' };
   return `<div class="card ${isProblem(pr) ? 'attn' : ''} ${pr.ready ? 'ready' : ''}">
-    ${cardTop(r, meta?.url, `pr${pr.number}`)}
+    ${cardTop(r, meta?.url, `pr${pr.number}`, [], modeChip(r))}
     ${reqWarn(r)}
     <a class="pr-title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">#${pr.number} ${esc(pr.title)}</a>
     <div class="branch one-line" title="${esc(pr.head + ' → ' + pr.base)}">${esc(pr.head)} → ${esc(pr.base)}</div>
