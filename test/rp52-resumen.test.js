@@ -55,10 +55,10 @@ test('deliver uses the flow button the board would show; without local state it 
   assert.match(unknown, /<button[^>]*disabled[^>]*>Deliver</);
 });
 
-test('answer, waiting and manual only offer a non-sending Open button', () => {
+test('answer, waiting and manual only offer a non-sending button that opens the chat and names what to do', () => {
   for (const kind of ['answer', 'waiting', 'manual']) {
     const html = view([row({ action: { kind, label: 'L', pr: null } })]);
-    assert.match(html, /<button[^>]*data-act="focus-repo" data-id="r1"[^>]*>Open</, kind);
+    assert.match(html, new RegExp(`<button[^>]*data-act="chat-open" data-id="r1"[^>]*>${{ answer: 'Answer', waiting: 'Check', manual: 'Fix' }[kind]}<`), kind);
     assert.doesNotMatch(html, /data-act="pi"|data-act="merge"/, kind);
   }
 });
@@ -328,15 +328,6 @@ test('the scope action filters the painted summary', () => {
   assert.match(page.get('#summary').html, /in-room/);
   assert.doesNotMatch(page.get('#summary').html, /loose/);
   assert.match(page.get('#scope').html, /data-name="UPEN"[^>]*aria-pressed="true"/);
-});
-
-test('focus-repo filters the board to the repo and opens the Work tab', () => {
-  const page = loadPage();
-  const S = withRepos(page);
-  page.run("ACTIONS['focus-repo']({ dataset: { id: 'abc' } })");
-  assert.equal(S.q, 'demo');
-  assert.equal(S.tab, 'work');
-  assert.equal(page.get('#search').value, 'demo');
 });
 
 test('an unchanged payload (only generatedAt differs) does not rewrite #summary or ask for a redraw', async () => {
