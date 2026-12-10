@@ -100,7 +100,7 @@ function actionOf(f, session, next) {
   if (session.state === 'waiting') return { kind: 'answer', label: ANSWER, pr: null };
   const prs = (f.prs && f.prs.prs) || [];
   const snoozed = new Set(f.snoozed || []);
-  const flags = V.queueFlags(f.local, f.state, null, { now: f.now });
+  const flags = V.queueFlags(f.local, f.state, null, { now: f.now, session: f.session }); // RP311: a note of an ended session asks nothing
   const [a] = lib.workQueue([{
     id: f.repo.id, name: f.repo.name, ...flags,
     ready: prs.filter((p) => p.ready && !snoozed.has(`${f.repo.id}:${p.number}`)).map((p) => ({ number: p.number, title: p.title })),

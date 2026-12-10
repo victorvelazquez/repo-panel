@@ -299,6 +299,8 @@
   const QUIET_SKEW_MS = 5 * 1000; // a time further in the future than this is a clock problem, not activity
   const QUIET_REASON = 'files changed a few seconds ago';
 
+  const askingNote = (state) => state === 'needs-input' || state === 'blocked';
+
   function sessionHold(session) {
     return session === 'busy' ? SESSION_BUSY : session === 'asking' ? SESSION_ASKING : null;
   }
@@ -373,23 +375,32 @@
 
   // The commit button stays unless a usable state says the work is not ready to commit. No state never blocks.
   // `override` is the page's "Show /flow-ship anyway" choice for this repo.
-  function commitAllowed(data, { now = Date.now(), override = false } = {}) {
+  // RP311: a needs-input or blocked note of a session that already ended (`session` 'closed') holds nothing.
+  function commitAllowed(data, { now = Date.now(), override = false, session } = {}) {
     if (override) return true;
     const s = usableState(data, now);
-    return !s || s.state === 'ready-to-commit';
+    return !s || s.state === 'ready-to-commit' || (askingNote(s.state) && session === 'closed');
+  }
+
+  // RP311: the text of the needs-input or blocked note of a session that already ended, shown as data (the Summary card); '' otherwise. Total.
+  function endedSessionNote(data, { now = Date.now(), session } = {}) {
+    const s = session === 'closed' ? usableState(data, now) : null;
+    return s && askingNote(s.state) && typeof s.next === 'string' ? s.next : '';
   }
 
   // The "⋯" menu item that lifts the state gating, only while the gating hides the button and it is not lifted yet.
   // Never on a stale repo with changes: that card offers /flow-base --stash, so /flow-ship would not appear anyway.
   // `session` is the live pi session state: a busy or asking one also gates the button, and the item lifts that too.
   function commitOverrideItem(data, { now = Date.now(), override = false, stale = false, session, jobs } = {}) {
-    return !override && !stale && (!commitAllowed(data, { now }) || sessionHold(session) || jobsHold(jobs)) ? { act: 'show-commit', label: 'Show /flow-ship anyway' } : null;
+    return !override && !stale && (!commitAllowed(data, { now, session }) || sessionHold(session) || jobsHold(jobs)) ? { act: 'show-commit', label: 'Show /flow-ship anyway' } : null;
   }
 
   // The card's "what to do now" line: { kind: 'current', dot, text, title } for a usable state, { kind: 'outdated',
   // dot: 'gray', text: '', title } for a stale one (only a marker: the old text is never shown as current), else null.
-  function stateLine(data, { now = Date.now() } = {}) {
+  // RP311: with `session` 'closed' a needs-input or blocked note keeps its text but loses its colour: the session that asked already ended.
+  function stateLine(data, { now = Date.now(), session } = {}) {
     const s = usableState(data, now);
+    if (s && askingNote(s.state) && session === 'closed') return { kind: 'current', dot: 'gray', text: s.next, title: [s.next, s.detail, s.at, 'The session that wrote this already ended'].filter(Boolean).join('\n\n') };
     if (s) return { kind: 'current', dot: STATE_DOT[s.state], text: s.next, title: [s.next, s.detail, s.at].filter(Boolean).join('\n\n') };
     if (data && data.available === true && Object.hasOwn(STATE_DOT, data.state)) {
       if (data.stale === true) return { kind: 'outdated', dot: 'gray', text: '', title: 'Declared state is outdated (the repo changed after it was written); ignored' };
@@ -491,12 +502,13 @@
     const owned = (p) => all.some((c) => c.id !== id && typeof c.branch === 'string' && c.branch && c.branch === p.head && Array.isArray(c.prs) && c.prs.some((x) => isObject(x) && keyOf(x) === keyOf(p)));
     return list.filter((p) => p.head === me.branch || !owned(p));
   }
-  function queueFlags(local, stateData, verdict, { now = Date.now(), override = false } = {}) {
+  // RP311: `session` is the raw state of the RPC host; a note of a session that already ended is data, not a call to action.
+  function queueFlags(local, stateData, verdict, { now = Date.now(), override = false, session } = {}) {
     const out = {};
     const manual = manualAction(local, local && local.base) || (verdict && verdict.state === 'attention' ? verdict.reason : null);
     if (manual) out.manual = manual;
     const s = override ? null : usableState(stateData, now);
-    if (s && (s.state === 'needs-input' || s.state === 'blocked')) out.waiting = { state: s.state, next: typeof s.next === 'string' ? s.next : '' };
+    if (s && askingNote(s.state) && session !== 'closed') out.waiting = { state: s.state, next: typeof s.next === 'string' ? s.next : '' };
     if (verdict && verdict.asking === true) out.waiting = { state: 'needs-input', next: 'Answer the question in the session' };
     return out;
   }
@@ -629,7 +641,7 @@
     const held = live ? { disabled: true, reason: live } : {};
     if (local.files.length > 0 && prInfo && prInfo.stale) return verdict === 'running' ? [] : [{ cmd: 'flow-base-stash', label: '/flow-base --stash', reason: FLOW_STASH_HINT, ...held }];
     if (local.files.length > 0) {
-      if (!commitAllowed(stateData, { now, override })) return [];
+      if (!commitAllowed(stateData, { now, override, session: ctx.session })) return [];
       const again = retry ? 'Retry ' : '';
       const hold = override ? null : sessionHold(ctx.session) || jobsHold(ctx.jobs) || (quietPeriod(local.lastChangeMs, now) ? QUIET_REASON : null);
       if (local.stagedCount > 0) return [{ cmd: 'flow-ship-unstage', label: `${again}/flow-ship --unstage`, reason: hold || UNSTAGE_HINT, ...(hold ? { disabled: true } : {}) }];
@@ -1349,5 +1361,5 @@
     const rows = Math.max(1, Math.round((sc - pd) / ln));
     return { height: Math.min(Math.max(sc, one), cap), scrolls: sc - cap > 1, rows, expandable: rows > 4 };
   };
-  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, staleNotice, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, mergeErrorUnsure, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, latidoOf, columnTabOf, mergeRooms };
+  return { pickMergeMethod, mergeMethodOf, boxFit, enterSends, STALLED_MS, stalledNow, staleNotice, PANEL_DOWN_MS, panelDown, jobsHold, deliveryHold, tasksPollDue, TASKS_REFRESH_MS, mergeWhy, mergeNote, screenOf, bandOf, NARROW_BELOW, DUO_BELOW, parseAddress, addressOf, ADDRESS_ZONES, subClock, columnTabFor, conformityTabLabel, repoModel, changeChips, prChip, ciOf, idleChip, conflictChip, sizeChip, RepoCard, stateLineHidden, usageView, usageHtml, ringGeometry, usageRemaining, boardApply, boardWait, chatCachePut, chatCacheGet, rpcWithContext, chatFromCache, API_VERSION, mergeButton, mergeErrorUnsure, rerunButton, isRefreshing, LOCAL_REFRESH_MS, HOT_REFRESH_MS, FULL_REFRESH_MS, SENT_POLL_MS, isHotRepo, refreshPlan, runColor, QUIET_MS, quietPeriod, dirtyRepos, sendingVerdict, ANIM_MS, animDelay, flowVerdict, runningReason, commitAllowed, commitOverrideItem, staleChipTitle, stateLine, endedSessionNote, manualAction, prAction, flowButtons, sentToast, fixPrAction, localPlacement, boardPlacement, boardColumns, isProblem, prColumn, prRank, sortPrCards, commitVerdict, queueFlags, taskPrs, clonePrs, matchesUnitId, pendingSequence, isOutdated, conformityView, reqFold, cardWarning, cardMenu, roomOfRepo, roomTag, roomMenu, roomIssuesNotice, parseSse, rpcEvent, rpcReduce, rpcFromStatus, shellInHistory, CAUSE_TEXT, endedNote, eventsPlan, eventsRetryMs, eventsStale, projectRepos, roomOfFolder, roomMembers, latidoOf, columnTabOf, mergeRooms };
 }));

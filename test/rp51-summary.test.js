@@ -121,7 +121,7 @@ test('action: stale branch gives branch, a declared needs-input gives waiting', 
   assert.equal(summarize(facts({ prs: { prs: [], stale: { branch: 'x' } } })).action.kind, 'branch');
   const state = { available: true, state: 'needs-input', next: 'Pick one', at: '2026-10-28T11:59:00Z', stale: false };
   const dirty = { branch: 'x', files: [{ path: 'a' }], ahead: 0, behind: 0, base: 'main' };
-  assert.equal(summarize(facts({ local: dirty, state })).action.kind, 'waiting');
+  assert.equal(summarize(facts({ local: dirty, state, session: 'idle' })).action.kind, 'waiting'); // RP311: only a session that has not ended
 });
 
 test('a repo whose local or PR read failed is an error row with nulls', () => {

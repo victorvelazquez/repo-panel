@@ -42,7 +42,7 @@ const LEVELS = [
   ['merge', { prs: { prs: [{ number: 9, title: 'T', ready: true, checks: { state: 'success' } }], stale: null } }, 2, false],
   ['branch', { prs: { prs: [], stale: { branch: 'x' } } }, 3, false],
   ['manual', { local: { ...dirty, detached: true } }, 3, false],
-  ['waiting', { local: dirty, state: waitingState }, 4, false],
+  ['waiting', { local: dirty, state: waitingState, session: 'idle' }, 4, false], // RP311: the note of an ended session asks nothing
   ['deliver', { local: dirty }, 5, false],
   ['start', { roadmap: roadmap(A, A[0]) }, 6, false],
   ['session working', { session: 'busy' }, 7, false],
