@@ -86,7 +86,32 @@ test('the size check names an oversized table, header line and closed note', () 
   assert.deepEqual(sizeProblems(md).map((p) => p.split(':')[0]), ['line 1', 'line 3', 'line 46']);
 });
 
-test("this repository's own docs/ROADMAP.md stays within the size limits", () => {
-  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'ROADMAP.md'), 'utf8');
+// RP310: closed rows live in docs/ROADMAP-historial.md, so docs/ROADMAP.md keeps only the open ones.
+function closedRowProblems(text) {
+  return lib.parseRoadmap(text).rows.filter((r) => r.estado === 'Completada')
+    .map((r) => `line ${r.line}: ${r.id} is Completada; move the row to docs/ROADMAP-historial.md`);
+}
+
+test('the open-rows check names a Completada row left in the roadmap', () => {
+  const md = `${HEAD}| A | a | — | Pendiente | |\n| B | b | — | Completada | |\n`;
+  assert.deepEqual(closedRowProblems(md), ['line 4: B is Completada; move the row to docs/ROADMAP-historial.md']);
+});
+
+const readDoc = (name) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', name), 'utf8');
+
+test("this repository's own docs/ROADMAP.md stays within the size limits and keeps only open rows", () => {
+  const text = readDoc('ROADMAP.md');
+  assert.deepEqual([...sizeProblems(text), ...closedRowProblems(text)], []);
+});
+
+test("this repository's own docs/ROADMAP-historial.md stays within the size limits, without header lines", () => {
+  const text = readDoc('ROADMAP-historial.md');
   assert.deepEqual(sizeProblems(text), []);
+  assert.deepEqual(text.split('\n').filter((l) => /^\*\*(Dónde está|Qué sigue|Qué lo bloquea):\*\*/.test(l)), []);
+});
+
+test("this repository's roadmap and its history read as one roadmap with no errors", () => {
+  const r = lib.parseRoadmapWithHistory(readDoc('ROADMAP.md'), readDoc('ROADMAP-historial.md'));
+  assert.deepEqual(r.problems.filter((p) => p.severity === 'error'), []);
+  assert.ok(r.rows.some((x) => x.file === 'history'));
 });
