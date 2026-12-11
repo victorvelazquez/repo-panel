@@ -429,10 +429,11 @@ function createServer(port, deps = {}) {
   if (stallTimer.unref) stallTimer.unref();
   const flights = new Map();
   const hub = deps.hub || createEventHub();
+  // RP306: a hosted session back to idle may have just opened a PR (/flow-pr): its repo is read now, not at the next due read (up to 60 s).
   // RPC1b: the pi sessions live in this process (a restart ends them; they come back with the same --session-id). Their events go to the hub as `rpc`.
   // F3: their queues are saved in queues.json, next to config.json like push.json, so «Restart panel» does not lose them.
   const configDir = process.env.REPO_PANEL_CONFIG ? path.dirname(process.env.REPO_PANEL_CONFIG) : ROOT;
-  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => hub.emit('rpc', id, payload), adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }), modeLog: createModeLog({ file: path.join(configDir, 'mode-log.jsonl') }), permissionMode: keptMode, limitOf: (id) => limitUntil(id, deps.sessionsDir) }); // RP282: limitOf holds the saved queue // RP279: the server keeps the mode
+  if (!deps.rpcHost) deps.rpcHost = createRpcHost({ resolve: deps.rpcResolve || (() => resolveRuntime(deps.piRuntime)), repoOf: findRepo, publish: (id, payload) => { hub.emit('rpc', id, payload); if (payload && payload.kind === 'state' && payload.state === 'idle') catchUp(deps.summaryStore, id); }, adopt: adoptIfNone, replaceAdopted, createClient: deps.rpcClient, queues: createQueueStore({ file: path.join(configDir, 'queues.json') }), modeLog: createModeLog({ file: path.join(configDir, 'mode-log.jsonl') }), permissionMode: keptMode, limitOf: (id) => limitUntil(id, deps.sessionsDir) }); // RP282: limitOf holds the saved queue // RP279: the server keeps the mode
   // RPC2b-1: the session state of every repo is the host's (a synchronous read of memory); an injected host with no stateOf leaves the session `unknown`.
   if (!deps.sessionOf && typeof deps.rpcHost.stateOf === 'function') deps.sessionOf = (id) => deps.rpcHost.stateOf(id);
   deps.attentionSeq = createSeq(); // F1: one counter per server
