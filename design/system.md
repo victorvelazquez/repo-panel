@@ -1,41 +1,49 @@
-# Design system — repo-panel (synced from `public/style.css`)
+# Design system — repo-panel (v3, aprobado el 11-dic-2026)
 
-Dark, dense, GitHub-like. System fonts only. No framework.
+Sistema de la página nueva (React, en `web/`). Lo aprobó la persona mirando las maquetas de `design/interfaz-v3/`: esqueleto `01`–`02`, escritorio `03`, iPhone `04`, Rooms `05`, Activity · Health · Settings `06` y estados `07`. Recorridos y gustos de la persona: `design/interfaz-v2/BRIEF.md` (§2, §5 y §6c).
 
-## Colors (source: `public/style.css` `:root`)
-| Token | Value | Usage |
-| --- | --- | --- |
-| `--bg` | `#0f1216` | page background |
-| `--panel` | `#171b21` | header, columns, repo blocks |
-| `--panel2` | `#1e242c` | cards, buttons, inputs |
-| `--line` | `#2a323c` | borders, counters |
-| `--text` | `#d7dde5` | body text |
-| `--muted` | `#8b96a3` | secondary text, branch names |
-| `--green` | `#3fb950` | ok / clean |
-| `--red` | `#f85149` | error / attention |
-| `--yellow` | `#d29922` | warning / changes |
-| `--blue` | `#58a6ff` | links, focus, committed |
-| `--gray` | `#6e7681` | neutral |
-| `--purple` | `#a371f7` | merged |
-| `--orange` | `#db6d28` | reserved |
-| primary button | `#1f6feb` | main action (`button.primary`) |
-| merge button | `#238636` | merge (`button.merge`) |
-| active filter bg | `#12253d` | selected filter |
-| chip tints | green `#0f2416`/`#1d4a28`, red `#2a1213`/`#5a1f1c`, yellow `#251d08`/`#53410f`, blue `#0f1d30`/`#1d3a5f` | chip background / border |
+La página actual (`public/style.css`) sigue con su paleta vieja hasta que la reemplace la nueva; no se mezclan.
 
-## Typography
-- Body: `14px/1.45 system-ui, "Segoe UI", sans-serif`.
-- Mono (branches, file lists): `ui-monospace, Consolas, monospace`, 12px.
-- Header title 16px; repo name 15px/600; section headings 13–14px uppercase, letter-spacing `.06em`, muted.
+- **Geist (Vercel)**: base de grises, tipografía y espaciado.
+- **Linear**: sensación densa y calma, superficies apenas distintas, filas de 36 px, todo con teclado.
+- **GitHub (Primer)**: colores de estados, insignias y botones.
 
-## Spacing and radius
-- Gaps 6, 8, 10px; paddings 4×10 (buttons), 10×12 (rows), 12 (cards), 16 (main).
-- Radius: 6px (buttons, inputs), 8px (cards, columns), 10px (chips, counters).
-- Content max width 1200px (the Resumen mockups use wider boards on purpose).
+## Colores
 
-## Components
-- **Button**: `--panel2` bg, 1px `--line` border, radius 6; hover border `--blue`; disabled opacity .45. Variants `primary` (#1f6feb), `merge` (#238636).
-- **Chip**: 12px, radius 10, tinted by color (green, red, yellow, blue, gray).
-- **Column**: `--panel`, 1px line border, 3px colored top border, radius 8; head with uppercase title and counter pill.
-- **Card**: `--panel2`, line border, radius 8, padding 12.
-- Motion: respect `prefers-reduced-motion`.
+| Token | Oscuro (por defecto) | Claro | Uso |
+|---|---|---|---|
+| `--bg` | `#0a0a0a` | `#ffffff` | fondo del centro |
+| `--bg-subtle` | `#111111` | `#fafafa` | riel, lista, inspector |
+| `--surface` | `#161616` | `#ffffff` | tarjetas, compositor |
+| `--hover` | `#1f1f1f` | `#f5f5f5` | hover y fila elegida |
+| `--border` | `#262626` | `#ebebeb` | divisores |
+| `--border-strong` | `#3a3a3a` | `#d4d4d4` | campos, compositor, permiso |
+| `--fg` | `#ededed` | `#171717` | texto |
+| `--fg-muted` | `#a1a1a1` | `#666666` | texto secundario |
+| `--success` | `#3fb950` | `#1a7f37` | Ready, paso hecho, Open |
+| `--btn-primary` | `#238636` (hover `#1f7a31`, más oscuro para que el texto blanco pase AA) | `#1a7f37` (hover `#1f883d`) | botón primario, texto blanco |
+| `--accent` | `#4493f8` | `#0969da` | Working, marca activa del riel, foco, enlaces |
+| `--attention` | `#d29922` | `#9a6700` | Needs you, paso en vuelo, contador del riel, anillo ≥ 80 % |
+| `--danger` | `#f85149` | `#d1242f` | Failing, paso fallido, Deny / borrar (texto) |
+| `--btn-danger` | `#da3633` | `#cf222e` | relleno del botón destructivo, solo dentro de la confirmación; texto blanco (4,61 y 5,36) |
+| `--done` | `#ab7df8` | `#8250df` | Merged |
+| `--room` | `#39c5cf` | `#1b7c83` | Room |
+| `--idle` | `#8b949e` | `#6e7781` | Idle, pendiente |
+
+## Componentes
+
+- **Estados de repo**: forma + color + etiqueta (rombo Needs you, triángulo Failing, círculo Ready, anillo que gira Working, círculo hueco Idle, cuadrado Room). Forma de 14 px en línea, etiqueta de 13 px.
+- **Insignias** (píldora, borde de 1 px en el color y texto del color, sin fondo lleno): Open verde, Draft gris, Merged violeta con ícono, Room teal, Auto gris, External gris.
+- **Línea de entrega**: círculos unidos por una línea; tramo hecho verde. Hecho = check verde; actual = anillo verde con punto adentro (mismo verde que lo hecho; la forma dice que está en curso); en vuelo = anillo amarillo punteado con sub-estado («Received · 12 s»); falló = triángulo rojo con el motivo; pendiente = círculo gris punteado.
+- **Botones** (32 px escritorio, 44 px teléfono, radio 6): primario verde con texto blanco, solo el próximo paso; secundario con borde `--border-strong`; ghost; «…»; destructivo con texto rojo (relleno solo dentro de la confirmación). Un botón apagado dice por qué debajo.
+- **Riel**: ícono arriba y etiqueta abajo; contador en círculo ámbar; el destino elegido con fondo `--hover` y **barra azul de 3 px a la izquierda**. Abajo, anillos de uso con el número adentro y «5 h» / «7 d» debajo: azul normal, ámbar ≥ 80 %, rojo ≥ 95 %.
+- **Filas** (Linear): 36 px de una línea o 52 px de dos, hover `--hover`, elegida `--hover` + foco azul con teclado.
+- **Permiso**: borde `--border-strong` de 1 px, candado, comando exacto en mono, «Autopilot never answers permissions», sin botón primario.
+- **Compositor** (como Claude / ChatGPT): caja `--surface` con borde `--border-strong`, radio 16, centrada, ancho máximo 760; textarea que crece; abajo a la izquierda `+` adjuntar, Steer/Queue, modelo; abajo a la derecha botón redondo de 32 px (enviar ↑, o Stop ■ mientras el agente trabaja). Encima y pegados, con el mismo estilo: la línea «Tasks 3/7 · Agents 2 · Jobs 1» y la tarjeta de pregunta del agente. Todo el bloque tiene **el mismo ancho**: lo de arriba lleva las esquinas redondeadas solo arriba y la caja pierde las suyas de arriba, así se lee como una sola pieza.
+
+## Tipografía y medidas
+
+- `system-ui, "Segoe UI", -apple-system, sans-serif`; mono `ui-monospace, "Cascadia Code", Consolas, monospace`.
+- Escala 12 · 13 · 14 · 16 · 20 · 24; pesos 400 · 500 · 600; títulos con `letter-spacing: -0.01em`.
+- Grilla de 4: 4 · 8 · 12 · 16 · 24 · 32. Radios 6 (controles) · 8 (tarjetas) · 12 (hojas) · 16 (compositor).
+- Movimiento 120 ms / 200 ms `ease-out`; nada con `prefers-reduced-motion`.

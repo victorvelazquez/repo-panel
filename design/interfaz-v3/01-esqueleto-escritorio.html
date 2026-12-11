@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Panel · Wireframe · desktop</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafafa;color:#18181b;font:13px/1.4 system-ui,"Segoe UI",-apple-system,sans-serif}
+.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace}
+.demo{position:sticky;top:0;z-index:5;display:inline-block;margin:12px 24px;padding:4px 10px;border:1px solid #d4d4d8;border-radius:6px;background:#fff;color:#52525b;font-size:12px}
+.page-head{padding:0 24px}
+.page-head h1{margin:8px 0 4px;font-size:20px;font-weight:600}
+.page-head p{margin:0 0 8px;color:#52525b}
+section.frame{padding:24px}
+section.frame>h2{margin:0 0 12px;font-size:16px;font-weight:600}
+.row{display:flex;gap:24px;align-items:flex-start}
+.board{position:relative;width:1440px;height:900px;flex:none;display:flex;background:#fff;border:1px solid #d4d4d8;overflow:hidden}
+.legend{width:340px;flex:none}
+.legend h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.legend ol{margin:0;padding:0;list-style:none}
+.legend li{display:flex;gap:8px;margin:0 0 10px;color:#52525b}
+.legend li b{color:#18181b;font-weight:600}
+.tag{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#18181b;color:#fff;font-size:12px;font-weight:600}
+.zone{position:relative}
+.zone>.tag{position:absolute;top:6px;right:6px;z-index:2}
+.box{background:#f4f4f5;border:1px solid #d4d4d8;border-radius:6px}
+.lbl{font-size:12px;color:#52525b;text-transform:uppercase;letter-spacing:.04em}
+.muted{color:#52525b}
+.btn{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid #d4d4d8;border-radius:6px;background:#fff;font-size:12px;color:#18181b;white-space:nowrap}
+.btn.pri{background:#52525b;border-color:#52525b;color:#fff}
+svg.s{width:14px;height:14px;flex:none;fill:none;stroke:#52525b;stroke-width:1.6}
+/* rail */
+.rail{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-right:1px solid #d4d4d8;background:#f4f4f5}
+.logo{width:36px;height:36px;margin-bottom:8px;border-radius:8px;background:#d4d4d8;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.dest{position:relative;width:72px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:6px;font-size:12px;color:#52525b}
+.dest i{width:20px;height:20px;border:1.5px solid #a1a1aa;border-radius:5px}
+.dest.on{background:#fff;color:#18181b;font-weight:600}
+.dest.on::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:3px;border-radius:2px;background:#18181b}
+.dest em{position:absolute;top:4px;right:10px;min-width:18px;height:18px;padding:0 4px;border:1px solid #a1a1aa;border-radius:9px;background:#fff;font:600 12px/16px system-ui,sans-serif;font-style:normal;color:#18181b;text-align:center}
+.rail .grow{flex:1}
+.ring{width:44px;height:44px;border-radius:50%;border:4px solid #d4d4d8;border-top-color:#52525b;border-right-color:#52525b;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.ringcap{font-size:12px;color:#52525b;margin-bottom:6px}
+.dot{width:10px;height:10px;border-radius:50%;border:2px solid #52525b;margin-top:4px}
+/* lists */
+.col{display:flex;flex-direction:column;min-width:0}
+.colhead{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px;border-bottom:1px solid #d4d4d8;font-weight:600;font-size:14px}
+.grp{display:flex;align-items:center;gap:8px;padding:12px 16px 4px}
+.item{display:flex;align-items:center;gap:10px;margin:0 8px;padding:8px;border-radius:6px}
+.item.sel{background:#f4f4f5;outline:1px solid #d4d4d8}
+.item .t{flex:1;min-width:0}
+.item .t b{font-weight:600}
+.item .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t .muted{font-size:12px}
+.lock{border:1px dashed #52525b}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:8px;background:#fff;border:1px solid #d4d4d8;border-radius:6px}
+.opt i{width:14px;height:14px;border:1.5px solid #52525b;border-radius:50%}
+/* repos */
+.search{margin:10px 12px 6px;height:32px;padding:0 10px;display:flex;align-items:center;background:#fff;border:1px solid #d4d4d8;border-radius:6px;color:#52525b}
+.chips{display:flex;gap:6px;padding:4px 12px 6px;flex-wrap:wrap}
+.chip{height:24px;padding:0 8px;display:inline-flex;align-items:center;border:1px solid #d4d4d8;border-radius:12px;font-size:12px;color:#52525b}
+.chip.on{background:#f4f4f5;color:#18181b;font-weight:600}
+.badge{font-size:12px;padding:0 6px;border:1px solid #d4d4d8;border-radius:4px;color:#52525b}
+.shead{border-bottom:1px solid #d4d4d8;padding:10px 16px;display:flex;flex-direction:column;gap:8px}
+.shead .r{display:flex;align-items:center;gap:8px}
+.picker{height:28px;padding:0 10px;display:inline-flex;align-items:center;border:1px solid #d4d4d8;border-radius:6px;font-size:12px}
+.dl{display:flex;align-items:center;gap:0;font-size:12px;color:#52525b}
+.dl span{display:flex;align-items:center;gap:5px}
+.dl span::before{content:"";width:12px;height:12px;border-radius:50%;border:1.5px solid #52525b;background:#fff}
+.dl .d::before{background:#52525b}
+.dl .c::before{box-shadow:inset 0 0 0 2px #fff;background:#52525b}
+.dl .p::before{border-style:dashed;border-color:#a1a1aa}
+.dl .c{color:#18181b;font-weight:600}
+.dl i{width:22px;height:1.5px;margin:0 6px;background:#a1a1aa}
+.chat{flex:1;overflow:hidden;padding:20px 24px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.chat>*{width:100%;max-width:760px}
+.msg{padding:10px 14px}
+.msg.me{align-self:center;background:#f4f4f5;border-radius:12px;max-width:760px}
+.tool{border:1px solid #d4d4d8;border-radius:6px;padding:6px 10px;font-size:12px;color:#52525b}
+.dock{padding:0 24px 18px;display:flex;flex-direction:column;align-items:center}
+.dock>*{width:100%;max-width:760px}
+.tray{display:flex;align-items:center;gap:10px;height:34px;padding:0 14px;border:1px solid #d4d4d8;border-bottom:none;border-radius:14px 14px 0 0;background:#f4f4f5;font-size:12px;color:#52525b}
+.qcard{border:1px solid #d4d4d8;border-bottom:none;border-radius:14px 14px 0 0;padding:12px 14px;background:#fff}
+.qcard+.tray{border-radius:0}
+.composer{border:1px solid #a1a1aa;border-radius:20px;padding:14px 14px 10px;background:#fff}
+.tray+.composer{border-top-left-radius:0;border-top-right-radius:0}
+.composer .ta{min-height:48px;color:#52525b;font-size:14px}
+.composer .bar{display:flex;align-items:center;gap:8px;margin-top:8px}
+.circ{width:32px;height:32px;border-radius:50%;border:1px solid #d4d4d8;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:#52525b}
+.circ.send{background:#18181b;border-color:#18181b}
+.circ.send b{width:10px;height:10px;background:#fff;border-radius:2px}
+.seg{display:inline-flex;border:1px solid #d4d4d8;border-radius:16px;overflow:hidden;font-size:12px}
+.seg span{padding:5px 10px}
+.seg .on{background:#f4f4f5;font-weight:600}
+.insp{width:360px;flex:none;border-left:1px solid #d4d4d8}
+.tabs{display:flex;gap:2px;height:44px;align-items:flex-end;padding:0 10px;border-bottom:1px solid #d4d4d8;font-size:12px}
+.tabs span{padding:8px 8px;color:#52525b}
+.tabs .on{color:#18181b;font-weight:600;border-bottom:2px solid #18181b}
+.check{display:flex;gap:8px;align-items:center;margin:6px 0}
+.check i{width:13px;height:13px;border:1.5px solid #52525b;border-radius:3px}
+/* review */
+.strip{width:52px;flex:none;border-right:1px solid #d4d4d8;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px}
+.tree{width:230px;flex:none;border-right:1px solid #d4d4d8;padding:8px 0;font-size:12px}
+.tree div{padding:4px 12px;display:flex;gap:6px;align-items:center}
+.tree .sel{background:#f4f4f5;font-weight:600}
+.tree i{width:11px;height:11px;border:1.5px solid #a1a1aa;border-radius:2px;flex:none}
+.tree .seen i{background:#a1a1aa}
+.diff{flex:1;min-width:0;font:13px/20px ui-monospace,"Cascadia Code",Consolas,monospace}
+.ln{display:flex}
+.ln s{width:40px;flex:none;text-decoration:none;text-align:right;padding-right:8px;color:#52525b;font-size:12px}
+.ln.add{background:#f4f4f5}
+.ln.del{background:#fafafa;color:#52525b}
+.cmt{margin:6px 12px 6px 48px;padding:10px 12px;border:1px solid #a1a1aa;border-radius:8px;font-family:system-ui,"Segoe UI",sans-serif;font-size:13px}
+.input{height:72px;padding:10px 12px;background:#fff;border:1px solid #d4d4d8;border-radius:8px;color:#52525b}
+</style>
+</head>
+<body>
+<span class="demo">Wireframe · demo data</span>
+<header class="page-head">
+<h1>Repo Panel · desktop skeleton</h1>
+<p>Layout only: where each zone lives. Grays only; shapes are drawn where state goes. Numbers point to the legend at the right of each frame.</p>
+</header>
+<main>
+
+<section class="frame" aria-labelledby="f1">
+<h2 id="f1">1 · For you — what needs me now</h2>
+<div class="row">
+<div class="board" role="img" aria-label="For you wireframe">
+<nav class="rail zone" aria-label="Destinations">
+<span class="tag" style="top:auto;bottom:150px;right:4px">1</span>
+<div class="logo">RP</div>
+<div class="dest on"><i></i>For you<em>4</em></div>
+<div class="dest"><i></i>Repos<em>2</em></div>
+<div class="dest"><i></i>Rooms<em>1</em></div>
+<div class="dest"><i></i>Activity</div>
+<div class="dest"><i></i>Health</div>
+<div class="dest"><i></i>Settings</div>
+<div class="grow"></div>
+<div class="zone" style="display:flex;flex-direction:column;align-items:center">
+<span class="tag" style="top:-26px;right:-14px">2</span>
+<div class="ring">35</div><div class="ringcap">5 h</div>
+<div class="ring">81</div><div class="ringcap">7 d</div>
+<div class="dot" title="server up"></div>
+</div>
+</nav>
+<div class="col zone" style="width:520px;border-right:1px solid #d4d4d8">
+<span class="tag">3</span>
+<div class="colhead">For you <span class="muted" style="font-weight:400;font-size:12px">· updated 12 s ago</span></div>
+<div class="grp zone"><span class="lbl">Decide now · 3</span><span class="tag" style="position:static">4</span></div>
+<div class="item sel"><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><div class="t"><div><b>repo-panel</b> · RP312 asks: keep the old /api/state route?</div><div class="muted">question · 2 options · 4 min</div></div><span class="btn pri">Answer</span><span class="tag" style="position:static">5</span></div>
+<div class="item lock"><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><div class="t"><div><b>billing-api</b> · Permission: run npm install</div><div class="muted">permission (lock) · never auto · 9 min</div></div><span class="btn">Review</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><path d="M7 1.5 13 12.5H1Z"/></svg><div class="t"><div><b>docs-site</b> · CI failed: test (ubuntu)</div><div class="muted">PR #88 · 2 checks red</div></div><span class="btn pri">Fix CI</span></div>
+<div class="grp"><span class="lbl">Ready · 2</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><div class="t"><div><b>flow-skills</b> · PR #41 green, ready to merge</div><div class="muted">FS-09 · squash</div></div><span class="btn pri">Merge</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><div class="t"><div><b>gentle-notes</b> · RP-N4 done, ready to ship</div><div class="muted">3 files · tests pass</div></div><span class="btn pri">/flow-ship</span></div>
+<div class="grp"><span class="lbl">Autopilot &amp; rooms · 2</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" stroke-dasharray="3 2"/></svg><div class="t"><div><b>tiny-cli</b> · Autopilot answered "Name: --dry-run"</div><div class="muted">Auto · provisional</div></div><span class="btn">Confirm</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><rect x="1.5" y="1.5" width="11" height="11"/></svg><div class="t"><div><b>Room · Release week</b> · plan for today waiting</div><div class="muted">5 orders · 1 blocker</div></div><span class="btn">Open</span></div>
+<div class="grp"><span class="lbl">Can start · 2</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><div class="t"><div><b>infra-scripts</b> · next: IS-14 Backup rotation</div><div class="muted">idle · base clean</div></div><span class="btn">/flow-next</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><div class="t"><div><b>photo-sorter</b> · next: PS-3 EXIF dates</div><div class="muted">idle</div></div><span class="btn">/flow-next</span></div>
+<div class="grp"><span class="lbl">Recently resolved · 2</span></div>
+<div class="item muted"><div class="t"><div>repo-panel · PR #310 merged · 1 h</div></div></div>
+<div class="item muted"><div class="t"><div>billing-api · answered "Use Postgres 16" · 2 h</div></div></div>
+</div>
+<div class="col zone" style="flex:1">
+<span class="tag">6</span>
+<div class="colhead"><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg>repo-panel · RP312 <span class="muted" style="font-weight:400;font-size:12px">· session pi-3 · 4 min</span><span style="flex:1"></span><span class="btn">Open session</span><span class="btn">…</span></div>
+<div style="padding:20px 24px;max-width:760px">
+<div class="box" style="padding:12px 14px;margin-bottom:16px"><div class="lbl" style="margin-bottom:6px">Context · last agent message</div>The new page reads /api/v2/state. The old /api/state route is still used by the tray. Should I keep it?</div>
+<div class="lbl" style="margin-bottom:8px">Agent question · pick one</div>
+<div class="opt"><i></i><div><b>Keep /api/state as an alias</b> (Recommended)<div class="muted" style="font-size:12px">Tray keeps working; remove in RP320</div></div></div>
+<div class="opt"><i></i><div><b>Remove it now</b><div class="muted" style="font-size:12px">Tray must change in this PR</div></div></div>
+<div class="input" style="margin:12px 0">Or write your own answer…</div>
+<div style="display:flex;gap:8px"><span class="btn pri">Answer</span><span class="btn">Skip</span></div>
+<div class="zone box" style="margin-top:24px;padding:12px 14px"><span class="tag">7</span><div class="lbl" style="margin-bottom:6px">Delivery line</div>Task ● · Code ● · Review ◐ · Ship ○ · CI ○ · Merge ○ · Base ○</div>
+</div>
+</div>
+</div>
+<aside class="legend" aria-label="Leyenda For you">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">1</span><span><b>Riel de destinos</b>: logo, seis destinos con ícono arriba y etiqueta abajo, contador y marca activa a la izquierda. Como la barra de actividad de VS Code y la barra lateral de Linear.</span></li>
+<li><span class="tag">2</span><span><b>Uso del plan y servidor</b>: dos anillos (5 h y 7 d) y el punto de conexión, siempre abajo del riel.</span></li>
+<li><span class="tag">3</span><span><b>Cola de For you</b>: todo lo que te espera, agrupado por urgencia. Como Linear Inbox y GitHub Notifications.</span></li>
+<li><span class="tag">4</span><span><b>Grupos</b>: Decide now, Ready, Autopilot &amp; rooms, Can start, Recently resolved, en ese orden.</span></li>
+<li><span class="tag">5</span><span><b>Fila</b>: forma de estado, repo, qué pasa y UN solo botón con el próximo paso. El permiso va con borde punteado (candado).</span></li>
+<li><span class="tag">6</span><span><b>Vista previa</b>: el ítem elegido con su contexto y la respuesta en línea, sin abrir el chat. Como el panel de lectura de Linear Inbox.</span></li>
+<li><span class="tag">7</span><span><b>Línea de entrega</b>: los siete pasos del repo, para saber dónde está antes de contestar.</span></li>
+</ol>
+</aside>
+</div>
+</section>
+
+<section class="frame" aria-labelledby="f2">
+<h2 id="f2">2 · Repos — list · session · inspector</h2>
+<div class="row">
+<div class="board" role="img" aria-label="Repos wireframe">
+<nav class="rail zone" aria-label="Destinations">
+<span class="tag" style="top:auto;bottom:150px;right:4px">1</span>
+<div class="logo">RP</div>
+<div class="dest"><i></i>For you<em>4</em></div>
+<div class="dest on"><i></i>Repos<em>2</em></div>
+<div class="dest"><i></i>Rooms<em>1</em></div>
+<div class="dest"><i></i>Activity</div>
+<div class="dest"><i></i>Health</div>
+<div class="dest"><i></i>Settings</div>
+<div class="grow"></div>
+<div class="ring">35</div><div class="ringcap">5 h</div>
+<div class="ring">81</div><div class="ringcap">7 d</div>
+<div class="dot"></div>
+</nav>
+<div class="col zone" style="width:300px;flex:none;border-right:1px solid #d4d4d8">
+<span class="tag" style="top:14px">2</span>
+<div class="search">Search repos…  <span style="flex:1"></span><span class="badge">Ctrl K</span></div>
+<div class="chips"><span class="chip on">All 9</span><span class="chip">Needs you</span><span class="chip">Failing</span><span class="chip">Auto</span></div>
+<div class="grp zone" style="padding-top:6px"><span class="lbl">Repo list · grouped by state</span><span class="tag" style="position:static">3</span></div>
+<div class="grp"><span class="lbl">Needs you · 2</span></div>
+<div class="item sel"><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><div class="t"><div><b>repo-panel</b> <span class="muted mono" style="font-size:12px">rp312-api-v2</span></div><div class="muted">Answer the agent question</div></div></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><div class="t"><div><b>billing-api</b> <span class="badge">Auto · paused</span></div><div class="muted">Permission waiting</div></div></div>
+<div class="grp"><span class="lbl">Failing · 1</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><path d="M7 1.5 13 12.5H1Z"/></svg><div class="t"><div><b>docs-site</b></div><div class="muted">CI red · Fix CI</div></div></div>
+<div class="grp"><span class="lbl">Working · 2</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke-width="3" stroke-dasharray="20 12"/></svg><div class="t"><div><b>gentle-notes</b></div><div class="muted">Agent coding · 6 min</div></div></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke-width="3" stroke-dasharray="20 12"/></svg><div class="t"><div><b>tiny-cli</b> <span class="badge">Auto</span></div><div class="muted">Agent testing</div></div></div>
+<div class="grp"><span class="lbl">Ready · 1</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><div class="t"><div><b>flow-skills</b></div><div class="muted">Merge PR #41</div></div></div>
+<div class="grp"><span class="lbl">Room · 1 · Idle · 2</span></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><rect x="1.5" y="1.5" width="11" height="11"/></svg><div class="t"><div><b>release-bot</b> <span class="badge">Room</span></div><div class="muted">Release week · order 3/5</div></div></div>
+<div class="item"><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" stroke-dasharray="2 2"/></svg><div class="t"><div><b>infra-scripts</b></div><div class="muted">Can start IS-14</div></div></div>
+</div>
+<div class="col" style="flex:1">
+<div class="shead zone">
+<span class="tag" style="top:auto;bottom:10px;right:auto;left:600px">5</span>
+<span class="tag" style="top:10px;right:auto;left:150px">4</span>
+<div class="r"><b style="font-size:14px">repo-panel</b><span class="picker">pi-3 · RP312 ▾</span><span class="muted" style="font-size:12px">opus-5.5 · ctx 41% · $1.20</span><span class="badge">Manual</span><span style="flex:1"></span><span class="btn pri">Answer</span><span class="btn">…</span><span class="btn" title="Toggle inspector">▥</span></div>
+<div class="dl"><span class="d">Task</span><i></i><span class="c">Code</span><i></i><span class="p">Review</span><i></i><span class="p">Ship</span><i></i><span class="p">CI</span><i></i><span class="p">Merge</span><i></i><span class="p">Base</span></div>
+</div>
+<div class="chat zone" aria-label="Chat">
+<span class="tag">6</span>
+<div class="msg me">siguiente RP312</div>
+<div class="msg">Took RP312 «API v2 state». Read the roadmap row and the brief; starting with the route table.</div>
+<div class="tool mono">▸ read server/routes.js · 212 lines</div>
+<div class="tool mono">▸ edit server/state.js · +48 −6</div>
+<div class="msg">The new page reads /api/v2/state, but the tray still calls /api/state. I need a decision before removing it.</div>
+</div>
+<div class="dock">
+<div class="qcard zone"><span class="tag">8</span><div class="lbl" style="margin-bottom:6px">Agent question</div><div style="margin-bottom:8px">Keep the old /api/state route?</div><div style="display:flex;gap:8px"><span class="btn">Keep as alias (Recommended)</span><span class="btn">Remove now</span><span class="btn">Other…</span></div></div>
+<div class="tray zone"><span class="tag" style="top:6px">7</span>▸ Tasks 3/7 · Agents 2 · Jobs 1<span style="flex:1"></span>Show</div>
+<div class="composer zone"><span class="tag" style="top:-10px;right:-10px">9</span>
+<div class="ta">Message pi-3… (Enter to send · Shift+Enter new line · !cmd runs a command)</div>
+<div class="bar"><span class="circ">+</span><span class="seg"><span class="on">Steer</span><span>Queue</span></span><span class="picker" style="border-radius:16px">opus-5.5 ▾</span><span style="flex:1"></span><span class="muted" style="font-size:12px">agent working · Send becomes Stop</span><span class="circ send" title="Stop"><b></b></span></div>
+</div>
+</div>
+</div>
+<aside class="insp col zone" aria-label="Inspector">
+<span class="tag" style="top:12px">10</span>
+<div class="tabs"><span class="on">Task</span><span>Review</span><span>PR &amp; CI</span><span>Files</span><span>Git</span><span>…</span></div>
+<div style="padding:14px 16px">
+<div class="lbl">Roadmap row</div>
+<div style="margin:4px 0 12px"><b>RP312</b> · API v2 state · <span class="badge">En curso</span></div>
+<div class="lbl">Visible result</div>
+<div class="muted" style="margin:4px 0 12px">The new page loads all repos from /api/v2/state.</div>
+<div class="lbl">Criteria</div>
+<div class="check"><i></i>Route returns repos with state</div>
+<div class="check"><i></i>Old route decision recorded</div>
+<div class="check"><i></i>Tests for the state function</div>
+<div class="lbl" style="margin-top:12px">Depends on</div>
+<div class="muted" style="margin-top:4px">RP308a · Completada</div>
+<div class="box" style="margin-top:16px;padding:10px 12px;font-size:12px;color:#52525b">Card: odd/tasks/RP312.md</div>
+</div>
+</aside>
+</div>
+<aside class="legend" aria-label="Leyenda Repos">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">1</span><span><b>Riel</b>: igual en todas las vistas; ahora marcado Repos.</span></li>
+<li><span class="tag">2</span><span><b>Buscador y filtros</b>: un solo campo y chips. Como la lista de un cliente de correo o los canales de Slack (tres paneles).</span></li>
+<li><span class="tag">3</span><span><b>Lista de repos por estado</b>: dos líneas por repo con forma, nombre, rama y próximo paso; marcas Auto y Room.</span></li>
+<li><span class="tag">4</span><span><b>Cabecera de la sesión</b>: nombre, selector de sesión, modelo, contexto, costo y piloto.</span></li>
+<li><span class="tag">5</span><span><b>Línea de entrega y UNA acción</b>: los siete pasos y el único botón primario; lo demás en «…».</span></li>
+<li><span class="tag">6</span><span><b>Chat</b>: mensajes y llamadas a herramientas plegadas, centrado como en Claude o ChatGPT.</span></li>
+<li><span class="tag">7</span><span><b>Bandeja plegable</b>: Tasks, Agents y Jobs en una línea, pegada arriba del compositor.</span></li>
+<li><span class="tag">8</span><span><b>Pregunta del agente</b>: tarjeta con opciones, pegada arriba de la bandeja; solo cuando hay una.</span></li>
+<li><span class="tag">9</span><span><b>Compositor</b>: caja redondeada como Claude, ChatGPT o Gemini: adjuntar, Steer/Queue y modelo a la izquierda; enviar redondo que pasa a Stop.</span></li>
+<li><span class="tag">10</span><span><b>Inspector</b> (360 px, plegable): Task · Review · PR &amp; CI · Files · Git. Como el panel lateral de un issue en Linear; PR &amp; CI como un deploy de Vercel y GitHub Actions.</span></li>
+</ol>
+</aside>
+</div>
+</section>
+
+<section class="frame" aria-labelledby="f3">
+<h2 id="f3">3 · Repos with Review open — inspector widened to ~60%</h2>
+<div class="row">
+<div class="board" role="img" aria-label="Review wireframe">
+<nav class="rail" aria-label="Destinations">
+<div class="logo">RP</div>
+<div class="dest"><i></i>For you<em>4</em></div>
+<div class="dest on"><i></i>Repos<em>2</em></div>
+<div class="dest"><i></i>Rooms<em>1</em></div>
+<div class="dest"><i></i>Activity</div>
+<div class="dest"><i></i>Health</div>
+<div class="dest"><i></i>Settings</div>
+<div class="grow"></div>
+<div class="ring">35</div><div class="ringcap">5 h</div>
+<div class="ring">81</div><div class="ringcap">7 d</div>
+<div class="dot"></div>
+</nav>
+<div class="strip zone" aria-label="Repo list collapsed"><span class="tag" style="top:auto;bottom:10px;right:14px">1</span>
+<svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><svg class="s" viewBox="0 0 14 14"><path d="M7 1 13 7 7 13 1 7Z"/></svg><svg class="s" viewBox="0 0 14 14"><path d="M7 1.5 13 12.5H1Z"/></svg><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" stroke-width="3" stroke-dasharray="20 12"/></svg><svg class="s" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5"/></svg><svg class="s" viewBox="0 0 14 14"><rect x="1.5" y="1.5" width="11" height="11"/></svg></div>
+<div class="col zone" style="flex:1">
+<span class="tag" style="top:auto;bottom:150px">2</span>
+<div class="shead"><div class="r"><b style="font-size:14px">repo-panel</b><span class="picker">pi-3 ▾</span><span style="flex:1"></span><span class="btn pri">/flow-ship</span><span class="btn">…</span></div>
+<div class="dl"><span class="d">Task</span><i style="width:8px"></i><span class="d">Code</span><i style="width:8px"></i><span class="c">Review</span><i style="width:8px"></i><span class="p">Ship</span><i style="width:8px"></i><span class="p">…</span></div></div>
+<div class="chat">
+<div class="msg">Done. 5 files changed, tests pass. Ready for your review.</div>
+<div class="tool mono">▸ node --test · 42 pass</div>
+</div>
+<div class="dock" style="padding:0 14px 14px">
+<div class="tray">▸ Tasks 7/7 · Agents 0 · Jobs 0</div>
+<div class="composer"><div class="ta">Message pi-3…</div><div class="bar"><span class="circ">+</span><span class="seg"><span class="on">Steer</span><span>Queue</span></span><span style="flex:1"></span><span class="circ send" title="Send" style="color:#fff">↑</span></div></div>
+</div>
+</div>
+<aside class="col zone" style="width:840px;flex:none;border-left:1px solid #d4d4d8" aria-label="Inspector · Review">
+<span class="tag" style="top:12px">3</span>
+<div class="tabs"><span>Task</span><span class="on">Review</span><span>PR &amp; CI</span><span>Files</span><span>Git</span><span>…</span><span style="flex:1"></span><span class="btn" style="margin-bottom:8px">Narrow ⇥</span></div>
+<div class="r zone" style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #d4d4d8"><span class="tag" style="position:static">4</span><span class="seg"><span class="on">Committed 4</span><span>Uncommitted 1</span></span><span class="search" style="margin:0;width:200px;height:28px">Filter files…</span><span class="muted" style="font-size:12px">2 of 5 viewed</span><span style="flex:1"></span><span class="btn">Request changes</span><span class="btn pri">Approve &amp; /flow-ship</span></div>
+<div style="flex:1;display:flex;min-height:0">
+<div class="tree zone"><span class="tag">5</span>
+<div class="muted">server/</div>
+<div class="seen"><i></i>routes.js <span class="muted">+12 −4</span></div>
+<div class="sel"><i></i>state.js <span class="muted">+48 −6</span></div>
+<div class="muted">public/</div>
+<div class="seen"><i></i>app.js <span class="muted">+3 −1</span></div>
+<div class="muted">test/</div>
+<div><i></i>state.test.js <span class="muted">+61</span></div>
+<div class="muted">docs/</div>
+<div><i></i>ROADMAP.md <span class="muted">+1 −1</span></div>
+<div class="muted" style="margin-top:12px">Screenshots · 2 to approve</div>
+<div><span class="box" style="width:90px;height:56px"></span><span class="box" style="width:90px;height:56px"></span></div>
+</div>
+<div class="diff zone"><span class="tag">6</span>
+<div style="padding:8px 12px;border-bottom:1px solid #d4d4d8;font-family:system-ui,sans-serif;font-size:12px"><b>server/state.js</b> <span class="muted">· Viewed ☐</span></div>
+<div class="ln"><s>40</s>export function repoState(repo) {</div>
+<div class="ln del"><s>41</s>-  if (repo.ci === 'red') return 'failing';</div>
+<div class="ln add"><s>41</s>+  if (repo.ci === 'red' || repo.conflict) {</div>
+<div class="ln add"><s>42</s>+    return 'failing';</div>
+<div class="ln add"><s>43</s>+  }</div>
+<div class="ln"><s>44</s>  if (repo.question) return 'needs-you';</div>
+<div class="cmt zone"><span class="tag">7</span><div class="lbl" style="margin-bottom:6px">Comment on line 41</div><div class="input" style="height:52px">Also treat a crashed session as failing.</div><div style="display:flex;gap:8px;margin-top:8px"><span class="btn pri">Comment</span><span class="btn">Cancel</span></div></div>
+<div class="ln"><s>45</s>  if (repo.working) return 'working';</div>
+<div class="ln add"><s>46</s>+  if (repo.room) return 'room';</div>
+<div class="ln"><s>47</s>  return repo.ready ? 'ready' : 'idle';</div>
+<div class="ln"><s>48</s>}</div>
+</div>
+</div>
+</aside>
+</div>
+<aside class="legend" aria-label="Leyenda Review">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">1</span><span><b>Lista plegada</b>: queda solo la columna de formas de estado; un clic la vuelve a abrir.</span></li>
+<li><span class="tag">2</span><span><b>Sesión angosta</b>: cabecera corta, chat y compositor siguen vivos para pedir cambios al agente.</span></li>
+<li><span class="tag">3</span><span><b>Inspector ancho (~60 %)</b>: Review se abre grande; «Narrow» lo vuelve a 360 px. Como «Files changed» de GitHub.</span></li>
+<li><span class="tag">4</span><span><b>Barra de review</b>: Committed / Uncommitted, filtro, cuántos viste y la decisión: Request changes o Approve &amp; /flow-ship.</span></li>
+<li><span class="tag">5</span><span><b>Árbol de archivos</b>: con +/− y marca de visto; abajo, las capturas para aprobar la pantalla.</span></li>
+<li><span class="tag">6</span><span><b>Diff</b> del archivo elegido, unificado, con números de línea.</span></li>
+<li><span class="tag">7</span><span><b>Comentario en línea</b>: se abre debajo de la línea, como en un PR de GitHub; va al agente como pedido de cambio.</span></li>
+</ol>
+</aside>
+</div>
+</section>
+</main>
+</body>
+</html>

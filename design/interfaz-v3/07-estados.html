@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Panel · Cross-cutting states · Linear + Geist + GitHub</title>
+<style>
+:root{--bg:#0a0a0a;--bg-subtle:#111111;--surface:#161616;--hover:#1f1f1f;--border:#262626;--border-strong:#3a3a3a;--fg:#ededed;--fg-muted:#a1a1a1;--success:#3fb950;--btn-primary:#238636;--btn-primary-hover:#1f7a31;--btn-danger:#da3633;--accent:#4493f8;--attention:#d29922;--danger:#f85149;--done:#ab7df8;--room:#39c5cf;--idle:#8b949e;--sans:system-ui,"Segoe UI",-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;color-scheme:dark}
+[data-theme=light]{--bg:#ffffff;--bg-subtle:#fafafa;--surface:#ffffff;--hover:#f5f5f5;--border:#ebebeb;--border-strong:#d4d4d4;--fg:#171717;--fg-muted:#666666;--success:#1a7f37;--btn-primary:#1a7f37;--btn-primary-hover:#1f883d;--btn-danger:#cf222e;--accent:#0969da;--attention:#9a6700;--danger:#d1242f;--done:#8250df;--room:#1b7c83;--idle:#6e7781;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-ligatures:none}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg-muted)}
+.sm{font-size:12px}
+.grow{flex:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-head{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
+.page-head h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;color:var(--fg-muted)}
+/* shapes */
+.st{width:14px;height:14px;flex:none;fill:currentColor}
+.c-att{color:var(--attention)}.c-dan{color:var(--danger)}.c-ok{color:var(--success)}.c-acc{color:var(--accent)}.c-idle{color:var(--idle)}.c-room{color:var(--room)}.c-done{color:var(--done)}
+.spin{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease-out,border-color .12s ease-out}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--btn-primary);border-color:var(--btn-primary);color:#fff}
+.btn.pri:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--fg-muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--fg)}
+.btn.dng{color:var(--danger)}
+.btn.dfill{background:var(--btn-danger);border-color:var(--btn-danger);color:#fff}
+.btn.xs{height:28px;padding:0 10px;font-size:12px}
+.btn[aria-disabled=true]{background:var(--hover);border-color:var(--border);color:var(--fg-muted);cursor:not-allowed}
+.btn .st{width:12px;height:12px}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;font-weight:500;color:var(--fg-muted);background:transparent;white-space:nowrap}
+.badge.open{color:var(--success);border-color:var(--success)}
+.badge.acc{color:var(--accent);border-color:var(--accent)}
+kbd{font:12px var(--mono);padding:1px 6px;border:1px solid var(--border-strong);border-radius:4px;color:var(--fg-muted)}
+/* rail */
+.rail{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-right:1px solid var(--border);background:var(--bg-subtle)}
+.logo{width:32px;height:32px;margin-bottom:12px;border-radius:8px;background:var(--fg);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:-.01em}
+.dest{position:relative;width:72px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer;text-decoration:none}
+.dest svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dest:hover{background:var(--hover);color:var(--fg)}
+.dest[aria-current]{background:var(--hover);color:var(--fg);font-weight:500}
+.dest[aria-current]::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:3px;border-radius:0 2px 2px 0;background:var(--accent)}
+.dest em{position:absolute;top:4px;left:42px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--attention);color:var(--bg);font:600 12px/18px var(--sans);font-style:normal;text-align:center}
+.srv{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.srv i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+/* columns, rows */
+.col{display:flex;flex-direction:column;min-width:0}
+.subtle{background:var(--bg-subtle)}
+.colhead{display:flex;align-items:center;gap:8px;height:52px;flex:none;padding:0 16px;border-bottom:1px solid var(--border);font-weight:600;letter-spacing:-.01em}
+.colhead .muted{font-weight:400}
+.grp{display:flex;align-items:center;gap:8px;height:32px;padding:8px 16px 0;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.item{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 8px;padding:0 8px;border-radius:6px;transition:background .12s ease-out}
+.item.one{min-height:36px}
+.item:hover,.item.sel{background:var(--hover)}
+.item.sel{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.item .t{flex:1;min-width:0;font-size:13px}
+.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t b{font-weight:600}
+.item .t .muted{font-size:12px}
+.lock{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;vertical-align:-2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.lbl{font-size:12px;font-weight:500;color:var(--fg-muted)}
+.field{min-height:72px;padding:10px 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+/* delivery line */
+.dl{display:flex;align-items:flex-start;list-style:none;margin:0;padding:0}
+.dl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;font-size:12px;color:var(--fg-muted);text-align:center}
+.dl li::before{content:"";width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:1.5px dashed var(--idle);display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--sans);position:relative;z-index:1;background:var(--surface)}
+.dl li+li::after{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:var(--border-strong)}
+.dl li.done+li::after{background:var(--success)}
+.dl .done::before{content:"✓";border:0;background:var(--success);color:var(--bg)}
+.dl .cur{color:var(--success);font-weight:600}
+.dl .cur::before{border:2px solid var(--success);box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 8px var(--success)}
+.dl .fly{color:var(--attention);font-weight:600}
+.dl .fly::before{border:2px dashed var(--attention)}
+.dl .bad{color:var(--danger);font-weight:600}
+.dl .bad::before{border:0;border-radius:0;background:var(--danger);clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.dl small{display:block;font-size:12px;font-weight:400;white-space:nowrap}
+.dl.tight li{min-width:48px}
+/* session, composer */
+.search{display:flex;align-items:center;gap:8px;height:32px;margin:12px 12px 8px;padding:0 8px 0 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+.shead{display:flex;flex-direction:column;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.shead .r{display:flex;align-items:center;gap:8px}
+.picker{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:12px;font-weight:500;cursor:pointer}
+.msg{font-size:14px;line-height:1.6}
+.tool{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);font:12px var(--mono);color:var(--fg-muted)}
+.dock{padding:0 16px 16px;display:flex;flex-direction:column;align-items:center}
+.dock>*{width:100%;max-width:760px}
+.qcard,.tray{background:var(--surface);border:1px solid var(--border-strong);border-bottom:0;border-radius:16px 16px 0 0;margin:0}
+.qcard+.tray{border-radius:0}
+.dock>.composer:not(:first-child){border-radius:0 0 16px 16px}
+.qcard{padding:12px 16px}
+.tray{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;background:var(--bg-subtle);font-size:12px;color:var(--fg-muted)}
+.composer{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:12px 12px 8px 16px;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+.composer .ta{min-height:44px;color:var(--fg-muted);font-size:14px}
+.composer .ta.typed{color:var(--fg)}
+.composer .bar{display:flex;align-items:center;gap:8px;margin-top:4px}
+.circ{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid var(--border-strong);background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--fg-muted);cursor:pointer}
+.circ.send{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.circ[aria-disabled=true]{background:var(--hover);border-color:var(--border-strong);color:var(--fg-muted);cursor:not-allowed}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--border-strong);border-radius:16px;font-size:12px}
+.seg button{height:24px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--fg-muted);font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hover);color:var(--fg);font-weight:500}
+/* board of state panels */
+.states{display:grid;grid-template-columns:repeat(6,1fr);gap:20px 24px;padding:20px 24px 32px}
+.pnl{position:relative;grid-column:span 3;min-width:0}
+.pnl.third{grid-column:span 2}
+.pnl>h2{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.pnl>h2 .n{font:12px var(--mono);color:var(--fg-muted)}
+.pnl>h2 span:last-child{font-size:13px;font-weight:400;color:var(--fg-muted)}
+.crop{position:relative;display:flex;overflow:hidden;background:var(--bg);border:1px solid var(--border);border-radius:8px}
+/* skeleton */
+.sk{display:block;height:10px;border-radius:4px;background:var(--hover);position:relative;overflow:hidden}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg) 7%,transparent),transparent);animation:shim 1.4s ease-out infinite}
+@keyframes shim{to{transform:translateX(100%)}}
+.sk.dot{width:14px;height:14px;flex:none;border-radius:50%}
+.sk.bt{width:64px;height:28px;flex:none;border-radius:6px}
+.sk+.sk{margin-top:8px}
+/* empty */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 32px 16px}
+.empty h3{margin:12px 0 4px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.empty p{margin:0 0 16px;max-width:420px;font-size:13px;color:var(--fg-muted)}
+.empty .ic{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.reason{margin:6px 0 0;font-size:12px;color:var(--fg-muted)}
+/* alerts, toast, dialog */
+.alert{padding:12px;border:1px solid var(--border-strong);border-left:3px solid var(--danger);border-radius:8px;background:var(--surface);font-size:13px}
+.alert.att{border-left-color:var(--attention)}
+.alert .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-weight:600}
+.alert p{margin:0 0 12px;color:var(--fg-muted)}
+.alert .acts{display:flex;align-items:center;gap:8px}
+.insp{width:380px;flex:none;border-left:1px solid var(--border);background:var(--bg-subtle)}
+.tabs{display:flex;align-items:flex-end;gap:2px;height:44px;flex:none;padding:0 8px;border-bottom:1px solid var(--border)}
+.tabs [role=tab]{height:36px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:13px;color:var(--fg-muted);cursor:pointer;white-space:nowrap}
+.tabs [aria-selected=true]{color:var(--fg);font-weight:500;border-bottom-color:var(--accent)}
+.ck{display:flex;align-items:center;gap:8px;height:32px;font-size:13px;border-bottom:1px solid var(--border)}
+.perm{padding:12px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;font-size:13px}
+.cmd{margin:8px 0;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font:13px var(--mono);white-space:pre-wrap}
+.toast{position:absolute;right:16px;bottom:16px;z-index:2;display:flex;align-items:center;gap:10px;width:340px;padding:10px 8px 10px 12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:13px}
+.scrim{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+.dlg{width:392px;padding:16px 20px;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45);font-size:13px}
+.dlg h3{margin:0 0 8px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.dlg ul{margin:6px 0 12px;padding:0;list-style:none;font:12px var(--mono)}
+.inp{height:32px;padding:0 10px;display:flex;align-items:center;background:var(--bg);border:1px solid var(--accent);border-radius:6px;font:13px var(--mono)}
+.body{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px;min-height:0}
+/* why notes */
+.why{display:none;position:absolute;z-index:4;max-width:300px;margin:0;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px;line-height:1.5;color:var(--fg)}
+.why b{color:var(--accent)}
+body.why-on .why{display:block}
+.fixed{position:fixed;z-index:10;display:flex;gap:8px}
+.fixed.tr{top:12px;right:16px}
+.fixed .btn{box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+code,pre,.mono,kbd{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s-dia" viewBox="0 0 14 14"><path d="M7 .8 13.2 7 7 13.2.8 7Z"/></symbol>
+<symbol id="s-tri" viewBox="0 0 14 14"><path d="M7 1 13.5 12.8H.5Z"/></symbol>
+<symbol id="s-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6"/></symbol>
+<symbol id="s-idle" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="s-work" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="22 10" stroke-linecap="round"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3 11h4l1.5 2h3L13 11h4M5 4h10l2 7v5H3v-5Z"/></symbol>
+<symbol id="i-repo" viewBox="0 0 20 20"><path d="M5 3h10v14l-5-3-5 3ZM8 7h4"/></symbol>
+<symbol id="i-room" viewBox="0 0 20 20"><path d="M3 3h6v6H3ZM11 3h6v6h-6ZM3 11h6v6H3ZM11 11h6v6h-6Z"/></symbol>
+<symbol id="i-act" viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></symbol>
+<symbol id="i-health" viewBox="0 0 20 20"><path d="M10 17s-7-4-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 5-7 9-7 9Z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 14 14"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></symbol>
+<symbol id="i-check" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="m10.5 16.5 4 4 7-8"/></symbol>
+<symbol id="i-folder" viewBox="0 0 32 32"><path d="M4 9.5A2.5 2.5 0 0 1 6.5 7H13l3 3h9.5a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 4 23.5ZM16 14v7M12.5 17.5h7"/></symbol>
+</svg>
+<div class="fixed tr"><button class="btn" type="button" id="themeBtn" aria-pressed="false">Light theme</button><button class="btn" type="button" id="whyBtn" aria-pressed="false">Por qué</button></div>
+<header class="page-head">
+<h1>Repo Panel · cross-cutting states</h1><span class="pill">Demo data</span><span class="muted sm">Same pattern in every view · cropped from the desktop screens</span>
+</header>
+<main class="states">
+<section class="pnl" aria-labelledby="h1">
+<h2 id="h1"><span class="n">01</span>First load <span>— skeleton rows with the real shape, no spinner wall</span></h2>
+<div class="crop" style="height:400px" role="region" aria-label="First load mockup" aria-busy="true">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#h1" aria-current="page"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you</a>
+<a class="dest" href="#h3"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos</a>
+<a class="dest" href="#h1"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms</a>
+<a class="dest" href="#h1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#h1"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<span class="grow"></span>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:300px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">For you <span class="muted sm">· loading 14 repos…</span></div>
+<div class="grp"><span class="sk" style="width:84px"></span></div>
+<div class="item"><span class="sk dot"></span><div class="t"><span class="sk" style="width:80%"></span><span class="sk" style="width:46%"></span></div><span class="sk bt"></span></div>
+<div class="item"><span class="sk dot"></span><div class="t"><span class="sk" style="width:66%"></span><span class="sk" style="width:52%"></span></div><span class="sk bt"></span></div>
+<div class="item"><span class="sk dot"></span><div class="t"><span class="sk" style="width:74%"></span><span class="sk" style="width:38%"></span></div><span class="sk bt"></span></div>
+<div class="grp"><span class="sk" style="width:56px"></span></div>
+<div class="item"><span class="sk dot"></span><div class="t"><span class="sk" style="width:70%"></span><span class="sk" style="width:44%"></span></div><span class="sk bt"></span></div>
+<div class="item"><span class="sk dot"></span><div class="t"><span class="sk" style="width:58%"></span><span class="sk" style="width:34%"></span></div><span class="sk bt"></span></div>
+</div>
+<div class="col grow">
+<div class="colhead"><span class="sk dot"></span><span class="sk" style="width:120px"></span></div>
+<div style="flex:1;padding:16px">
+<div class="card" style="padding:12px 16px"><span class="sk" style="width:40%"></span><span class="sk" style="width:92%"></span><span class="sk" style="width:76%"></span></div>
+<p class="muted sm" style="margin:12px 0 0">Loading session history…</p>
+</div>
+<div class="dock"><div class="composer"><div class="ta" style="min-height:36px">Message… type while it loads</div><div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="grow"></span><button class="circ send" type="button" aria-label="Send">↑</button></div></div></div>
+</div>
+</div>
+<p class="why" lang="es" style="left:110px;top:60px"><b>Esqueleto · Linear.</b> Filas con la forma real (estado, dos líneas, lugar del botón), así nada salta cuando llega el dato. El título dice qué carga. Con movimiento reducido el brillo se apaga y queda la forma quieta.</p>
+<p class="why" lang="es" style="right:12px;bottom:110px;max-width:260px"><b>El compositor no espera.</b> Cargar el historial no lo bloquea (principio 4).</p>
+</section>
+<section class="pnl" aria-labelledby="h2">
+<h2 id="h2"><span class="n">02</span>Empty · For you <span>— good news, plus what's next</span></h2>
+<div class="crop" style="height:400px" role="region" aria-label="For you empty mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#h2" aria-current="page"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you</a>
+<a class="dest" href="#h3"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos</a>
+<a class="dest" href="#h2"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms</a>
+<a class="dest" href="#h2"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#h2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<span class="grow"></span>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle grow">
+<div class="colhead">For you <span class="muted sm">· updated 12 s ago</span><span class="grow"></span><kbd>J</kbd><kbd>K</kbd></div>
+<div class="empty" style="padding-bottom:8px"><svg class="ic c-ok" aria-hidden="true"><use href="#i-check"/></svg><h3>Nothing needs you</h3><p>No questions, no permissions, no red CI, nothing ready to ship or merge. 3 agents are working.</p></div>
+<div class="grp">What's next · can start · 2</div>
+<div class="item sel"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>infra-scripts</b> · next: IS-14 Backup rotation</div><div class="muted">idle · base clean · no dependencies open</div></div><button class="btn pri xs mono" type="button">/flow-next</button></div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>photo-sorter</b> · next: PS-3 EXIF dates</div><div class="muted">idle</div></div><button class="btn xs mono" type="button">/flow-next</button></div>
+<div class="grp">Working · 3</div>
+<div class="item one"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><div class="t muted">gentle-notes · coding · 6 min</div></div>
+<div class="item one"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><div class="t muted">tiny-cli · testing · 2 min · <span class="badge">Auto</span></div></div>
+</div>
+</div>
+<p class="why" lang="es" style="right:12px;top:96px;max-width:260px"><b>Vacío que no es callejón.</b> «Nada te necesita» es buena noticia: dice cuántos agentes trabajan y ofrece el próximo paso útil. Un solo verde, en la fila elegida.</p>
+</section>
+<section class="pnl" aria-labelledby="h3">
+<h2 id="h3"><span class="n">03</span>Empty · Repos <span>— no repos yet, one action</span></h2>
+<div class="crop" style="height:300px" role="region" aria-label="Repos empty mockup">
+<div class="col subtle" style="width:240px;flex:none;border-right:1px solid var(--border)">
+<div class="search">Search repos…<span class="grow"></span><kbd>Ctrl K</kbd></div>
+<div class="grp">All · 0</div>
+<p class="muted sm" style="margin:8px 16px">Repos you add show up here, grouped by state.</p>
+</div>
+<div class="col grow" style="justify-content:center">
+<div class="empty"><svg class="ic muted" aria-hidden="true"><use href="#i-folder"/></svg><h3>No repos yet</h3><p>Add a Git folder and the panel will show its changes, PRs, CI and agent session here.</p><button class="btn pri" type="button">Add repo…</button><p class="reason">Or paste a folder path. Repos live in <span class="mono">config.json</span>.</p></div>
+</div>
+</div>
+<p class="why" lang="es" style="left:250px;top:40px;max-width:260px"><b>Vacío real ≠ sin resultados.</b> No hay ningún repo: se explica qué va a aparecer y se ofrece la única acción que lo llena.</p>
+</section>
+<section class="pnl" aria-labelledby="h4">
+<h2 id="h4"><span class="n">04</span>Data age <span>— every view says how old its data is</span></h2>
+<div class="crop" style="height:300px;flex-direction:column" role="region" aria-label="Data age mockup">
+<div class="colhead subtle">For you <span class="muted sm" style="display:inline-flex;align-items:center;gap:6px">· <svg class="st c-ok" role="img" aria-label="Up to date"><use href="#s-dot"/></svg>Updated 12 s ago</span></div>
+<div class="colhead subtle">For you <span class="sm" style="display:inline-flex;align-items:center;gap:6px;font-weight:400">· <svg class="st c-att" role="img" aria-label="Stale"><use href="#s-dia"/></svg><span class="c-att" style="font-weight:500">Stale</span><span class="muted">updated 4 min ago</span></span><span class="grow"></span><button class="btn xs" type="button">Refresh</button></div>
+<div class="colhead" role="status" style="background:color-mix(in srgb,var(--danger) 10%,var(--bg-subtle));font-weight:400;font-size:13px"><svg class="st c-dan" role="img" aria-label="Offline"><use href="#s-tri"/></svg><b class="c-dan" style="font-weight:600">Offline · reconnecting</b><span class="muted">attempt 3 · next in 8 s · writing actions are off</span><span class="grow"></span><button class="btn xs" type="button">Retry now</button></div>
+<div class="dock" style="padding-top:16px"><div class="composer"><div class="ta typed" style="min-height:36px">Before shipping, rename the group label to “Committed”.</div><div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="seg"><button type="button" aria-pressed="true">Steer</button><button type="button" aria-pressed="false">Queue</button></span><span class="grow"></span><span class="muted sm" id="offReason">Draft kept on this device · nothing is queued</span><button class="circ" type="button" aria-label="Send" aria-disabled="true" aria-describedby="offReason">↑</button></div></div></div>
+</div>
+<p class="why" lang="es" style="right:12px;top:40px;max-width:300px"><b>El dato dice su edad (principio 7).</b> Al día, viejo con Refresh, sin conexión con el intento. Siempre forma + color + texto.</p>
+<p class="why" lang="es" style="left:12px;bottom:12px;max-width:330px"><b>Sin conexión no se encola.</b> El borrador se guarda, pero mandar «cuando vuelva» podría ejecutarse dos veces: Send queda apagado y dice por qué.</p>
+</section>
+<section class="pnl third" aria-labelledby="h5">
+<h2 id="h5"><span class="n">05</span>Action in flight <span>— sending, then received</span></h2>
+<div class="crop" style="height:290px;flex-direction:column" role="region" aria-label="Action in flight mockup">
+<div class="shead">
+<div class="r"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><span class="sm c-acc">Working</span><b>repo-panel</b><span class="grow"></span><button class="btn mono" type="button" aria-disabled="true"><svg class="st c-att spin" aria-hidden="true"><use href="#s-work"/></svg>Sending /flow-ship…</button></div>
+<ol class="dl tight" aria-label="repo-panel delivery"><li class="done">Task</li><li class="done">Code</li><li class="done">Review</li><li class="fly">Ship<small>Received · 12 s</small></li><li>CI</li><li>Merge</li><li>Base</li></ol>
+</div>
+<div class="body" style="padding-bottom:8px"><div class="tool" role="status">▸ /flow-ship · received by pi-3 at 10:42:03</div></div>
+<div class="dock"><div class="composer"><div class="ta" style="min-height:28px">Message pi-3…</div><div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="grow"></span><span class="muted sm">agent working</span><button class="circ send" type="button" aria-label="Stop"><i style="width:10px;height:10px;background:var(--bg);border-radius:2px"></i></button></div></div></div>
+</div>
+<p class="why" lang="es" style="left:12px;top:150px;max-width:330px"><b>La acción tiene estado propio (principio 8).</b> Se ve donde se apretó: el botón dice Sending y el paso queda amarillo punteado con su sub-estado. Se anuncia una vez, no cada segundo.</p>
+</section>
+<section class="pnl third" aria-labelledby="h6">
+<h2 id="h6"><span class="n">06</span>Action failed <span>— what failed, why, Retry</span></h2>
+<div class="crop" style="height:290px;flex-direction:column" role="region" aria-label="Action failed mockup">
+<div class="shead">
+<div class="r"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg><span class="sm c-dan">Failing</span><b>repo-panel</b><button class="picker" type="button">pi-3 ▾</button><span class="grow"></span><button class="btn ghost" type="button" aria-label="More actions">…</button></div>
+<ol class="dl tight" aria-label="repo-panel delivery"><li class="done">Task</li><li class="done">Code</li><li class="done">Review</li><li class="bad">Ship<small>refused</small></li><li>CI</li><li>Merge</li><li>Base</li></ol>
+</div>
+<div class="body">
+<div class="alert" role="alert"><div class="hd"><svg class="st c-dan" aria-hidden="true"><use href="#s-tri"/></svg><span class="mono">/flow-ship</span> refused</div><p>2 background jobs are still running in pi-3. Nothing was committed. It can run when they finish, in about 1 min.</p><div class="acts"><button class="btn pri" type="button">Retry</button><button class="btn" type="button">Show jobs</button></div></div>
+</div>
+</div>
+<p class="why" lang="es" style="left:12px;top:150px;max-width:330px"><b>Error útil.</b> Qué falló, por qué y cuándo se va a poder; nunca «Something went wrong». Retry es seguro porque nada llegó a Git.</p>
+</section>
+<section class="pnl third" aria-labelledby="h7">
+<h2 id="h7"><span class="n">07</span>Ambiguous outcome <span>— never Retry</span></h2>
+<div class="crop" style="height:290px;flex-direction:column" role="region" aria-label="Ambiguous outcome mockup">
+<div class="shead">
+<div class="r"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><span class="sm c-att">Needs you</span><b>repo-panel</b><button class="picker" type="button">pi-3 ▾</button><span class="grow"></span><button class="btn ghost" type="button" aria-label="More actions">…</button></div>
+<ol class="dl tight" aria-label="repo-panel delivery"><li class="done">Task</li><li class="done">Code</li><li class="done">Review</li><li class="fly">Ship<small>Unknown</small></li><li>CI</li><li>Merge</li><li>Base</li></ol>
+</div>
+<div class="body">
+<div class="alert att" role="alert"><div class="hd"><svg class="st c-att" aria-hidden="true"><use href="#s-dia"/></svg>We don't know if <span class="mono">/flow-ship</span> ran</div><p>pi-3 received it, then the connection timed out after 30 s. Sending it again could make a second commit.</p><div class="acts"><button class="btn pri" type="button">Check branch</button><span class="muted sm">Reads rp274-committed, changes nothing</span></div></div>
+</div>
+</div>
+<p class="why" lang="es" style="left:12px;top:150px;max-width:330px"><b>Ambiguo se dice tal cual.</b> Acá no hay Retry: un /flow-ship doble es peor que mirar 5 s. Check branch lee el árbol y propone el paso real.</p>
+</section>
+<section class="pnl" aria-labelledby="h8">
+<h2 id="h8"><span class="n">08</span>Disabled primary <span>— it always says why, in visible text</span></h2>
+<div class="crop" style="height:280px" role="region" aria-label="Disabled merge mockup">
+<div class="col grow">
+<div class="shead" style="gap:0"><div class="r"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><span class="sm c-acc">Working</span><b>repo-panel</b><span class="muted sm">· CI running</span></div></div>
+<div class="body"><div class="msg">Opened PR #301. Waiting for CI on Windows and Ubuntu.</div><div class="tool">▸ gh pr create · #301</div></div>
+</div>
+<aside class="insp col" aria-label="Inspector · PR and CI">
+<div class="tabs" role="tablist" aria-label="Inspector tabs"><button role="tab" type="button" aria-selected="false" tabindex="-1">Task</button><button role="tab" type="button" aria-selected="false" tabindex="-1">Review</button><button role="tab" type="button" aria-selected="true">PR &amp; CI</button><button role="tab" type="button" aria-selected="false" tabindex="-1">Git</button></div>
+<div style="padding:12px 16px">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px"><span class="badge open">Open</span><b>#301</b><span class="muted">RP274 Committed group</span></div>
+<div class="ck"><svg class="st c-ok" role="img" aria-label="Passed"><use href="#s-dot"/></svg>test (ubuntu)<span class="grow"></span><span class="muted sm">passed · 2m 10s</span></div>
+<div class="ck" style="margin-bottom:12px"><svg class="st c-att spin" role="img" aria-label="Running"><use href="#s-work"/></svg>test (windows)<span class="grow"></span><span class="muted sm">running · 6 min</span></div>
+<button class="btn" type="button" aria-disabled="true" aria-describedby="mergeWhy">Merge #301 · squash</button>
+<p class="reason" id="mergeWhy">Waiting for test (windows). This repo requires CI green before merging.</p>
+</div>
+</aside>
+</div>
+<p class="why" lang="es" style="left:12px;bottom:12px;max-width:280px"><b>Apagado con motivo (principio 5).</b> El motivo va debajo, en texto, no en un tooltip; el botón lo enlaza con aria-describedby.</p>
+</section>
+<section class="pnl" aria-labelledby="h9">
+<h2 id="h9"><span class="n">09</span>Question vs permission <span>— two looks, never the same card</span></h2>
+<div class="crop" style="height:280px;gap:16px;padding:16px;align-items:flex-start" role="region" aria-label="Question and permission mockup">
+<div class="col grow">
+<div class="qcard"><div class="lbl" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><svg class="st c-att" aria-hidden="true"><use href="#s-dia"/></svg>Agent question · upen-erp</div><div style="margin-bottom:10px;font-size:13px">Filter invoices by month or by quarter first?</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn xs" type="button">Month (Recommended)</button><button class="btn xs" type="button">Quarter</button><button class="btn ghost xs" type="button">Other…</button></div></div>
+<div class="composer" style="border-top-left-radius:0;border-top-right-radius:0"><div class="ta" style="min-height:28px">Or answer in your own words…</div><div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="grow"></span><button class="circ send" type="button" aria-label="Send">↑</button></div></div>
+<p class="reason">Autopilot may answer a question marked reversible.</p>
+</div>
+<div class="perm" style="width:300px;flex:none" role="group" aria-labelledby="permT">
+<div class="lbl" style="display:flex;align-items:center;gap:6px"><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg><span id="permT">Permission · billing-api</span></div>
+<div class="cmd">git branch -D ui4b-old-filters</div>
+<div class="muted" style="font-size:13px">Has 2 commits not on main.</div>
+<p class="reason" style="margin:4px 0 12px">Autopilot never answers permissions.</p>
+<div style="display:flex;gap:8px"><button class="btn xs" type="button">Allow once</button><button class="btn xs dng" type="button">Deny</button></div>
+</div>
+</div>
+<p class="why" lang="es" style="right:12px;bottom:12px;max-width:300px"><b>Permiso ≠ pregunta (principio 9).</b> Candado, borde completo, el comando exacto en mono y ningún verde: cada permiso se aprueba solo, nunca en lote.</p>
+</section>
+<section class="pnl third" aria-labelledby="h10">
+<h2 id="h10"><span class="n">10</span>Toast <span>— good news only, errors stay inline</span></h2>
+<div class="crop" style="height:320px" role="region" aria-label="Toast mockup">
+<div class="col subtle grow">
+<div class="colhead">For you <span class="muted sm">· updated 3 s ago</span></div>
+<div class="grp">Ready · 1</div>
+<div class="item"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><div class="t"><div><b>gentle-notes</b> · RP-N4 done, ready to ship</div><div class="muted">3 files · tests pass</div></div><button class="btn pri xs mono" type="button">/flow-ship</button></div>
+<div class="grp">Recently resolved · 1</div>
+<div class="item one"><svg class="st c-done" role="img" aria-label="Merged"><use href="#s-dot"/></svg><div class="t muted">flow-skills · PR #41 merged · now</div></div>
+</div>
+<div class="toast" role="status"><svg class="st c-done" aria-hidden="true"><use href="#s-dot"/></svg><div class="grow"><div><b>Merged</b> PR #41 into main</div><div class="muted sm">flow-skills · squash · 3f9a2c1</div></div><button class="btn ghost xs" type="button">View</button><button class="btn ghost xs" type="button" aria-label="Dismiss">✕</button></div>
+</div>
+<p class="why" lang="es" style="left:12px;top:40px;max-width:300px"><b>Toast · Vercel.</b> Abajo a la derecha, se va solo a los 6 s y se anuncia con role=status. Un error nunca va en un toast: queda donde se apretó, hasta que se resuelve.</p>
+</section>
+<section class="pnl third" aria-labelledby="h11">
+<h2 id="h11"><span class="n">11</span>Confirm <span>— consequence before the irreversible</span></h2>
+<div class="crop" style="height:320px" role="region" aria-label="Confirm dialog mockup">
+<div class="col subtle grow" aria-hidden="true">
+<div class="colhead">Git · upen-erp</div>
+<div class="item one"><svg class="st c-idle"><use href="#s-idle"/></svg><div class="t mono">ui4b-old-filters</div></div>
+<div class="item one"><svg class="st c-done"><use href="#s-dot"/></svg><div class="t mono">ui4a-invoice-list</div></div>
+</div>
+<div class="scrim"><div class="dlg" role="dialog" aria-labelledby="dlgT" aria-describedby="dlgD">
+<h3 id="dlgT">Delete branch ui4b-old-filters?</h3>
+<div id="dlgD" class="muted">2 commits not on main will be lost. No PR has them.</div>
+<ul><li>a1b2c3d Filter invoices by month</li><li>9f8e7d6 Tests for the month filter</li></ul>
+<div class="lbl" style="margin-bottom:4px">Type the branch name to confirm</div>
+<div class="inp">ui4b-old-filters</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button class="btn" type="button">Cancel</button><button class="btn dfill" type="button">Delete branch</button></div>
+</div></div>
+</div>
+<p class="why" lang="es" style="left:12px;top:40px;max-width:300px"><b>Consecuencia primero (principio 6).</b> Dice qué se pierde y pide escribir el nombre. El rojo lleno solo vive dentro de la confirmación; afuera, borrar es texto rojo.</p>
+</section>
+<section class="pnl third" aria-labelledby="h12">
+<h2 id="h12"><span class="n">12</span>Session crashed <span>— Restart, nothing lost</span></h2>
+<div class="crop" style="height:320px;flex-direction:column" role="region" aria-label="Session crashed mockup">
+<div class="shead">
+<div class="r"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg><span class="sm c-dan">Failing</span><b>repo-panel</b><button class="picker" type="button">pi-3 · crashed ▾</button><span class="grow"></span><button class="btn ghost" type="button" aria-label="More actions">…</button></div>
+<ol class="dl tight" aria-label="repo-panel delivery"><li class="done">Task</li><li class="bad">Code<small>crashed</small></li><li>Review</li><li>Ship</li><li>CI</li><li>Merge</li><li>Base</li></ol>
+</div>
+<div class="body">
+<div class="alert" role="alert"><div class="hd"><svg class="st c-dan" aria-hidden="true"><use href="#s-tri"/></svg>Session pi-3 crashed</div><p>Exited with code 1 at 10:42: JavaScript heap out of memory. The branch, 2 uncommitted files and your draft are kept.</p><div class="acts"><button class="btn pri" type="button">Restart session</button><button class="btn" type="button">View log</button></div></div>
+</div>
+</div>
+<p class="why" lang="es" style="left:12px;top:150px;max-width:330px"><b>Sesión caída = Failing.</b> Triángulo rojo como un CI rojo: frena la entrega. Dice el código de salida y qué se conserva; Restart retoma la misma rama.</p>
+</section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement;
+  var themeBtn=document.getElementById('themeBtn');
+  themeBtn.addEventListener('click',function(){
+    var light=root.getAttribute('data-theme')!=='light';
+    root.setAttribute('data-theme',light?'light':'dark');
+    themeBtn.setAttribute('aria-pressed',String(light));
+  });
+  var whyBtn=document.getElementById('whyBtn');
+  whyBtn.addEventListener('click',function(){
+    var on=document.body.classList.toggle('why-on');
+    whyBtn.setAttribute('aria-pressed',String(on));
+  });
+})();
+</script>
+</body>
+</html>

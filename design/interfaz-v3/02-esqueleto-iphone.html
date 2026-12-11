@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>repo-panel · iPhone skeleton (wireframe)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafafa;color:#18181b;font:14px/1.4 system-ui,"Segoe UI",-apple-system,sans-serif}
+.canvas{width:1440px;margin:0 auto;padding:24px 32px 64px}
+.pagehead{display:flex;align-items:baseline;gap:16px}
+.pagehead h1{font-size:20px;font-weight:600;margin:0}
+.pagehead p{margin:0;color:#52525b;font-size:13px}
+.wf{font-size:12px;border:1px solid #d4d4d8;background:#f4f4f5;padding:2px 8px;border-radius:4px;color:#52525b;font-weight:600}
+.row{display:grid;grid-template-columns:393px 393px 1fr;gap:32px;align-items:start;margin-top:40px}
+.row>h2{grid-column:1/-1;font-size:16px;font-weight:600;margin:0 0 -16px;padding-top:16px;border-top:1px solid #d4d4d8}
+figure{margin:0}
+figcaption{font-size:13px;font-weight:600;margin-bottom:8px;color:#52525b}
+.phone{width:393px;height:852px;border:1px solid #a1a1aa;border-radius:48px;background:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.sb{height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-size:13px;font-weight:600;color:#52525b}
+.sb i{width:120px;height:30px;border-radius:16px;background:#d4d4d8}
+.hi{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#52525b}
+.z{position:relative}
+.tag{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;background:#18181b;color:#fff;font-size:12px;font-weight:700;padding:0 6px;flex:none}
+.z>.tag{position:absolute;top:4px;right:4px;z-index:2}
+.title{padding:4px 16px 8px}
+.title h3{font-size:24px;margin:0;font-weight:700}
+.meta{font-size:12px;color:#52525b}
+.body{flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:10px}
+.sec{font-size:12px;font-weight:700;color:#52525b;text-transform:uppercase;letter-spacing:.04em;margin:4px 0 0}
+.box{border:1px solid #d4d4d8;background:#f4f4f5;border-radius:10px;padding:10px 12px}
+.box p{margin:2px 0;font-size:13px}
+.lbl{font-size:12px;color:#52525b}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{min-height:44px;min-width:44px;border:1px solid #a1a1aa;border-radius:8px;background:#fff;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;font-size:14px;font-weight:600;color:#18181b}
+.btn.p{background:#18181b;color:#fff;border-color:#18181b}
+.btn.off{color:#52525b;border-style:dashed;background:#f4f4f5}
+.r{display:flex;align-items:center;gap:10px;min-height:44px}
+.r .grow{flex:1;min-width:0}
+.r b{font-size:14px;font-weight:600;display:block}
+.chip{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border:1px solid #d4d4d8;border-radius:16px;font-size:12px;background:#fff;color:#52525b}
+.chip.on{border-color:#18181b;color:#18181b;font-weight:600}
+.field{min-height:44px;border:1px solid #d4d4d8;border-radius:10px;background:#fff;display:flex;align-items:center;padding:0 12px;color:#52525b;font-size:14px}
+/* state shapes: gray outlines only */
+.sh{display:inline-block;width:14px;height:14px;flex:none;border:1.5px solid #52525b;vertical-align:middle}
+.sh.dia{width:11px;height:11px;transform:rotate(45deg);margin:0 2px}
+.sh.cir{border-radius:50%}
+.sh.ring{border-radius:50%;border-width:3px;border-top-color:#d4d4d8}
+.sh.idle{border-radius:50%;border-style:dashed}
+.sh.sq{border-radius:2px}
+.sh.tri{border:0;width:16px;height:14px;background:linear-gradient(to top right,transparent 49%,#52525b 50%,transparent 56%) left/50% 100% no-repeat,linear-gradient(to top left,transparent 49%,#52525b 50%,transparent 56%) right/50% 100% no-repeat;border-bottom:1.5px solid #52525b}
+.lock{display:inline-block;width:12px;height:10px;border:1.5px solid #52525b;border-radius:2px;position:relative;margin-top:4px}
+.lock::before{content:"";position:absolute;left:1px;top:-7px;width:6px;height:6px;border:1.5px solid #52525b;border-bottom:0;border-radius:4px 4px 0 0}
+.badge{font-size:12px;border:1px solid #a1a1aa;border-radius:4px;padding:0 5px;color:#52525b}
+.tabbar{height:83px;flex:none;border-top:1px solid #d4d4d8;display:grid;grid-template-columns:repeat(4,1fr);padding:4px 8px 34px;background:#f4f4f5}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:#52525b;min-height:44px;position:relative}
+.tab.on{color:#18181b;font-weight:700}
+.ico{width:22px;height:22px;border:1.5px solid #a1a1aa;border-radius:6px}
+.tab.on .ico{border-color:#18181b;background:#d4d4d8}
+.bub{position:absolute;top:-2px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;border:1px solid #52525b;background:#fff;font-size:12px;line-height:18px;text-align:center;color:#18181b;padding:0 4px}
+.legend{font-size:13px;color:#18181b;padding-top:28px}
+.legend h3{font-size:14px;margin:0 0 8px}
+.legend ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.legend li{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.legend .note{margin-top:16px;font-size:12px;color:#52525b}
+/* session */
+.shead{flex:none;border-bottom:1px solid #d4d4d8;padding:0 8px 8px;display:flex;flex-direction:column;gap:6px}
+.dl{display:grid;grid-template-columns:repeat(7,1fr);position:relative;padding-top:2px}
+.dl::before{content:"";position:absolute;left:7%;right:7%;top:10px;border-top:1.5px solid #a1a1aa}
+.dl span{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#52525b;gap:2px;position:relative}
+.dl span::before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px solid #52525b;background:#d4d4d8}
+.dl .cur{color:#18181b;font-weight:700}
+.dl .cur::before{background:#fff;border-width:3px}
+.dl .todo::before{background:#fff;border-style:dashed}
+.chat{flex:1;overflow:hidden;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.msg{font-size:13px;max-width:85%}
+.msg.me{align-self:flex-end;background:#f4f4f5;border:1px solid #d4d4d8;border-radius:16px;padding:8px 12px}
+.tool{font-size:12px;color:#52525b;border:1px dashed #d4d4d8;border-radius:8px;padding:6px 10px}
+.stack{flex:none;padding:0 10px 30px}
+.comp{border:1px solid #a1a1aa;border-radius:24px;background:#fff;overflow:hidden}
+.comp>*{border-bottom:1px solid #e4e4e7}
+.comp>:last-child{border-bottom:0}
+.qcard{background:#f4f4f5;padding:10px 12px}
+.tray{background:#f4f4f5;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px}
+.ta{padding:12px 16px 4px;min-height:56px;color:#52525b;font-size:15px}
+.ctl{display:flex;align-items:center;gap:6px;padding:4px 8px 8px}
+.rnd{width:44px;height:44px;border-radius:50%;border:1px solid #a1a1aa;display:inline-flex;align-items:center;justify-content:center;font-size:20px;flex:none;background:#fff}
+.rnd.go{background:#18181b;border-color:#18181b}
+.rnd.go i{width:14px;height:14px;background:#fff;border-radius:2px}
+.seg{display:inline-flex;border:1px solid #a1a1aa;border-radius:22px;overflow:hidden;min-height:44px}
+.seg span{display:flex;align-items:center;padding:0 10px;font-size:13px;color:#52525b}
+.seg .on{background:#e4e4e7;color:#18181b;font-weight:600}
+.mono{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<header class="canvas pagehead" style="padding-bottom:0">
+<span class="wf">Wireframe · demo data</span>
+<h1>repo-panel · iPhone skeleton</h1>
+<p>Layout only: where each zone lives. Gray boxes, no colors. iPhone 393 × 852, safe area 54 px top, home indicator, touch targets 44 px.</p>
+</header>
+<main class="canvas" style="padding-top:0">
+
+<section class="row" aria-labelledby="r1">
+<h2 id="r1">Row 1 · For you and Repos (tab bar visible)</h2>
+
+<figure>
+<figcaption>Frame 1 · For you (home)</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title z"><span class="tag">1</span><h3>For you</h3><span class="meta">Up to date · 10 s ago</span></header>
+<div class="body">
+<p class="sec">Decide now · 3</p>
+<div class="box z"><span class="tag">2</span>
+<div class="r" style="min-height:24px"><span class="sh dia"></span><span class="lbl">repo-panel · Question · 4 min</span></div>
+<p><b>Export the report as PDF or HTML?</b></p>
+<div class="btns"><span class="btn p">PDF (Recommended)</span><span class="btn">HTML</span><span class="btn">…</span></div>
+</div>
+<div class="box z" style="border-width:2px;border-color:#52525b"><span class="tag">3</span>
+<div class="r" style="min-height:24px"><span class="lock"></span><span class="lbl">flow-skills · Permission · never batched</span></div>
+<p><b>Allow git push --force on rp-312?</b></p>
+<div class="btns"><span class="btn">Allow once</span><span class="btn">Deny</span></div>
+</div>
+<div class="box r z"><span class="tag">4</span><span class="sh tri"></span><span class="grow"><b>odd-cli · CI failed</b><span class="lbl">windows-latest · test/merge</span></span><span class="btn p">Fix CI</span></div>
+<p class="sec">Ready to ship / merge · 2</p>
+<div class="box r"><span class="sh cir"></span><span class="grow"><b>gentle-docs · PR #42</b><span class="lbl">Checks passed · squash</span></span><span class="btn p">Merge</span></div>
+<p class="sec">Autopilot reports · 1</p>
+<div class="box r"><span class="badge">Auto</span><span class="grow"><b>Merged RP301</b><span class="lbl">repo-panel · 12 min ago</span></span><span class="btn">Confirm</span></div>
+</div>
+<nav class="tabbar z" aria-label="Tab bar (mock)"><span class="tag" style="top:-26px">5</span>
+<span class="tab on"><span class="ico"></span>For you<span class="bub">3</span></span>
+<span class="tab"><span class="ico"></span>Repos<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>Rooms<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>More</span>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 2 · Repos list</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>Repos</h3><span class="meta">14 repos · up to date</span></header>
+<div class="body">
+<div class="z" style="display:flex;flex-direction:column;gap:8px"><span class="tag">6</span>
+<div class="field">Search repos, branches…</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">All</span><span class="chip">Needs you 1</span><span class="chip">Failing 1</span><span class="chip">Auto</span></div>
+</div>
+<div class="z" style="display:flex;flex-direction:column;gap:2px"><span class="tag">7</span>
+<p class="sec">Needs you</p>
+<div class="r box z" style="padding:6px 12px"><span class="tag" style="right:auto;left:-10px;top:-10px">8</span><span class="sh dia"></span><span class="grow"><b>repo-panel</b><span class="lbl">rp-312-export · Answer question</span></span><span class="badge">Auto</span></div>
+<p class="sec">Failing</p>
+<div class="r"><span class="sh tri"></span><span class="grow"><b>odd-cli</b><span class="lbl">fix-merge · CI red on windows</span></span></div>
+<p class="sec">Ready</p>
+<div class="r"><span class="sh cir"></span><span class="grow"><b>gentle-docs</b><span class="lbl">PR #42 · Merge</span></span><span class="badge">Auto · paused</span></div>
+<p class="sec">Working</p>
+<div class="r"><span class="sh ring"></span><span class="grow"><b>gentle-shell</b><span class="lbl">gs-88 · agent running 6 min</span></span></div>
+<div class="r"><span class="sh ring"></span><span class="grow"><b>pi-tools</b><span class="lbl">main · External session</span></span><span class="badge">External</span></div>
+<p class="sec">Room</p>
+<div class="r"><span class="sh sq"></span><span class="grow"><b>flow-skills</b><span class="lbl">Room · plan 2/4 today</span></span><span class="badge">Room</span></div>
+<p class="sec">Idle</p>
+<div class="r"><span class="sh idle"></span><span class="grow"><b>dotfiles</b><span class="lbl">main · Can start RP12</span></span></div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar (mock)">
+<span class="tab"><span class="ico"></span>For you<span class="bub">3</span></span>
+<span class="tab on"><span class="ico"></span>Repos<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>Rooms<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>More</span>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="legend" aria-label="Leyenda fila 1">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">1</span><span>Título y edad del dato («al día · hace 10 s»). Como el encabezado de Linear Inbox.</span></li>
+<li><span class="tag">2</span><span>Pregunta del agente que se contesta acá mismo, sin abrir el chat; la recomendada va primera. Como Linear Inbox y GitHub Notifications.</span></li>
+<li><span class="tag">3</span><span>Permiso: borde más grueso y candado, nunca en lote ni lo contesta el piloto. Como el aviso de permiso de GitHub Mobile.</span></li>
+<li><span class="tag">4</span><span>Fila de decisión con un solo botón primario (Fix CI, Merge, Confirm). Como la fila de GitHub Notifications.</span></li>
+<li><span class="tag">5</span><span>Barra inferior For you · Repos · Rooms · More con contadores en burbuja; se esconde en la sesión y en las hojas. Como GitHub Mobile y Linear mobile.</span></li>
+<li><span class="tag">6</span><span>Un buscador y filtros como chips arriba de la lista. Como la lista de Linear mobile.</span></li>
+<li><span class="tag">7</span><span>Lista de repos agrupada por estado (Needs you, Failing, Ready, Working, Room, Idle). Como la bandeja de un cliente de mail.</span></li>
+<li><span class="tag">8</span><span>Fila de dos líneas: forma de estado, nombre, rama · próximo paso y marca Auto / Room / External. Tocarla abre la sesión. Como una fila de Slack.</span></li>
+</ol>
+<p class="note">Formas en gris solo para ubicar: rombo Needs you · triángulo Failing · círculo Ready · anillo Working · círculo punteado Idle · cuadrado Room.</p>
+</aside>
+</section>
+<section class="row" aria-labelledby="r2">
+<h2 id="r2">Row 2 · Session and Inspector (tab bar hidden)</h2>
+
+<figure>
+<figcaption>Frame 3 · Session (chat + composer)</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead z"><span class="tag" style="top:-20px;right:120px">9</span>
+<div class="r"><span class="btn" style="border:0;padding:0 6px">‹ Repos</span><span class="grow"><b>repo-panel</b><span class="lbl"><span class="sh ring" style="width:12px;height:12px"></span> Working · rp-312</span></span><span class="btn p">/flow-ship</span></div>
+<div class="r" style="min-height:32px;gap:6px"><span class="chip">pi · main ▾</span><span class="chip">Auto</span><span class="lbl grow">ctx 42% · $1.20</span><span class="btn" style="min-height:44px;padding:0 10px">Inspector</span></div>
+<div class="dl z"><span class="tag" style="top:-12px;right:-4px">10</span><span>Task</span><span>Code</span><span class="cur">Review</span><span class="todo">Ship</span><span class="todo">CI</span><span class="todo">Merge</span><span class="todo">Base</span></div>
+</header>
+<div class="chat z"><span class="tag">11</span>
+<div class="msg me">Add PDF export to the weekly report.</div>
+<div class="tool">▸ Ran node --test test/report.test.js · 12 passed</div>
+<div class="msg">Export works. One choice is yours before I ship.</div>
+<div class="tool">▸ Edited server/report.js · +48 −12</div>
+</div>
+<div class="stack">
+<div class="comp">
+<div class="qcard z"><span class="tag">12</span>
+<span class="lbl"><span class="sh dia"></span> Agent question</span>
+<p style="margin:4px 0;font-size:14px"><b>Export the report as PDF or HTML?</b></p>
+<div class="btns" style="margin-top:4px"><span class="btn p">PDF (Recommended)</span><span class="btn">HTML</span><span class="btn">Other…</span></div>
+</div>
+<div class="tray z"><span class="tag">13</span><span>▴</span><b style="font-weight:600">Tasks 3/7 · Agents 2 · Jobs 1</b></div>
+<div class="z"><span class="tag">14</span>
+<div class="ta">Message repo-panel… (goes as Steer while the agent works)</div>
+<div class="ctl"><span class="rnd">+</span><span class="seg"><span class="on">Steer</span><span>Queue</span></span><span class="chip" style="min-height:44px;border-radius:22px">Opus 5.5 ▾</span><span style="flex:1"></span><span class="rnd go" aria-label="Stop"><i></i></span></div>
+</div>
+</div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 4 · Inspector as bottom sheet</figcaption>
+<div class="phone" style="background:#e4e4e7">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<div style="padding:4px 16px;color:#52525b;font-size:13px">repo-panel · session (dimmed behind)</div>
+<section class="z" aria-label="Inspector sheet (mock)" style="position:absolute;top:104px;left:0;right:0;bottom:0;background:#fff;border-radius:12px 12px 0 0;border-top:1px solid #a1a1aa;display:flex;flex-direction:column"><span class="tag" style="top:-11px;right:60px">15</span>
+<div style="width:40px;height:5px;border-radius:3px;background:#a1a1aa;margin:8px auto 0"></div>
+<div class="r" style="padding:0 8px 0 16px"><b class="grow" style="font-size:16px">Inspector · repo-panel</b><span class="rnd" style="border:0;font-size:16px">✕</span></div>
+<div class="z" style="display:flex;gap:6px;padding:0 0 8px 16px;overflow:hidden;white-space:nowrap;border-bottom:1px solid #d4d4d8"><span class="tag" style="top:-14px;right:8px">16</span><span class="chip" style="min-height:44px">Task</span><span class="chip" style="min-height:44px">Review</span><span class="chip on" style="min-height:44px">PR &amp; CI</span><span class="chip" style="min-height:44px">Files</span><span class="chip" style="min-height:44px">Git</span><span class="chip" style="min-height:44px">… Notes</span></div>
+<div class="body z" style="padding-top:12px"><span class="tag">17</span>
+<div class="r" style="min-height:24px"><span class="badge">Open</span><b class="grow">PR #57 · rp-312 PDF export</b></div>
+<span class="lbl">main ← rp-312-export · +312 −40 · 14 files</span>
+<p class="sec">Checks · 1 failing</p>
+<div class="r"><span class="sh cir"></span><span class="grow">ci / ubuntu-latest</span><span class="lbl">1m 52s</span></div>
+<div class="r"><span class="sh tri"></span><span class="grow">ci / windows-latest</span><span class="lbl">failed</span></div>
+<div class="box mono" style="line-height:1.6">not ok 3 - merge keeps CRLF out<br>expected "\n" got "\r\n"<br>at test/merge.test.js:88</div>
+<div class="btns" style="margin-top:0"><span class="btn p">Fix CI</span><span class="btn">Re-run</span><span class="btn">View log</span></div>
+</div>
+<div class="z" style="flex:none;border-top:1px solid #d4d4d8;padding:10px 16px 34px;background:#f4f4f5"><span class="tag">18</span>
+<div class="r"><span class="btn off" style="flex:1">Merge (squash)</span></div>
+<span class="lbl">Blocked: 1 check failing. Merge opens a confirm sheet with the consequence.</span>
+</div>
+<span class="hi"></span>
+</section>
+</div>
+</figure>
+
+<aside class="legend" aria-label="Leyenda fila 2">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">9</span><span>Cabecera de la sesión: volver, nombre, estado y el único botón primario; abajo selector de sesión, piloto, contexto y botón Inspector. Como la cabecera de un issue en Linear mobile.</span></li>
+<li><span class="tag">10</span><span>Línea de entrega Task · Code · Review · Ship · CI · Merge · Base, con el paso actual marcado. Como los pasos de un deploy en Vercel.</span></li>
+<li><span class="tag">11</span><span>Chat con el agente; las herramientas van plegadas en una línea. Como el chat de Claude o ChatGPT.</span></li>
+<li><span class="tag">12</span><span>Tarjeta de pregunta del agente, pegada arriba de la caja, con las opciones como botones. Como las sugerencias sobre el compositor de ChatGPT.</span></li>
+<li><span class="tag">13</span><span>Bandeja plegable de una línea «Tasks 3/7 · Agents 2 · Jobs 1»; abierta muestra tareas, subagentes y trabajos con Cancel. Como la lista de tareas de Claude Code.</span></li>
+<li><span class="tag">14</span><span>Compositor: caja redondeada que crece con el texto; abajo a la izquierda adjuntar (+), Steer/Queue y modelo; a la derecha el botón redondo de enviar, que pasa a Stop mientras el agente trabaja. Como Claude, ChatGPT y Gemini (en escritorio, centrado, máx. 760 px).</span></li>
+<li><span class="tag">15</span><span>Inspector como hoja inferior con agarradera y cerrar; tapa la sesión, sin barra inferior. Como el panel lateral de un issue en Linear, llevado a hoja de iOS.</span></li>
+<li><span class="tag">16</span><span>Pestañas que se deslizan de costado: Task · Review · PR &amp; CI · Files · Git · … Notes. Como las pestañas de GitHub Mobile.</span></li>
+<li><span class="tag">17</span><span>Contenido de la pestaña (acá PR &amp; CI): PR, checks, log del check rojo y Fix CI / Re-run. Como Vercel deployment y GitHub Actions.</span></li>
+<li><span class="tag">18</span><span>Barra fija de acción final: Merge apagado dice por qué en texto; al tocarlo abre la hoja de confirmación. Como el botón de merge de GitHub Mobile.</span></li>
+</ol>
+</aside>
+</section>
+<section class="row" aria-labelledby="r3">
+<h2 id="r3">Row 3 · Review: file list → single-file diff</h2>
+
+<figure>
+<figcaption>Frame 5a · Review · file list</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead"><div class="r"><span class="btn" style="border:0;padding:0 6px">‹ Inspector</span><span class="grow"><b>Review · PR #57</b><span class="lbl">5 of 14 viewed</span></span></div></header>
+<div class="body" style="padding-top:10px">
+<div class="z" style="display:flex;flex-direction:column;gap:8px"><span class="tag">19</span>
+<div style="display:flex;gap:6px"><span class="chip on" style="min-height:44px">Committed 12</span><span class="chip" style="min-height:44px">Uncommitted 2</span></div>
+<div class="field">Filter files…</div>
+</div>
+<div class="z"><span class="tag">20</span>
+<div class="r"><span class="sh sq" style="background:#a1a1aa"></span><span class="grow mono" style="font-size:13px">server/report.js</span><span class="lbl">+48 −12</span></div>
+<div class="r"><span class="sh sq" style="background:#a1a1aa"></span><span class="grow mono" style="font-size:13px">server/export-pdf.js</span><span class="lbl">+120</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow mono" style="font-size:13px">server/merge.js</span><span class="lbl">+9 −3</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow mono" style="font-size:13px">public/report.html</span><span class="lbl">+31 −4</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow mono" style="font-size:13px">test/report.test.js</span><span class="lbl">+64</span></div>
+<span class="lbl">+ 9 more files</span>
+</div>
+<div class="z"><span class="tag">21</span>
+<p class="sec">Screenshots · 2 to approve</p>
+<div style="display:flex;gap:8px;margin-top:6px"><span class="box" style="width:104px;height:150px;font-size:12px;color:#52525b">Report · desktop</span><span class="box" style="width:104px;height:150px;font-size:12px;color:#52525b">Report · iPhone</span></div>
+</div>
+</div>
+<div class="z" style="flex:none;border-top:1px solid #d4d4d8;padding:10px 16px 34px;background:#f4f4f5"><span class="tag">22</span>
+<div class="r" style="gap:8px"><span class="btn" style="flex:1">Request changes</span><span class="btn p" style="flex:1">Approve &amp; /flow-ship</span></div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 5b · Review · single-file diff</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead z"><span class="tag" style="top:-20px;right:120px">23</span><div class="r" style="gap:4px"><span class="btn" style="border:0;padding:0 6px">‹ Files</span><span class="grow"><b class="mono" style="font-size:13px">server/merge.js</b><span class="lbl">File 3 of 14 · +9 −3</span></span><span class="rnd">‹</span><span class="rnd">›</span></div></header>
+<div class="z" style="flex:1;overflow:hidden"><span class="tag">24</span>
+<div class="mono" style="line-height:2.2;padding:8px 0">
+<div style="padding:0 12px;color:#52525b">@@ -80,7 +80,13 @@</div>
+<div style="padding:0 12px">80  const body = read(file);</div>
+<div style="padding:0 12px;background:#f4f4f5">81 − return body;</div>
+<div style="padding:0 12px;background:#e4e4e7">81 + return toLf(body);</div>
+<div style="padding:0 12px;background:#e4e4e7;outline:2px solid #52525b;outline-offset:-2px">82 + // CRLF breaks the diff on Windows</div>
+</div>
+<div class="box z" style="margin:0 12px"><span class="tag">25</span>
+<span class="lbl">Comment on line 82 · long-press a line to start</span>
+<div class="field" style="margin-top:6px">Also cover the stash path?</div>
+<div class="btns"><span class="btn">Cancel</span><span class="btn p">Comment</span></div>
+</div>
+<div class="mono" style="line-height:2.2;padding:8px 0">
+<div style="padding:0 12px">83  if (!body) {</div>
+<div style="padding:0 12px">84    throw new Error("Empty file: " + file);</div>
+<div style="padding:0 12px">85  }</div>
+</div>
+</div>
+<div class="z" style="flex:none;border-top:1px solid #d4d4d8;padding:10px 16px 34px;background:#f4f4f5"><span class="tag">26</span>
+<div class="r" style="gap:8px"><span class="btn" style="flex:1"><span class="sh sq" style="margin-right:8px"></span>Viewed</span><span class="btn" style="flex:1">Next file ›</span></div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="legend" aria-label="Leyenda fila 3">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">19</span><span>Grupos Committed / Uncommitted y filtro de archivos. Como GitHub «Files changed».</span></li>
+<li><span class="tag">20</span><span>Lista de archivos con casilla de «visto» y +/−; tocar uno abre su diff. Como el árbol de archivos de GitHub Mobile.</span></li>
+<li><span class="tag">21</span><span>Capturas de pantalla para aprobar; abren el visor a pantalla completa. Como los adjuntos de imagen de GitHub.</span></li>
+<li><span class="tag">22</span><span>Barra fija de decisión: Request changes o Approve &amp; /flow-ship. Como «Review changes» de GitHub.</span></li>
+<li><span class="tag">23</span><span>Un archivo por vez: volver, nombre, posición y flechas anterior/siguiente. Como GitHub Mobile.</span></li>
+<li><span class="tag">24</span><span>Diff de una columna, líneas quitadas y agregadas en grises distintos. Como GitHub «Files changed» en modo unificado.</span></li>
+<li><span class="tag">25</span><span>Comentario por línea, se abre manteniendo apretada la línea. Como el comentario de línea de GitHub.</span></li>
+<li><span class="tag">26</span><span>Marcar visto y pasar al siguiente archivo con el pulgar. Como «Viewed» de GitHub.</span></li>
+</ol>
+</aside>
+</section>
+<section class="row" aria-labelledby="r4">
+<h2 id="r4">Row 4 · Rooms and More (tab bar visible)</h2>
+
+<figure>
+<figcaption>Frame 6 · Rooms · today's plan</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title z"><span class="tag">27</span><h3>Rooms</h3><span class="chip" style="min-height:44px;margin-top:6px"><span class="sh sq" style="margin-right:6px"></span>flow-skills · 3 repos ▾</span></header>
+<div class="body">
+<div class="box z"><span class="tag">28</span>
+<p><b>Today's plan · 4 items</b></p><span class="lbl">Proposed 08:30 · waiting for you</span>
+<div class="r"><span class="sh sq"></span><span class="grow">flow-skills · FS21 merge helper</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow">odd-cli · OC9 fix CRLF test</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow">gentle-docs · GD4 README</span></div>
+<div class="r"><span class="sh sq"></span><span class="grow">flow-skills · FS22 docs</span></div>
+<div class="btns"><span class="btn p" style="flex:1">Approve all</span><span class="btn">Edit</span></div>
+</div>
+<div class="z"><span class="tag">29</span>
+<div class="r" style="border-bottom:1px solid #e4e4e7"><b class="grow">Orders</b><span class="lbl">2 sent ›</span></div>
+<div class="r" style="border-bottom:1px solid #e4e4e7"><b class="grow">Queue</b><span class="lbl">3 waiting ›</span></div>
+<div class="r" style="border-bottom:1px solid #e4e4e7"><b class="grow">Blockers</b><span class="lbl"><span class="sh tri"></span> 1 ›</span></div>
+<div class="r" style="border-bottom:1px solid #e4e4e7"><b class="grow">Log</b><span class="lbl">updated 2 min ago ›</span></div>
+<div class="r"><b class="grow">Setup</b><span class="lbl">›</span></div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar (mock)">
+<span class="tab"><span class="ico"></span>For you<span class="bub">3</span></span>
+<span class="tab"><span class="ico"></span>Repos<span class="bub">1</span></span>
+<span class="tab on"><span class="ico"></span>Rooms<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>More</span>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 7 · More</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>More</h3></header>
+<div class="body">
+<div class="z"><span class="tag" style="top:-26px">30</span><div class="field">Search repos, sessions, /flow-*…</div>
+<span class="lbl">Recent: /flow-next repo-panel · odd-cli · session gs-88</span></div>
+<div class="z"><span class="tag">31</span>
+<div class="r box" style="margin-bottom:8px"><span class="ico"></span><span class="grow"><b>Activity</b><span class="lbl">12 events today · Standup</span></span><span class="lbl">›</span></div>
+<div class="r box" style="margin-bottom:8px"><span class="ico"></span><span class="grow"><b>Health</b><span class="lbl">Server up · 3 pi sessions · Clean up 4</span></span><span class="lbl">›</span></div>
+<div class="r box"><span class="ico"></span><span class="grow"><b>Settings</b><span class="lbl">Repos, rooms, push, theme, remote access</span></span><span class="lbl">›</span></div>
+</div>
+<div class="box z"><span class="tag">32</span>
+<p class="sec" style="margin:0 0 8px">Plan usage · connection</p>
+<div class="r" style="gap:16px">
+<span style="text-align:center;font-size:12px"><span class="sh cir" style="width:44px;height:44px;border-width:4px;display:flex;align-items:center;justify-content:center;font-size:12px">62</span>5 h</span>
+<span style="text-align:center;font-size:12px"><span class="sh cir" style="width:44px;height:44px;border-width:4px;display:flex;align-items:center;justify-content:center;font-size:12px">31</span>7 d</span>
+<span class="grow lbl"><span class="sh cir" style="width:10px;height:10px"></span> Connected · Tailscale</span>
+</div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar (mock)">
+<span class="tab"><span class="ico"></span>For you<span class="bub">3</span></span>
+<span class="tab"><span class="ico"></span>Repos<span class="bub">1</span></span>
+<span class="tab"><span class="ico"></span>Rooms<span class="bub">1</span></span>
+<span class="tab on"><span class="ico"></span>More</span>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="legend" aria-label="Leyenda fila 4">
+<h3>Leyenda</h3>
+<ol>
+<li><span class="tag">27</span><span>Título y selector de sala (con cuántos repos maneja). Como el selector de proyecto de Linear.</span></li>
+<li><span class="tag">28</span><span>Plan del día propuesto por la sala, con Approve all como único primario. Como un Cycle de Linear.</span></li>
+<li><span class="tag">29</span><span>Secciones de la sala como lista que entra al detalle: Orders, Queue, Blockers, Log, Setup. Como Linear Projects en mobile.</span></li>
+<li><span class="tag">30</span><span>Buscador que hace de Ctrl K: ir a repo, mandar /flow-*, buscar sesión. Como la paleta de Linear o Raycast.</span></li>
+<li><span class="tag">31</span><span>Destinos que no entran en la barra: Activity, Health y Settings, cada uno con su resumen. Como la pestaña «Profile/More» de GitHub Mobile.</span></li>
+<li><span class="tag">32</span><span>Anillos de uso del plan (5 h y 7 d) y punto de conexión del servidor, que en escritorio viven abajo del riel. Como el pie de la barra de actividad de VS Code.</span></li>
+</ol>
+</aside>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Panel · Activity, Health, Settings · Linear + Geist + GitHub</title>
+<style>
+:root{--bg:#0a0a0a;--bg-subtle:#111111;--surface:#161616;--hover:#1f1f1f;--border:#262626;--border-strong:#3a3a3a;--fg:#ededed;--fg-muted:#a1a1a1;--success:#3fb950;--btn-primary:#238636;--btn-primary-hover:#1f7a31;--accent:#4493f8;--attention:#d29922;--danger:#f85149;--btn-danger:#da3633;--done:#ab7df8;--room:#39c5cf;--idle:#8b949e;--sans:system-ui,"Segoe UI",-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;color-scheme:dark}
+[data-theme=light]{--bg:#ffffff;--bg-subtle:#fafafa;--surface:#ffffff;--hover:#f5f5f5;--border:#ebebeb;--border-strong:#d4d4d4;--fg:#171717;--fg-muted:#666666;--success:#1a7f37;--btn-primary:#1a7f37;--btn-primary-hover:#1f883d;--accent:#0969da;--attention:#9a6700;--danger:#d1242f;--btn-danger:#cf222e;--done:#8250df;--room:#1b7c83;--idle:#6e7781;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-ligatures:none}
+button,input,select{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg-muted)}
+.sm{font-size:12px}
+.grow{flex:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-head{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
+.page-head h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;color:var(--fg-muted)}
+.frame>h2{margin:0;padding:24px 24px 12px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.frame>h2 span{font-weight:400;color:var(--fg-muted)}
+.board{position:relative;width:1440px;height:900px;display:flex;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+/* shapes */
+.st{width:14px;height:14px;flex:none;fill:currentColor}
+.c-att{color:var(--attention)}.c-dan{color:var(--danger)}.c-ok{color:var(--success)}.c-acc{color:var(--accent)}.c-idle{color:var(--idle)}.c-room{color:var(--room)}.c-done{color:var(--done)}
+.spin{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* buttons, badges */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;text-decoration:none;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease-out,border-color .12s ease-out}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--btn-primary);border-color:var(--btn-primary);color:#fff}
+.btn.pri:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--fg-muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--fg)}
+.btn.dng{color:var(--danger)}
+.btn.xs{height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{cursor:not-allowed;opacity:.55}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;font-weight:500;color:var(--fg-muted);background:transparent;white-space:nowrap}
+.badge.open{color:var(--success);border-color:var(--success)}
+.badge.room{color:var(--room);border-color:var(--room)}
+.badge.acc{color:var(--accent);border-color:var(--accent)}
+.badge.done{color:var(--done);border-color:var(--done)}
+.badge.prov{border-style:dashed;color:var(--fg)}
+.badge svg{width:12px;height:12px;fill:currentColor}
+kbd{font:12px var(--mono);padding:1px 6px;border:1px solid var(--border-strong);border-radius:4px;color:var(--fg-muted)}
+/* rail */
+.rail{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-right:1px solid var(--border);background:var(--bg-subtle)}
+.logo{width:32px;height:32px;margin-bottom:12px;border-radius:8px;background:var(--fg);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:-.01em}
+.dest{position:relative;width:72px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer;text-decoration:none}
+.dest svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dest:hover{background:var(--hover);color:var(--fg)}
+.dest[aria-current]{background:var(--hover);color:var(--fg);font-weight:500}
+.dest[aria-current]::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:3px;border-radius:0 2px 2px 0;background:var(--accent)}
+.dest em{position:absolute;top:4px;left:42px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--attention);color:var(--bg);font:600 12px/18px var(--sans);font-style:normal;text-align:center}
+.use{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;font-size:12px;color:var(--fg-muted)}
+.use div{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--fg);font-size:12px;font-weight:600}
+.use svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3.5}
+.use .tr{stroke:var(--border-strong)}
+.use .bl{stroke:var(--accent)}.use .am{stroke:var(--attention)}
+.srv{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.srv i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+/* columns, rows */
+.col{display:flex;flex-direction:column;min-width:0}
+.subtle{background:var(--bg-subtle)}
+.colhead{display:flex;align-items:center;gap:8px;height:52px;flex:none;padding:0 16px;border-bottom:1px solid var(--border);font-weight:600;letter-spacing:-.01em}
+.grp{display:flex;align-items:center;gap:8px;height:32px;padding:8px 16px 0;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.item{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 8px;padding:0 8px;border-radius:6px;transition:background .12s ease-out}
+.item.one{min-height:36px}
+.item:hover,.item.sel{background:var(--hover)}
+.item.sel{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.item .t{flex:1;min-width:0;font-size:13px}
+.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t b{font-weight:600}
+.item .t .muted{font-size:12px}
+.lock{width:14px;height:14px;fill:none;stroke:var(--fg-muted);stroke-width:1.6;vertical-align:-2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.lbl{font-size:12px;font-weight:500;color:var(--fg-muted)}
+.field{min-height:72px;padding:10px 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+.search{display:flex;align-items:center;gap:8px;height:32px;margin:12px 12px 8px;padding:0 8px 0 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{height:24px;padding:0 10px;border:1px solid var(--border);border-radius:12px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--hover);border-color:var(--border-strong);color:var(--fg);font-weight:500}
+.picker{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:12px;font-weight:500;cursor:pointer}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--border-strong);border-radius:16px;font-size:12px}
+.seg button{height:24px;padding:0 10px;white-space:nowrap;border:0;border-radius:12px;background:transparent;color:var(--fg-muted);font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hover);color:var(--fg);font-weight:500}
+.insp{width:360px;flex:none;border-left:1px solid var(--border);background:var(--bg-subtle)}
+/* activity */
+.fbar{display:flex;align-items:center;gap:12px;flex:none;padding:10px 16px;border-bottom:1px solid var(--border)}
+.fbar label{display:inline-flex;align-items:center;gap:6px}
+.ev{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:52px;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.ev time{width:40px;flex:none;font:12px var(--mono);color:var(--fg-muted)}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;margin:12px 0 16px;font-size:13px}
+.kv dt{color:var(--fg-muted);font-size:12px;padding-top:1px}
+.kv dd{margin:0;min-width:0}
+pre.out{margin:8px 0;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font:12px/1.5 var(--mono);color:var(--fg-muted);white-space:pre-wrap}
+.empty{padding:24px 16px;color:var(--fg-muted);font-size:13px}
+/* health */
+.stat{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;white-space:nowrap}
+.stat.c-idle{color:var(--fg-muted)}
+.banner{margin:12px 12px 4px;padding:12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;font-size:13px}
+.pid{width:120px;flex:none;font:12px var(--mono);color:var(--fg-muted);text-align:right}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{height:32px;padding:0 12px;text-align:left;font-size:12px;font-weight:500;color:var(--fg-muted);border-bottom:1px solid var(--border)}
+.tbl td{height:36px;padding:0 12px;border-bottom:1px solid var(--border)}
+.scrim{position:absolute;inset:0 0 0 88px;z-index:3;background:rgba(0,0,0,.45)}
+.dlg{position:absolute;z-index:3;width:520px;padding:20px;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+.dlg h3{margin:0 0 8px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.inp{width:100%;height:32px;padding:0 10px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;font-size:13px}
+.btn.dfill{background:var(--btn-danger);border-color:var(--btn-danger);color:#fff}
+/* settings */
+.snav{display:flex;flex-direction:column;gap:2px;padding:8px}
+.snav a{display:flex;align-items:center;height:32px;padding:0 10px;border-radius:6px;color:var(--fg-muted);font-size:13px;text-decoration:none}
+.snav a:hover{background:var(--hover);color:var(--fg)}
+.snav a[aria-current]{background:var(--hover);color:var(--fg);font-weight:500;box-shadow:inset 2px 0 0 var(--accent)}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;padding:16px 24px;overflow:hidden}
+.sset{margin-bottom:20px}
+.sset h3{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.sset h3 span{font-size:12px;font-weight:400;color:var(--fg-muted)}
+.frow{display:flex;align-items:center;gap:12px;min-height:40px;padding:4px 0;border-bottom:1px solid var(--border);font-size:13px}
+.frow>.k{width:132px;flex:none;color:var(--fg-muted)}
+.sw{position:relative;width:32px;height:18px;flex:none;padding:0;border:1px solid var(--border-strong);border-radius:9px;background:var(--bg);cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--fg-muted);transition:left .12s ease-out}
+.sw[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.sw[aria-checked=true]::after{left:16px;background:#fff}
+.tbl.n td,.tbl.n th{height:32px;padding:0 8px}
+.tbl.n td+td,.tbl.n th+th{text-align:center;width:72px}
+/* palette */
+.pal{position:absolute;z-index:3;left:400px;top:48px;width:640px;background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.45);overflow:hidden}
+.pal-in{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px;border-bottom:1px solid var(--border)}
+.pal-in input{flex:1;height:32px;border:0;background:transparent;font-size:14px;outline:none}
+.pal-in:focus-within{box-shadow:inset 0 -2px 0 var(--accent)}
+.pal-group{padding:8px 16px 4px;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.pal-item{display:flex;align-items:center;gap:10px;height:36px;margin:0 8px;padding:0 8px;border-radius:6px;font-size:13px;cursor:pointer}
+.pal-item[aria-selected=true]{background:var(--hover);box-shadow:inset 2px 0 0 var(--accent)}
+.pal-item[aria-disabled=true]>b,.pal-item[aria-disabled=true]>.mono{color:var(--fg-muted)}
+.pal-item .r{margin-left:auto;display:flex;gap:4px;color:var(--fg-muted);font-size:12px}
+.pal-foot{display:flex;gap:16px;height:36px;align-items:center;padding:0 16px;border-top:1px solid var(--border);font-size:12px;color:var(--fg-muted)}
+/* why notes */
+.why{display:none;position:absolute;z-index:4;max-width:300px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px;line-height:1.5;color:var(--fg)}
+.why b{color:var(--accent)}
+body.why-on .why{display:block}
+.fixed{position:fixed;z-index:10;display:flex;gap:8px}
+.fixed.tr{top:12px;right:16px}
+.fixed .btn{box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+code,pre,.mono,kbd{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s-dia" viewBox="0 0 14 14"><path d="M7 .8 13.2 7 7 13.2.8 7Z"/></symbol>
+<symbol id="s-tri" viewBox="0 0 14 14"><path d="M7 1 13.5 12.8H.5Z"/></symbol>
+<symbol id="s-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6"/></symbol>
+<symbol id="s-idle" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="s-auto" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/></symbol>
+<symbol id="s-sq" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2"/></symbol>
+<symbol id="s-work" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="22 10" stroke-linecap="round"/></symbol>
+<symbol id="s-merge" viewBox="0 0 14 14"><path d="M4 2.5v9M4 5.5c0 3 6 2 6 5M10 10.5v1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3 11h4l1.5 2h3L13 11h4M5 4h10l2 7v5H3v-5Z"/></symbol>
+<symbol id="i-repo" viewBox="0 0 20 20"><path d="M5 3h10v14l-5-3-5 3ZM8 7h4"/></symbol>
+<symbol id="i-room" viewBox="0 0 20 20"><path d="M3 3h6v6H3ZM11 3h6v6h-6ZM3 11h6v6H3ZM11 11h6v6h-6Z"/></symbol>
+<symbol id="i-act" viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></symbol>
+<symbol id="i-health" viewBox="0 0 20 20"><path d="M10 17s-7-4-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 5-7 9-7 9Z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 14 14"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></symbol>
+</svg>
+<div class="fixed tr"><button class="btn" type="button" id="themeBtn" aria-pressed="false">Light theme</button><button class="btn" type="button" id="whyBtn" aria-pressed="false">Por qué</button></div>
+<header class="page-head">
+<h1>Repo Panel · Activity, Health, Settings</h1><span class="pill">Demo data</span><span class="muted sm">Same rail, rows and buttons as 03 · <kbd>Ctrl K</kbd> palette in area 4</span>
+</header>
+<main>
+<section class="frame" aria-labelledby="f1">
+<h2 id="f1">1 · Activity <span>— what agents, autopilot and you did</span></h2>
+<div class="board" role="region" aria-label="Activity mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1" aria-current="page"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col grow">
+<div class="colhead">Activity <span class="muted sm" style="font-weight:400">· updated 12 s ago · 2 provisional</span><span class="grow"></span><span class="search" style="margin:0;width:240px">Search activity…<span class="grow"></span><kbd>/</kbd></span></div>
+<div class="fbar">
+<div class="chips" role="group" aria-label="Type"><button class="chip" type="button" data-type="all" aria-pressed="true">All</button><button class="chip" type="button" data-type="answer" aria-pressed="false">Answers</button><button class="chip" type="button" data-type="order" aria-pressed="false">Orders</button><button class="chip" type="button" data-type="ci" aria-pressed="false">CI</button><button class="chip" type="button" data-type="merge" aria-pressed="false">Merges</button><button class="chip" type="button" data-type="system" aria-pressed="false">System</button></div>
+<span class="grow"></span>
+<label class="lbl" for="fRepo">Repo <select class="picker" id="fRepo"><option value="all">All repos</option><option>repo-panel</option><option>upen-erp</option><option>gentle-ai</option><option>flow-skills</option><option>tiny-cli</option></select></label>
+<label class="lbl" for="fActor">Actor <select class="picker" id="fActor"><option value="all">Anyone</option><option value="you">You</option><option value="auto">Autopilot</option><option value="agent">Agents</option><option value="room">Rooms</option><option value="panel">Panel</option></select></label>
+</div>
+<div id="evList" style="flex:1;overflow:hidden;padding-bottom:12px">
+<div class="grp" data-day>Today · Fri Dec 11</div>
+<div class="item" data-type="answer" data-actor="agent" data-repo="upen-erp"><button class="ev" type="button" data-det="det-gen"><time>11:02</time><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><span class="t"><div><b>upen-erp</b> · agent asked: “Month or quarter first?”</div><div class="muted">Needs you · waiting 9 min · session panel-upen-erp-91c2</div></span></button><button class="btn xs" type="button">Answer</button></div>
+<div class="item" data-type="merge" data-actor="you" data-repo="gentle-ai"><button class="ev" type="button" data-det="det-gen"><time>10:51</time><svg class="st c-done" role="img" aria-label="Merged"><use href="#s-dot"/></svg><span class="t"><div><b>gentle-ai</b> · merged #57 · squash <span class="badge done"><svg aria-hidden="true"><use href="#s-merge"/></svg>Merged</span></div><div class="muted">By you · /flow-base done · branch cleaned up</div></span></button></div>
+<div class="item" data-type="order" data-actor="auto" data-repo="repo-panel"><button class="ev" type="button" data-det="det-gen"><time>10:46</time><svg class="st c-idle" role="img" aria-label="Autopilot, provisional"><use href="#s-auto"/></svg><span class="t"><div><b>repo-panel</b> · autopilot sent <span class="mono">/flow-ship</span> RP274 <span class="badge prov">Auto · provisional</span></div><div class="muted">Mode auto · CI running on #312</div></span></button><button class="btn xs dng" type="button">Revert…</button></div>
+<div class="item sel" data-type="answer" data-actor="auto" data-repo="repo-panel"><button class="ev" type="button" data-det="det-auto" aria-current="true"><time>10:44</time><svg class="st c-idle" role="img" aria-label="Autopilot, provisional"><use href="#s-auto"/></svg><span class="t"><div><b>repo-panel</b> · autopilot answered “Keep /api/state as an alias” <span class="badge prov">Auto · provisional</span></div><div class="muted">[reversible] question · recommended option · mode auto-nowait</div></span></button><button class="btn xs dng" type="button">Revert…</button></div>
+<div class="item" data-type="ci" data-actor="agent" data-repo="upen-erp"><button class="ev" type="button" data-det="det-gen"><time>10:20</time><svg class="st c-dan" role="img" aria-label="Failed"><use href="#s-tri"/></svg><span class="t"><div><b>upen-erp</b> · CI failed on #88 · build (windows)</div><div class="muted">Failed · resolved 10:38 · Fix CI sent by you, green on retry</div></span></button></div>
+<div class="item" data-type="order" data-actor="room" data-repo="upen-erp"><button class="ev" type="button" data-det="det-gen"><time>09:50</time><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><span class="t"><div><b>Room UPEN</b> · plan of the day approved · 4 orders <span class="badge room">Room</span></div><div class="muted">Approved by you · 3 done, 1 queued</div></span></button></div>
+<div class="item" data-type="system" data-actor="panel" data-repo="all"><button class="ev" type="button" data-det="det-gen"><time>09:12</time><svg class="st c-dan" role="img" aria-label="Crashed"><use href="#s-tri"/></svg><span class="t"><div><b>Panel server</b> · restarted after a crash</div><div class="muted">Crashed · 1 orphan pi process left</div></span></button><a class="btn xs" href="#f2">See Health</a></div>
+<div class="grp" data-day>Yesterday · Thu Dec 10</div>
+<div class="item" data-type="merge" data-actor="auto" data-repo="repo-panel"><button class="ev" type="button" data-det="det-gen"><time>18:20</time><svg class="st c-done" role="img" aria-label="Merged"><use href="#s-dot"/></svg><span class="t"><div><b>repo-panel</b> · merged #300 · RP310 roadmap history <span class="badge">Auto · confirmed</span></div><div class="muted">By autopilot after CI green · confirmed by you 18:31</div></span></button></div>
+<div class="item" data-type="answer" data-actor="auto" data-repo="tiny-cli"><button class="ev" type="button" data-det="det-gen"><time>17:05</time><svg class="st c-idle" role="img" aria-label="Autopilot, provisional"><use href="#s-auto"/></svg><span class="t"><div><b>tiny-cli</b> · autopilot answered “Name: --dry-run” <span class="badge prov">Auto · provisional</span></div><div class="muted">[reversible] name · mode auto · after 45 min</div></span></button><button class="btn xs dng" type="button">Revert…</button></div>
+<div class="item" data-type="order" data-actor="you" data-repo="flow-skills"><button class="ev" type="button" data-det="det-gen"><time>16:40</time><svg class="st c-acc" role="img" aria-label="Started"><use href="#s-idle"/></svg><span class="t"><div><b>flow-skills</b> · <span class="mono">/flow-next</span> FS12 started</div><div class="muted">Started by you · session panel-flow-skills-77ab</div></span></button></div>
+<p class="empty" id="evEmpty" hidden>No events match these filters. Clear a filter or pick “All”.</p>
+<div style="padding:8px 16px"><button class="btn ghost xs" type="button">Load Wed Dec 9</button></div>
+</div>
+</div>
+<aside class="insp col" aria-label="Event detail">
+<div class="colhead">Detail<span class="grow"></span><button class="btn ghost xs" type="button" aria-label="Close detail">Esc</button></div>
+<div class="det" id="det-auto" style="padding:16px">
+<div style="display:flex;align-items:center;gap:8px"><svg class="st c-idle" role="img" aria-label="Autopilot, provisional"><use href="#s-auto"/></svg><b>Autopilot answered for RP312</b></div>
+<div style="margin-top:8px"><span class="badge prov">Auto · provisional</span></div>
+<dl class="kv"><dt>Repo</dt><dd>repo-panel · session pi-3</dd><dt>Question</dt><dd>Keep the old /api/state route?</dd><dt>Answer</dt><dd>Keep /api/state as an alias <span class="muted sm">(Recommended)</span></dd><dt>Why auto</dt><dd>Marked [reversible]; mode auto-nowait answers at once</dd><dt>Logged</dt><dd class="mono sm">autopilot-log.jsonl · 10:44:07</dd></dl>
+<div style="display:flex;gap:8px"><button class="btn pri" type="button" id="confirmAuto">Confirm</button><button class="btn dng" type="button" id="revertAuto">Revert…</button></div>
+<p class="muted sm" id="autoMsg" role="status" style="margin:8px 0 0">Revert re-asks the agent and pauses pi-3 until you answer.</p>
+<div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
+<div class="lbl">Standup from this timeline</div>
+<pre class="out" id="standupText">Yesterday
+- repo-panel: merged #300 (RP310)
+- flow-skills: started FS12
+Today
+- gentle-ai: merged #57
+- upen-erp: fixed CI on #88
+- Room UPEN: 3 of 4 orders done
+Blocked
+- upen-erp: waiting on my answer</pre>
+<div style="display:flex;align-items:center;gap:8px"><button class="btn xs" type="button" id="copyBtn">Copy standup</button><span class="muted sm" id="copyMsg" role="status">Plain text, ready to paste.</span></div>
+</div>
+</div>
+<div class="det" id="det-gen" style="padding:16px" hidden>
+<div class="lbl">Event</div>
+<p id="genText" style="margin:4px 0 12px;font-size:13px"></p>
+<p class="muted sm">Demo data: full detail lives in the event's repo, PR or room.</p>
+</div>
+</aside>
+<p class="why" lang="es" style="left:300px;top:96px"><b>Filtros · Linear views.</b> Chips para el tipo y dos selectores para repo y actor, todo en una línea: el filtro activo se ve sin abrir nada.</p>
+<p class="why" lang="es" style="left:420px;top:420px"><b>Línea de tiempo · GitHub activity.</b> Agrupada por día, hora en mono, forma + color + palabra en cada evento. Lo del piloto queda con borde punteado «provisional» y Revert en rojo hasta que lo mires.</p>
+<p class="why" lang="es" style="right:24px;bottom:24px"><b>Detalle · panel de Linear.</b> El único verde es Confirm del evento elegido; Revert dice su consecuencia antes de que lo toques.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f2">
+<h2 id="f2">2 · Health <span>— is everything working? · branch cleanup confirm open</span></h2>
+<div class="board" role="region" aria-label="Health mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2" aria-current="page"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:600px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">Health <span class="muted sm" style="font-weight:400">· checked 20 s ago · 12 ok · 3 need you</span><span class="grow"></span><button class="btn ghost xs" type="button">Run checks</button></div>
+<div class="banner"><div style="display:flex;align-items:center;gap:8px"><span class="stat c-att"><svg class="st" aria-hidden="true"><use href="#s-dia"/></svg>Needs you</span><b>Server runs older code than the disk</b></div><p style="margin:6px 0 10px" class="muted">RP233 changed server/pi.js at 10:31. upen-erp is working, so a restart now would stop it.</p><div style="display:flex;align-items:center;gap:8px"><button class="btn pri xs" type="button" id="restartBtn">Restart when free</button><span class="muted sm" id="restartMsg" role="status">Waits until no session is working.</span></div></div>
+<div class="grp">Server &amp; machine · 4</div>
+<div class="item one"><div class="t"><div><b>Panel server</b> <span class="muted">· up 3 d 4 h · port 4174 · p95 180 ms</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="item one"><div class="t"><div><b>Scheduled task</b> <span class="muted">· RepoPanel-Start · at logon · last run 09:12 · exit 0</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="item one"><div class="t"><div><b>Tray</b> <span class="muted">· running · PID 4410 · last ping 3 s</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="item one"><div class="t"><div><b>Tools</b> <span class="muted">· git 2.51 · gh signed in · pi 5.2.1</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="grp">pi processes · 4 managed · 1 orphan · 1 external</div>
+<div class="item one"><div class="t"><div><b>upen-erp</b> <span class="muted mono sm">panel-upen-erp-91c2</span></div></div><span class="pid">18244 · 412 MB</span><span class="stat c-acc" style="width:96px"><svg class="st spin" aria-hidden="true"><use href="#s-work"/></svg>Working</span></div>
+<div class="item one"><div class="t"><div><b>repo-panel</b> <span class="muted mono sm">panel-repo-panel-5f78</span></div></div><span class="pid">17710 · 286 MB</span><span class="stat c-idle" style="width:96px"><svg class="st" aria-hidden="true"><use href="#s-idle"/></svg>Idle</span></div>
+<div class="item one"><div class="t"><div><b>gentle-ai</b> <span class="muted mono sm">panel-gentle-ai-0c7d</span> <span class="muted sm">· host lost it at 09:12</span></div></div><span class="pid">9120 · 371 MB</span><span class="stat c-dan"><svg class="st" aria-hidden="true"><use href="#s-tri"/></svg>Orphan</span><button class="btn xs dng" type="button" id="killBtn">Kill</button></div>
+<div class="item one"><div class="t"><div><b>flow-skills</b> <span class="muted sm">· pi in your terminal · never killed here</span></div></div><span class="pid">20488 · 240 MB</span><span class="stat c-idle" style="width:96px"><svg class="st" aria-hidden="true"><use href="#s-idle"/></svg>External</span></div>
+<div class="grp">Disk &amp; worktrees · 3</div>
+<div class="item one"><div class="t"><div><b>Disk C:</b> <span class="muted">· 41 GB free of 476 GB</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="item one"><div class="t"><div><b>Worktrees</b> <span class="muted">· 3 · 1 missing on disk (rp229)</span></div></div><span class="stat c-att"><svg class="st" aria-hidden="true"><use href="#s-dia"/></svg>Attention</span><button class="btn xs" type="button">Prune</button></div>
+<div class="item one"><div class="t"><div><b>Session trash</b> <span class="muted">· 41 sessions · 380 MB · emptied after 30 d</span></div></div><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>OK</span></div>
+<div class="grp">Cleanup · 2</div>
+<div class="item one sel"><div class="t"><div><b>Merged branches</b> <span class="muted">· 23 in 9 repos · remote gone</span></div></div><span class="stat c-att"><svg class="st" aria-hidden="true"><use href="#s-dia"/></svg>Attention</span></div>
+<div class="item one"><div class="t"><div><b>Stashes</b> <span class="muted">· 2 forgotten · repo-panel, upen-erp</span></div></div><span class="stat c-att"><svg class="st" aria-hidden="true"><use href="#s-dia"/></svg>Attention</span></div>
+</div>
+<div class="col grow">
+<div class="colhead">Merged branches <span class="muted sm" style="font-weight:400">· 23 local branches in 9 repos</span></div>
+<div style="padding:16px 24px;max-width:720px">
+<p style="margin:0 0 12px;font-size:13px">Each branch's PR is merged on GitHub and its tip equals that PR's head, so no work is lost. Remote branches are not touched.</p>
+<table class="tbl"><thead><tr><th scope="col">Repo</th><th scope="col">Branches</th><th scope="col">Example</th></tr></thead><tbody>
+<tr><td>repo-panel</td><td>9</td><td class="mono sm">rp274-committed</td></tr><tr><td>upen-erp</td><td>5</td><td class="mono sm">ui4b-filters</td></tr><tr><td>upen-core</td><td>3</td><td class="mono sm">ui2b-for-you</td></tr><tr><td>flow-skills</td><td>2</td><td class="mono sm">fs12-ship-guard</td></tr><tr><td class="muted">5 more repos</td><td>4</td><td class="muted">—</td></tr></tbody></table>
+<p class="muted sm" style="margin:12px 0">Left out on purpose: fix/ci-crlf has unpushed commits. Never touched: base branches, branches in a worktree, branches with an open PR, live sessions.</p>
+<button class="btn dng" type="button" id="openCleanup" aria-haspopup="dialog">Delete 23 branches…</button>
+</div>
+</div>
+<div class="scrim" id="cfScrim"></div>
+<div class="dlg" id="cfDlg" role="dialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfDesc" style="left:784px;top:420px">
+<h3 id="cfTitle">Delete 23 merged branches in 9 repos?</h3>
+<p id="cfDesc" style="margin:0 0 12px;font-size:13px" class="muted">Removes 23 local branches. Their PRs are merged, so no work is lost. Remote branches, fix/ci-crlf and live sessions are not touched. This cannot be undone from the panel.</p>
+<label class="lbl" for="cfInput">Type <span class="mono" style="color:var(--fg)">delete 23 branches</span> to confirm</label>
+<input class="inp" id="cfInput" type="text" autocomplete="off" spellcheck="false" style="margin-top:6px">
+<p class="muted sm" id="cfHint" role="status" style="margin:6px 0 16px">Delete turns on when the text matches.</p>
+<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" type="button" id="cfCancel">Cancel</button><button class="btn dfill" type="button" id="cfBtn" disabled>Delete 23 branches</button></div>
+</div>
+<p class="why" lang="es" style="left:300px;top:60px"><b>Chequeos · Vercel status.</b> Una fila por chequeo con forma + color + palabra a la derecha. El único verde es «Restart when free»: espera a que ninguna sesión trabaje.</p>
+<p class="why" lang="es" style="left:400px;top:430px"><b>Procesos.</b> El huérfano lleva triángulo rojo, «Orphan» y el porqué; Kill en texto rojo solo ahí. El pi de tu terminal es External y no tiene botón.</p>
+<p class="why" lang="es" style="right:24px;bottom:40px"><b>Confirmación · GitHub «delete repository».</b> Consecuencia antes de lo irreversible y la frase con el número para no borrar de memoria. El relleno rojo existe solo acá y arranca apagado.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f3">
+<h2 id="f3">3 · Settings <span>— section list and form pane</span></h2>
+<div class="board" role="region" aria-label="Settings mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3" aria-current="page"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:240px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">Settings</div>
+<nav class="snav" id="snav" aria-label="Settings sections"><a href="#s-general">General</a><a href="#s-repos">Repos</a><a href="#s-autopilot" aria-current="true">Autopilot</a><a href="#s-rooms">Rooms</a><a href="#s-remote">Remote access</a><a href="#s-notif">Notifications</a><a href="#s-look">Appearance</a></nav>
+</div>
+<div class="col grow">
+<div class="colhead">All settings <span class="muted sm" style="font-weight:400" id="savedMsg" role="status">· all changes saved</span><span class="grow"></span><span class="muted sm" style="font-weight:400">Press <kbd>Ctrl K</kbd> to jump to any setting</span></div>
+<div class="sgrid">
+<div>
+<section class="sset" id="s-general" aria-labelledby="h-general"><h3 id="h-general">General <span>config.json</span></h3>
+<div class="frow"><label class="k" for="port">Server port</label><input class="inp mono" id="port" value="4174" style="width:96px"><span class="muted sm">Restart needed to apply</span></div>
+<div class="frow"><span class="k" id="l-start">Start with Windows</span><button class="sw" type="button" role="switch" aria-checked="true" aria-labelledby="l-start"></button><span class="muted sm">Scheduled task RepoPanel-Start · tray icon</span></div>
+</section>
+<section class="sset" id="s-repos" aria-labelledby="h-repos"><h3 id="h-repos">Repos <span>9 repos · 2 in Room UPEN</span></h3>
+<div class="frow"><b style="width:132px;flex:none">repo-panel</b><span class="mono sm muted grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">C:\Users\victor\Developer\Tools\repo-panel</span><button class="btn xs dng" type="button">Remove…</button></div>
+<div class="frow"><span class="muted grow">8 more repos</span><button class="btn xs" type="button">Show all</button><button class="btn xs" type="button">Add repo…</button></div>
+</section>
+<section class="sset" id="s-autopilot" aria-labelledby="h-auto"><h3 id="h-auto">Autopilot <span>per repo · config.json</span></h3>
+<div class="frow"><b style="width:132px;flex:none">repo-panel</b><span class="seg" role="group" aria-label="Autopilot for repo-panel"><button type="button" aria-pressed="false">Manual</button><button type="button" aria-pressed="false">Auto</button><button type="button" aria-pressed="true">Auto no-wait</button></span></div>
+<div class="frow"><b style="width:132px;flex:none">gentle-ai</b><span class="seg" role="group" aria-label="Autopilot for gentle-ai"><button type="button" aria-pressed="true">Manual</button><button type="button" aria-pressed="false">Auto</button><button type="button" aria-pressed="false">Auto no-wait</button></span></div>
+<div class="frow"><b style="width:132px;flex:none">tiny-cli</b><span class="seg" role="group" aria-label="Autopilot for tiny-cli"><button type="button" aria-pressed="false">Manual</button><button type="button" aria-pressed="true">Auto</button><button type="button" aria-pressed="false">Auto no-wait</button></span><span class="badge" title="Codex usage limit">Paused to 13:05</span></div>
+<div class="frow"><b style="width:132px;flex:none">upen-erp</b><span class="muted">Set by Room UPEN</span></div>
+<p class="muted sm" style="margin:8px 0 0">Manual asks you. Auto answers [reversible] questions with the recommended option after 45 min; Auto no-wait at once. Both log to autopilot-log.jsonl. <svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg> Autopilot never answers permissions and never merges a critical-zone or public/ PR.</p>
+</section>
+<section class="sset" id="s-rooms" aria-labelledby="h-rooms"><h3 id="h-rooms">Rooms <span>config.json</span></h3>
+<div class="frow"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><b>Room UPEN</b><span class="muted grow">3 repos · cap 6 tasks a day</span><button class="btn xs" type="button">Edit</button><button class="btn xs" type="button">New room…</button></div>
+</section>
+</div>
+<div>
+<section class="sset" id="s-remote" aria-labelledby="h-remote"><h3 id="h-remote">Remote access <span>config.json</span></h3>
+<div class="frow"><span class="k">Status</span><span class="stat c-ok"><svg class="st" aria-hidden="true"><use href="#s-dot"/></svg>On</span><span class="muted">Tailscale · <span class="mono sm">repo-panel.tail4a2e.ts.net</span></span></div>
+<div class="frow"><span class="k">Access token</span><span class="mono" id="tokenMask" aria-label="Token, masked, ends in 3f9a">rp_••••••••••••3f9a</span><span class="grow"></span><button class="btn xs dng" type="button" id="regenBtn">Regenerate…</button></div>
+<p class="muted sm" id="regenMsg" role="status" style="margin:6px 0">Never shown in full and never leaves the server. Regenerate signs out every remote device; this desktop stays signed in.</p>
+<div class="frow"><span class="k">Sign-in lasts</span><span class="seg" role="group" aria-label="Sign-in lasts"><button type="button" aria-pressed="false">4 hours</button><button type="button" aria-pressed="true">12 hours</button><button type="button" aria-pressed="false">7 days</button></span></div>
+<div class="frow"><span class="k">Signed in</span><span class="grow">iPhone · Safari <span class="muted sm">· seen 8 min ago</span></span><button class="btn xs dng" type="button">Sign out all…</button></div>
+</section>
+<section class="sset" id="s-notif" aria-labelledby="h-notif"><h3 id="h-notif">Notifications <span>every device</span></h3>
+<table class="tbl n"><thead><tr><th scope="col">When</th><th scope="col">In page</th><th scope="col">Sound</th><th scope="col">Push</th></tr></thead><tbody>
+<tr><td><svg class="st c-att" aria-hidden="true" style="vertical-align:-2px"><use href="#s-dia"/></svg> Answer · question or permission</td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Answer in page"></button></td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Answer sound"></button></td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Answer push"></button></td></tr>
+<tr><td><svg class="st c-dan" aria-hidden="true" style="vertical-align:-2px"><use href="#s-tri"/></svg> CI · checks fail</td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="CI in page"></button></td><td><button class="sw" type="button" role="switch" aria-checked="false" aria-label="CI sound"></button></td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="CI push"></button></td></tr>
+<tr><td><svg class="st c-ok" aria-hidden="true" style="vertical-align:-2px"><use href="#s-dot"/></svg> Deliver · ready to ship</td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Deliver in page"></button></td><td><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Deliver sound"></button></td><td><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Deliver push"></button></td></tr>
+<tr><td><svg class="st c-done" aria-hidden="true" style="vertical-align:-2px"><use href="#s-dot"/></svg> Merge · ready or merged</td><td><button class="sw" type="button" role="switch" aria-checked="true" aria-label="Merge in page"></button></td><td><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Merge sound"></button></td><td><button class="sw" type="button" role="switch" aria-checked="false" aria-label="Merge push"></button></td></tr>
+</tbody></table>
+<p class="muted sm" style="margin:8px 0 0">Quiet while this page is focused. Push carries no text.</p>
+</section>
+<section class="sset" id="s-look" aria-labelledby="h-look"><h3 id="h-look">Appearance <span>this browser</span></h3>
+<div class="frow"><span class="k">Theme</span><span class="seg" role="group" aria-label="Theme" id="themeSeg"><button type="button" data-theme-pick="system" aria-pressed="false">System</button><button type="button" data-theme-pick="dark" aria-pressed="true">Dark</button><button type="button" data-theme-pick="light" aria-pressed="false">Light</button></span></div>
+<div class="frow"><span class="k">Density</span><span class="seg" role="group" aria-label="Density"><button type="button" aria-pressed="true">Comfortable</button><button type="button" aria-pressed="false">Compact</button></span><span class="muted sm">Text stays at least 12 px</span></div>
+</section>
+</div>
+</div>
+</div>
+<p class="why" lang="es" style="left:96px;bottom:24px"><b>Ajustes · Linear settings.</b> Lista de secciones a la izquierda y formulario a la derecha; cada sección dice dónde se guarda. Se guarda solo, por eso no hay botón verde.</p>
+<p class="why" lang="es" style="left:400px;top:560px"><b>Piloto por repo.</b> Manual / Auto / Auto no-wait como segmento de GitHub; los repos de una sala muestran que los maneja la sala. El candado repite que el piloto nunca contesta permisos.</p>
+<p class="why" lang="es" style="right:24px;top:240px"><b>Token.</b> Enmascarado siempre, nunca sale del servidor. Regenerate en texto rojo con su consecuencia escrita abajo.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f4">
+<h2 id="f4">4 · Ctrl K <span>— command palette open over Settings</span></h2>
+<div class="board" role="region" aria-label="Command palette mockup" style="height:560px">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f4"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f4"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f4"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3" aria-current="page"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:240px;flex:none;border-right:1px solid var(--border)"><div class="colhead">Settings</div></div>
+<div class="col grow"><div class="colhead">All settings</div></div>
+<div class="scrim"></div>
+<div class="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+<div class="pal-in"><kbd>Ctrl K</kbd><input id="palInput" type="text" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" aria-label="Search commands, repos and settings" placeholder="Search commands, repos and settings" autocomplete="off" spellcheck="false"></div>
+<div id="palList" role="listbox" aria-label="Results" style="padding-bottom:8px">
+<div class="pal-group" role="presentation">Send to repo-panel · session pi-3</div>
+<div class="pal-item" role="option" id="pi1" aria-selected="false" data-k="ship deliver commit"><span class="mono">/flow-ship</span><span class="muted">commit and deliver RP274</span><span class="r"><kbd>Enter</kbd></span></div>
+<div class="pal-item" role="option" id="pi2" aria-selected="false" aria-disabled="true" data-k="pr pull request"><span class="mono">/flow-pr</span><span class="muted">open the PR · needs /flow-ship first</span></div>
+<div class="pal-item" role="option" id="pi3" aria-selected="false" data-k="base main"><span class="mono">/flow-base</span><span class="muted">back to main, up to date</span></div>
+<div class="pal-group" role="presentation">Other repos</div>
+<div class="pal-item" role="option" id="pi4" aria-selected="false" data-k="next upen-erp"><span class="mono">/flow-next</span><b>in upen-erp</b><span class="muted">take UI4c</span></div>
+<div class="pal-item" role="option" id="pi5" aria-selected="false" aria-disabled="true" data-k="ship upen-core"><span class="mono">/flow-ship</span><b>in upen-core</b><span class="muted">unavailable: 2 jobs running (about 1 min)</span></div>
+<div class="pal-group" role="presentation">Go to</div>
+<div class="pal-item" role="option" id="pi6" aria-selected="false" data-k="repo flow-skills merge"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><b>flow-skills</b><span class="muted">repo · Ready to merge #19</span><span class="r"><kbd>G</kbd><kbd>R</kbd></span></div>
+<div class="pal-item" role="option" id="pi7" aria-selected="false" data-k="settings autopilot mode"><b>Settings › Autopilot</b><span class="muted">mode per repo</span><span class="r"><kbd>G</kbd><kbd>,</kbd></span></div>
+<div class="pal-item" role="option" id="pi8" aria-selected="false" data-k="settings appearance theme dark light"><b>Settings › Appearance › Theme</b><span class="muted">dark, light or system</span></div>
+<p class="empty" id="palEmpty" hidden>No command, repo or setting matches. Try a repo name or “/flow”.</p>
+</div>
+<div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span><span class="grow"></span><span>Target repo is always named</span></div>
+</div>
+<p class="why" lang="es" style="right:24px;top:48px;max-width:330px"><b>Paleta · Linear y Raycast.</b> Mezcla comandos, repos y ajustes, pero cada comando nombra su repo: nunca se manda algo a la sesión equivocada. Lo que no se puede ahora queda apagado con el motivo. Probá escribir: filtra en vivo y ↑ ↓ mueven.</p>
+</div>
+</section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement;
+  var themeBtn=document.getElementById('themeBtn');
+  var themePicks=document.querySelectorAll('[data-theme-pick]');
+  // The header toggle and the Appearance setting drive the same theme; System follows the OS preference.
+  function setTheme(pick){
+    var light=pick==='light'||(pick==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);
+    root.setAttribute('data-theme',light?'light':'dark');
+    themeBtn.setAttribute('aria-pressed',String(light));
+    themePicks.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.themePick===pick));});
+  }
+  themeBtn.addEventListener('click',function(){setTheme(root.getAttribute('data-theme')==='light'?'dark':'light');});
+  themePicks.forEach(function(b){b.addEventListener('click',function(){setTheme(b.dataset.themePick);});});
+  var whyBtn=document.getElementById('whyBtn');
+  whyBtn.addEventListener('click',function(){
+    var on=document.body.classList.toggle('why-on');
+    whyBtn.setAttribute('aria-pressed',String(on));
+  });
+
+  // Activity: type chips plus repo and actor selects; day headers hide when their events are all filtered out.
+  var evList=document.getElementById('evList');
+  var rows=Array.prototype.slice.call(evList.querySelectorAll('.item'));
+  var typeChips=document.querySelectorAll('[data-type].chip');
+  var fRepo=document.getElementById('fRepo');
+  var fActor=document.getElementById('fActor');
+  var activeType='all';
+  function applyFilters(){
+    var shown=0;
+    rows.forEach(function(r){
+      var ok=(activeType==='all'||r.dataset.type===activeType)&&(fRepo.value==='all'||r.dataset.repo===fRepo.value)&&(fActor.value==='all'||r.dataset.actor===fActor.value);
+      r.hidden=!ok;
+      if(ok)shown++;
+    });
+    evList.querySelectorAll('[data-day]').forEach(function(day){
+      var el=day.nextElementSibling,any=false;
+      while(el&&el.classList.contains('item')){if(!el.hidden)any=true;el=el.nextElementSibling;}
+      day.hidden=!any;
+    });
+    document.getElementById('evEmpty').hidden=shown>0;
+  }
+  typeChips.forEach(function(chip){
+    chip.addEventListener('click',function(){
+      typeChips.forEach(function(c){c.setAttribute('aria-pressed','false');});
+      chip.setAttribute('aria-pressed','true');
+      activeType=chip.dataset.type;
+      applyFilters();
+    });
+  });
+  fRepo.addEventListener('change',applyFilters);
+  fActor.addEventListener('change',applyFilters);
+
+  // Selecting an event shows its detail; events without a dedicated panel show their own text.
+  rows.forEach(function(r){
+    var ev=r.querySelector('.ev');
+    ev.addEventListener('click',function(){
+      rows.forEach(function(x){x.classList.remove('sel');x.querySelector('.ev').removeAttribute('aria-current');});
+      r.classList.add('sel');
+      ev.setAttribute('aria-current','true');
+      document.querySelectorAll('.det').forEach(function(d){d.hidden=true;});
+      if(ev.dataset.det==='det-gen')document.getElementById('genText').textContent=ev.textContent.replace(/\s+/g,' ').trim();
+      document.getElementById(ev.dataset.det).hidden=false;
+    });
+  });
+
+  var autoMsg=document.getElementById('autoMsg');
+  document.getElementById('confirmAuto').addEventListener('click',function(){autoMsg.textContent='Confirmed. The answer is no longer provisional.';});
+  document.getElementById('revertAuto').addEventListener('click',function(){autoMsg.textContent='Demo: Revert would re-ask the agent and pause pi-3.';});
+
+  // Health: restart waits for a free moment; Kill and cleanup report what they would do.
+  var restartBtn=document.getElementById('restartBtn');
+  restartBtn.addEventListener('click',function(){
+    restartBtn.disabled=true;
+    restartBtn.textContent='Restart scheduled';
+    document.getElementById('restartMsg').textContent='Waiting for upen-erp to finish its turn.';
+  });
+  document.getElementById('killBtn').addEventListener('click',function(e){e.currentTarget.textContent='Killed (demo)';});
+  var cfInput=document.getElementById('cfInput');
+  var cfBtn=document.getElementById('cfBtn');
+  var cfHint=document.getElementById('cfHint');
+  var cfDlg=document.getElementById('cfDlg');
+  var cfScrim=document.getElementById('cfScrim');
+  var openCleanup=document.getElementById('openCleanup');
+  function setCleanupOpen(open){
+    cfDlg.hidden=!open;cfScrim.hidden=!open;
+    if(open){cfInput.value='';cfInput.dispatchEvent(new Event('input'));cfInput.focus();}else{openCleanup.focus();}
+  }
+  cfInput.addEventListener('input',function(){
+    var ok=cfInput.value.trim().toLowerCase()==='delete 23 branches';
+    cfBtn.disabled=!ok;
+    cfHint.textContent=ok?'Ready. Delete removes 23 local branches.':'Delete turns on when the text matches.';
+  });
+  cfDlg.addEventListener('keydown',function(e){if(e.key==='Escape')setCleanupOpen(false);});
+  document.getElementById('cfCancel').addEventListener('click',function(){setCleanupOpen(false);});
+  cfBtn.addEventListener('click',function(){cfHint.textContent='Demo: nothing was deleted.';});
+  openCleanup.addEventListener('click',function(){setCleanupOpen(true);});
+
+  // Settings: segmented controls and switches save on change and say so.
+  var savedMsg=document.getElementById('savedMsg');
+  document.querySelectorAll('.sgrid .seg').forEach(function(seg){
+    if(seg.id==='themeSeg')return;
+    var btns=seg.querySelectorAll('button');
+    btns.forEach(function(b){b.addEventListener('click',function(){
+      btns.forEach(function(x){x.setAttribute('aria-pressed','false');});
+      b.setAttribute('aria-pressed','true');
+      savedMsg.textContent='· saved: '+seg.getAttribute('aria-label')+' '+b.textContent;
+    });});
+  });
+  document.querySelectorAll('.sw').forEach(function(sw){
+    sw.addEventListener('click',function(){
+      var on=sw.getAttribute('aria-checked')!=='true';
+      sw.setAttribute('aria-checked',String(on));
+      savedMsg.textContent='· saved: '+(sw.getAttribute('aria-label')||'Start with Windows')+' '+(on?'on':'off');
+    });
+  });
+  var snavLinks=document.querySelectorAll('#snav a');
+  snavLinks.forEach(function(a){a.addEventListener('click',function(){
+    snavLinks.forEach(function(x){x.removeAttribute('aria-current');});
+    a.setAttribute('aria-current','true');
+  });});
+  document.getElementById('regenBtn').addEventListener('click',function(){
+    document.getElementById('regenMsg').textContent='Demo: a new token would sign out the iPhone. Nothing changed.';
+  });
+
+  // Command palette: live filter; arrows move through every visible item, disabled ones included, so they explain themselves.
+  var palInput=document.getElementById('palInput');
+  var palEmpty=document.getElementById('palEmpty');
+  var palItems=Array.prototype.slice.call(document.querySelectorAll('.pal-item'));
+  var palGroups=document.querySelectorAll('.pal-group');
+  function visiblePalItems(){return palItems.filter(function(it){return !it.hidden;});}
+  function selectPalItem(item){
+    palItems.forEach(function(it){it.setAttribute('aria-selected','false');});
+    if(!item){palInput.removeAttribute('aria-activedescendant');return;}
+    item.setAttribute('aria-selected','true');
+    palInput.setAttribute('aria-activedescendant',item.id);
+  }
+  palInput.addEventListener('input',function(){
+    var q=palInput.value.trim().toLowerCase();
+    palItems.forEach(function(it){
+      var hay=(it.textContent+' '+it.dataset.k).toLowerCase();
+      it.hidden=q!==''&&hay.indexOf(q)===-1;
+    });
+    palGroups.forEach(function(g){
+      var el=g.nextElementSibling,any=false;
+      while(el&&el.classList.contains('pal-item')){if(!el.hidden)any=true;el=el.nextElementSibling;}
+      g.hidden=!any;
+    });
+    var vis=visiblePalItems();
+    palEmpty.hidden=vis.length>0;
+    selectPalItem(vis[0]);
+  });
+  palInput.addEventListener('keydown',function(e){
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    e.preventDefault();
+    var vis=visiblePalItems();
+    if(!vis.length)return;
+    var cur=vis.findIndex(function(it){return it.getAttribute('aria-selected')==='true';});
+    selectPalItem(vis[e.key==='ArrowDown'?Math.min(cur+1,vis.length-1):Math.max(cur-1,0)]);
+  });
+  palItems.forEach(function(it){it.addEventListener('click',function(){selectPalItem(it);});});
+  palInput.dispatchEvent(new Event('input'));
+
+  var copyMsg=document.getElementById('copyMsg');
+  document.getElementById('copyBtn').addEventListener('click',function(){
+    var text=document.getElementById('standupText').textContent;
+    if(!navigator.clipboard){copyMsg.textContent='Clipboard unavailable here: select the text and copy it.';return;}
+    navigator.clipboard.writeText(text).then(function(){copyMsg.textContent='Copied 8 lines.';},function(err){copyMsg.textContent='Could not copy ('+err.name+'): select the text and copy it.';});
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Panel · Desktop · Linear + Geist + GitHub</title>
+<style>
+:root{--bg:#0a0a0a;--bg-subtle:#111111;--surface:#161616;--hover:#1f1f1f;--border:#262626;--border-strong:#3a3a3a;--fg:#ededed;--fg-muted:#a1a1a1;--success:#3fb950;--btn-primary:#238636;--btn-primary-hover:#1f7a31;--accent:#4493f8;--attention:#d29922;--danger:#f85149;--done:#ab7df8;--room:#39c5cf;--idle:#8b949e;--sans:system-ui,"Segoe UI",-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;color-scheme:dark}
+[data-theme=light]{--bg:#ffffff;--bg-subtle:#fafafa;--surface:#ffffff;--hover:#f5f5f5;--border:#ebebeb;--border-strong:#d4d4d4;--fg:#171717;--fg-muted:#666666;--success:#1a7f37;--btn-primary:#1a7f37;--btn-primary-hover:#1f883d;--accent:#0969da;--attention:#9a6700;--danger:#d1242f;--done:#8250df;--room:#1b7c83;--idle:#6e7781;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-ligatures:none}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg-muted)}
+.sm{font-size:12px}
+.grow{flex:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-head{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
+.page-head h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;color:var(--fg-muted)}
+.frame>h2{margin:0;padding:24px 24px 12px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.frame>h2 span{font-weight:400;color:var(--fg-muted)}
+.board{position:relative;width:1440px;height:900px;display:flex;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+/* shapes */
+.st{width:14px;height:14px;flex:none;fill:currentColor}
+.c-att{color:var(--attention)}.c-dan{color:var(--danger)}.c-ok{color:var(--success)}.c-acc{color:var(--accent)}.c-idle{color:var(--idle)}.c-room{color:var(--room)}.c-done{color:var(--done)}
+.spin{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease-out,border-color .12s ease-out}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--btn-primary);border-color:var(--btn-primary);color:#fff}
+.btn.pri:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--fg-muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--fg)}
+.btn.dng{color:var(--danger)}
+.btn.xs{height:28px;padding:0 10px;font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;font-weight:500;color:var(--fg-muted);background:transparent;white-space:nowrap}
+.badge.open{color:var(--success);border-color:var(--success)}
+.badge.room{color:var(--room);border-color:var(--room)}
+.badge.acc{color:var(--accent);border-color:var(--accent)}
+kbd{font:12px var(--mono);padding:1px 6px;border:1px solid var(--border-strong);border-radius:4px;color:var(--fg-muted)}
+/* rail */
+.rail{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-right:1px solid var(--border);background:var(--bg-subtle)}
+.logo{width:32px;height:32px;margin-bottom:12px;border-radius:8px;background:var(--fg);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:-.01em}
+.dest{position:relative;width:72px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer;text-decoration:none}
+.dest svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dest:hover{background:var(--hover);color:var(--fg)}
+.dest[aria-current]{background:var(--hover);color:var(--fg);font-weight:500}
+.dest[aria-current]::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:3px;border-radius:0 2px 2px 0;background:var(--accent)}
+.dest em{position:absolute;top:4px;left:42px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--attention);color:var(--bg);font:600 12px/18px var(--sans);font-style:normal;text-align:center}
+.use{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;font-size:12px;color:var(--fg-muted)}
+.use div{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--fg);font-size:12px;font-weight:600}
+.use svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3.5}
+.use .tr{stroke:var(--border-strong)}
+.use .bl{stroke:var(--accent)}.use .am{stroke:var(--attention)}
+.srv{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.srv i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+/* columns, rows */
+.col{display:flex;flex-direction:column;min-width:0}
+.subtle{background:var(--bg-subtle)}
+.colhead{display:flex;align-items:center;gap:8px;height:52px;flex:none;padding:0 16px;border-bottom:1px solid var(--border);font-weight:600;letter-spacing:-.01em}
+.grp{display:flex;align-items:center;gap:8px;height:32px;padding:8px 16px 0;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.item{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 8px;padding:0 8px;border-radius:6px;transition:background .12s ease-out}
+.item.one{min-height:36px}
+.item:hover,.item.sel{background:var(--hover)}
+.item.sel{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.item .t{flex:1;min-width:0;font-size:13px}
+.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t b{font-weight:600}
+.item .t .muted{font-size:12px}
+.item.perm{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.lock{width:14px;height:14px;fill:none;stroke:var(--fg-muted);stroke-width:1.6;vertical-align:-2px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.lbl{font-size:12px;font-weight:500;color:var(--fg-muted)}
+.opt{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px;margin-bottom:8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;text-align:left;cursor:pointer}
+.opt:hover{background:var(--hover)}
+.opt i{width:16px;height:16px;margin-top:2px;flex:none;border:1.5px solid var(--fg-muted);border-radius:50%}
+.opt.on{border-color:var(--accent)}
+.opt.on i{border:5px solid var(--accent)}
+.field{min-height:72px;padding:10px 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+/* delivery line */
+.dl{display:flex;align-items:flex-start;list-style:none;margin:0;padding:0}
+.dl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;font-size:12px;color:var(--fg-muted);text-align:center}
+.dl li::before{content:"";width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:1.5px dashed var(--idle);display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--sans);position:relative;z-index:1;background:var(--surface)}
+.dl li+li::after{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:var(--border-strong)}
+.dl li.done+li::after{background:var(--success)}
+.dl .done::before{content:"✓";border:0;background:var(--success);color:var(--bg)}
+.dl .cur{color:var(--success);font-weight:600}
+.dl .cur::before{border:2px solid var(--success);box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 8px var(--success)}
+.dl .fly{color:var(--attention);font-weight:600}
+.dl .fly::before{border:2px dashed var(--attention)}
+.dl .bad{color:var(--danger);font-weight:600}
+.dl .bad::before{border:0;border-radius:0;background:var(--danger);clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.dl small{display:block;font-size:12px;font-weight:400;white-space:nowrap}
+.dl.tight li{min-width:48px}
+/* repos, session, composer, inspector */
+.search{display:flex;align-items:center;gap:8px;height:32px;margin:12px 12px 8px;padding:0 8px 0 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+.chips{display:flex;gap:4px;padding:0 12px 4px;flex-wrap:wrap}
+.chip{height:24px;padding:0 10px;border:1px solid var(--border);border-radius:12px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--hover);border-color:var(--border-strong);color:var(--fg);font-weight:500}
+.shead{display:flex;flex-direction:column;gap:12px;padding:12px 24px;border-bottom:1px solid var(--border)}
+.shead .r{display:flex;align-items:center;gap:8px}
+.picker{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:12px;font-weight:500;cursor:pointer}
+.chat{flex:1;overflow:hidden;padding:24px;display:flex;flex-direction:column;gap:12px;align-items:center}
+.chat>*{width:100%;max-width:760px}
+.msg{font-size:14px;line-height:1.6}
+.msg.me{width:auto;max-width:560px;align-self:flex-end;margin-right:max(0px,calc((100% - 760px)/2));padding:8px 14px;background:var(--hover);border-radius:16px}
+.tool{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);font:12px var(--mono);color:var(--fg-muted)}
+.dock{padding:0 24px 20px;display:flex;flex-direction:column;align-items:center}
+.dock>*{width:100%;max-width:760px}
+.qcard,.tray{background:var(--surface);border:1px solid var(--border-strong);border-bottom:0;border-radius:16px 16px 0 0;margin:0}
+.qcard+.tray{border-radius:0}
+.dock>.composer:not(:first-child){border-radius:0 0 16px 16px}
+.qcard{padding:12px 16px}
+.qcard+.tray{border-radius:0}
+.tray{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;background:var(--bg-subtle);font-size:12px;color:var(--fg-muted)}
+.tray b{color:var(--fg);font-weight:500}
+.composer{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:12px 12px 8px 16px;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+.composer .ta{min-height:44px;color:var(--fg-muted);font-size:14px}
+.composer .bar{display:flex;align-items:center;gap:8px;margin-top:4px}
+.circ{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid var(--border-strong);background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--fg-muted);cursor:pointer}
+.circ.send{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.circ.send i{width:10px;height:10px;background:var(--bg);border-radius:2px}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--border-strong);border-radius:16px;font-size:12px}
+.seg button{height:24px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--fg-muted);font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hover);color:var(--fg);font-weight:500}
+.insp{width:360px;flex:none;border-left:1px solid var(--border);background:var(--bg-subtle)}
+.tabs{display:flex;align-items:flex-end;gap:2px;height:44px;flex:none;padding:0 8px;border-bottom:1px solid var(--border)}
+.tabs [role=tab],.tabs .tb{height:36px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:13px;color:var(--fg-muted);cursor:pointer;white-space:nowrap}
+.tabs [aria-selected=true]{color:var(--fg);font-weight:500;border-bottom-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+.check i{width:14px;height:14px;flex:none;border:1.5px solid var(--border-strong);border-radius:4px}
+.check.ok i{border-color:var(--success);background:var(--success)}
+/* review */
+.strip{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:16px;padding-top:16px;border-right:1px solid var(--border);background:var(--bg-subtle)}
+.rbar{display:flex;align-items:center;gap:8px;flex:none;padding:8px 12px;border-bottom:1px solid var(--border)}
+.tree{width:232px;flex:none;padding:8px 0;border-right:1px solid var(--border);font-size:13px;overflow:hidden}
+.tree>div{display:flex;align-items:center;gap:8px;height:28px;padding:0 12px}
+.tree .dir{color:var(--fg-muted);font-size:12px;margin-top:4px}
+.tree .f{padding-left:20px}
+.tree .f:hover{background:var(--hover)}
+.tree .sel{background:var(--hover);box-shadow:inset 2px 0 0 var(--accent);font-weight:500}
+.tree i{width:12px;height:12px;flex:none;border:1.5px solid var(--border-strong);border-radius:3px}
+.tree .seen i{border-color:var(--success);background:var(--success)}
+.tree .n{margin-left:auto;font:12px var(--mono)}
+.shot{width:96px;height:60px;border:1px solid var(--border-strong);border-radius:6px;background:linear-gradient(var(--hover) 0 30%,var(--surface) 30%)}
+.diff{flex:1;min-width:0;background:var(--bg);font:13px/22px var(--mono)}
+.fhead{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--bg-subtle);font:13px var(--sans)}
+.ln{display:flex;white-space:pre}
+.ln s{width:48px;flex:none;padding-right:12px;text-align:right;text-decoration:none;color:var(--fg-muted);font-size:12px}
+.ln.add{background:color-mix(in srgb,var(--success) 14%,transparent)}
+.ln.del{background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.ln.add s,.ln.del s{color:var(--fg)}
+.cmt{margin:8px 16px 8px 60px;padding:12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;font:13px/1.45 var(--sans);white-space:normal}
+/* why notes */
+.why{display:none;position:absolute;z-index:4;max-width:300px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px;line-height:1.5;color:var(--fg)}
+.why b{color:var(--accent)}
+body.why-on .why{display:block}
+.fixed{position:fixed;z-index:10;display:flex;gap:8px}
+.fixed.tr{top:12px;right:16px}.fixed.bl{bottom:16px;left:16px}
+.fixed .btn{box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+code,pre,.mono,kbd{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s-dia" viewBox="0 0 14 14"><path d="M7 .8 13.2 7 7 13.2.8 7Z"/></symbol>
+<symbol id="s-tri" viewBox="0 0 14 14"><path d="M7 1 13.5 12.8H.5Z"/></symbol>
+<symbol id="s-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6"/></symbol>
+<symbol id="s-idle" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="s-auto" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2"/></symbol>
+<symbol id="s-sq" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2"/></symbol>
+<symbol id="s-work" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="22 10" stroke-linecap="round"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3 11h4l1.5 2h3L13 11h4M5 4h10l2 7v5H3v-5Z"/></symbol>
+<symbol id="i-repo" viewBox="0 0 20 20"><path d="M5 3h10v14l-5-3-5 3ZM8 7h4"/></symbol>
+<symbol id="i-room" viewBox="0 0 20 20"><path d="M3 3h6v6H3ZM11 3h6v6h-6ZM3 11h6v6H3ZM11 11h6v6h-6Z"/></symbol>
+<symbol id="i-act" viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></symbol>
+<symbol id="i-health" viewBox="0 0 20 20"><path d="M10 17s-7-4-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 5-7 9-7 9Z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 14 14"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></symbol>
+</svg>
+<div class="fixed tr"><button class="btn" type="button" id="themeBtn" aria-pressed="false">Light theme</button><button class="btn" type="button" id="whyBtn" aria-pressed="false">Por qué</button></div>
+<header class="page-head">
+<h1>Repo Panel · desktop</h1><span class="pill">Demo data</span><span class="muted sm">Linear density · Geist grays and type · GitHub state and button colors</span>
+</header>
+<main>
+<section class="frame" aria-labelledby="f1">
+<h2 id="f1">1 · For you <span>— what needs me now</span></h2>
+<div class="board" role="region" aria-label="For you mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f1" aria-current="page"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:520px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">For you <span class="muted sm" style="font-weight:400">· updated 12 s ago</span><span class="grow"></span><kbd>J</kbd><kbd>K</kbd></div>
+<div class="grp">Decide now · 3</div>
+<div class="item sel"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><div class="t"><div><b>repo-panel</b> · RP312 asks: keep the old /api/state route?</div><div class="muted">question · 2 options · 4 min</div></div><button class="btn pri xs" type="button">Answer</button></div>
+<div class="item perm"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><div class="t"><div><b>billing-api</b> · <svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg> Permission: run <span class="mono">npm install</span></div><div class="muted">permission · never auto · 9 min</div></div><button class="btn xs" type="button">Review</button></div>
+<div class="item"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg><div class="t"><div><b>docs-site</b> · CI failed: test (ubuntu)</div><div class="muted">PR #88 · 2 checks red</div></div><button class="btn xs" type="button">Fix CI</button></div>
+<div class="grp">Ready · 2</div>
+<div class="item"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><div class="t"><div><b>flow-skills</b> · PR #41 green, ready to merge</div><div class="muted">FS-09 · squash · <span class="badge open">Open</span></div></div><button class="btn xs" type="button">Merge</button></div>
+<div class="item"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><div class="t"><div><b>gentle-notes</b> · RP-N4 done, ready to ship</div><div class="muted">3 files · tests pass</div></div><button class="btn xs mono" type="button">/flow-ship</button></div>
+<div class="grp">Autopilot &amp; rooms · 2</div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Autopilot, provisional"><use href="#s-auto"/></svg><div class="t"><div><b>tiny-cli</b> · Autopilot answered "Name: --dry-run"</div><div class="muted"><span class="badge">Auto</span> provisional</div></div><button class="btn xs" type="button">Confirm</button></div>
+<div class="item"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><div class="t"><div><b>Room · Release week</b> · plan for today waiting</div><div class="muted">5 orders · 1 blocker</div></div><button class="btn xs" type="button">Open</button></div>
+<div class="grp">Can start · 2</div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>infra-scripts</b> · next: IS-14 Backup rotation</div><div class="muted">idle · base clean</div></div><button class="btn xs mono" type="button">/flow-next</button></div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>photo-sorter</b> · next: PS-3 EXIF dates</div><div class="muted">idle</div></div><button class="btn xs mono" type="button">/flow-next</button></div>
+<div class="grp">Recently resolved · 2</div>
+<div class="item one muted"><svg class="st c-done" role="img" aria-label="Merged"><use href="#s-dot"/></svg><div class="t muted">repo-panel · PR #310 merged · 1 h</div></div>
+<div class="item one muted"><svg class="st c-ok" role="img" aria-label="Answered"><use href="#s-dot"/></svg><div class="t muted">billing-api · answered "Use Postgres 16" · 2 h</div></div>
+</div>
+<div class="col grow">
+<div class="colhead"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg>repo-panel · RP312 <span class="muted sm" style="font-weight:400">· session pi-3 · 4 min</span><span class="grow"></span><button class="btn xs" type="button">Open session</button><button class="btn ghost xs" type="button" aria-label="More actions">…</button></div>
+<div style="padding:24px 32px;max-width:792px">
+<div class="card" style="padding:12px 16px;margin-bottom:24px"><div class="lbl" style="margin-bottom:4px">Context · last agent message</div>The new page reads <span class="mono">/api/v2/state</span>. The old <span class="mono">/api/state</span> route is still used by the tray. Should I keep it?</div>
+<div class="lbl" style="margin-bottom:8px">Agent question · pick one</div>
+<button class="opt on" type="button" aria-pressed="true"><i></i><span><b>Keep /api/state as an alias</b> <span class="badge acc">Recommended</span><span class="muted sm" style="display:block">Tray keeps working; remove in RP320</span></span></button>
+<button class="opt" type="button" aria-pressed="false"><i></i><span><b>Remove it now</b><span class="muted sm" style="display:block">Tray must change in this PR</span></span></button>
+<div class="field" style="margin:12px 0 16px">Or write your own answer…</div>
+<div style="display:flex;gap:8px"><button class="btn pri" type="button">Answer</button><button class="btn" type="button">Skip</button></div>
+<div class="card" style="margin-top:32px;padding:16px">
+<div class="lbl" style="margin-bottom:12px">Delivery line · repo-panel</div>
+<ol class="dl" aria-label="repo-panel delivery"><li class="done">Task</li><li class="done">Code</li><li class="cur">Review<small>current</small></li><li>Ship</li><li>CI</li><li>Merge</li><li>Base</li></ol>
+<div style="display:flex;gap:32px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+<div><div class="lbl" style="margin-bottom:8px">docs-site · PR #88</div><ol class="dl tight" aria-label="docs-site delivery"><li class="done">Ship</li><li class="bad">CI<small>test (ubuntu)</small></li><li>Merge</li></ol></div>
+<div><div class="lbl" style="margin-bottom:8px">release-bot · room order 3/5</div><ol class="dl tight" aria-label="release-bot delivery"><li class="done">Review</li><li class="fly">Ship<small>Received · 12 s</small></li><li>CI</li></ol></div>
+</div>
+</div>
+</div>
+</div>
+<p class="why" lang="es" style="left:96px;bottom:150px"><b>Riel · VS Code + Linear.</b> Ícono arriba y etiqueta abajo, contador ámbar y barra azul en el destino elegido. Los anillos de uso son de Geist: número adentro, ámbar desde 80 %.</p>
+<p class="why" lang="es" style="left:300px;top:60px"><b>Cola · Linear Inbox + GitHub Notifications.</b> Filas de 52 px agrupadas por urgencia, J/K para moverte. Un solo botón verde: el de la fila elegida; el permiso nunca lleva verde.</p>
+<p class="why" lang="es" style="right:24px;top:60px"><b>Vista previa · panel de lectura de Linear.</b> Contestás sin abrir el chat. Colores de estado y botones de GitHub Primer.</p>
+<p class="why" lang="es" style="right:24px;bottom:24px"><b>Línea de entrega · GitHub Actions.</b> Verde hecho, actual verde con anillo, amarillo punteado en vuelo con su sub-estado, triángulo rojo si falló, gris punteado pendiente.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f2">
+<h2 id="f2">2 · Repos <span>— list · session · inspector</span></h2>
+<div class="board" role="region" aria-label="Repos mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f2" aria-current="page"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:300px;flex:none;border-right:1px solid var(--border)">
+<div class="search">Search repos…<span class="grow"></span><kbd>Ctrl K</kbd></div>
+<div class="chips"><button class="chip" type="button" aria-pressed="true">All 9</button><button class="chip" type="button" aria-pressed="false">Needs you</button><button class="chip" type="button" aria-pressed="false">Failing</button><button class="chip" type="button" aria-pressed="false">Auto</button></div>
+<div class="grp">Needs you · 2</div>
+<div class="item sel"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><div class="t"><div><b>repo-panel</b> <span class="muted mono sm">rp312-api-v2</span></div><div class="muted">Answer the agent question</div></div></div>
+<div class="item"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><div class="t"><div><b>billing-api</b> <span class="badge">Auto · paused</span></div><div class="muted">Permission waiting</div></div></div>
+<div class="grp">Failing · 1</div>
+<div class="item"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg><div class="t"><div><b>docs-site</b> <span class="badge open">Open #88</span></div><div class="muted">CI red · Fix CI</div></div></div>
+<div class="grp">Working · 2</div>
+<div class="item"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><div class="t"><div><b>gentle-notes</b></div><div class="muted">Agent coding · 6 min</div></div></div>
+<div class="item"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><div class="t"><div><b>tiny-cli</b> <span class="badge">Auto</span></div><div class="muted">Agent testing</div></div></div>
+<div class="grp">Ready · 1</div>
+<div class="item"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><div class="t"><div><b>flow-skills</b></div><div class="muted">Merge PR #41</div></div></div>
+<div class="grp">Room · 1 · Idle · 2</div>
+<div class="item"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><div class="t"><div><b>release-bot</b> <span class="badge room">Room</span></div><div class="muted">Release week · order 3/5</div></div></div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>infra-scripts</b></div><div class="muted">Can start IS-14</div></div></div>
+</div>
+<div class="col grow">
+<div class="shead">
+<div class="r"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><b>repo-panel</b><button class="picker" type="button">pi-3 · RP312 ▾</button><span class="muted sm">opus-5.5 · ctx 41% · $1.20</span><span class="badge">Manual</span><span class="grow"></span><button class="btn pri" type="button">Answer</button><button class="btn ghost" type="button" aria-label="More actions">…</button><button class="btn ghost" type="button" aria-label="Toggle inspector" aria-pressed="true">▥</button></div>
+<ol class="dl" aria-label="repo-panel delivery"><li class="done">Task</li><li class="cur">Code<small>current</small></li><li>Review</li><li>Ship</li><li>CI</li><li>Merge</li><li>Base</li></ol>
+</div>
+<div class="chat" role="log" aria-label="Chat">
+<div class="msg me">siguiente RP312</div>
+<div class="msg">Took RP312 «API v2 state». Read the roadmap row and the brief; starting with the route table.</div>
+<div class="tool">▸ read server/routes.js · 212 lines</div>
+<div class="tool">▸ edit server/state.js · <span class="c-ok">+48</span> <span class="c-dan">−6</span></div>
+<div class="msg">The new page reads <span class="mono">/api/v2/state</span>, but the tray still calls <span class="mono">/api/state</span>. I need a decision before removing it.</div>
+</div>
+<div class="dock">
+<div class="qcard"><div class="lbl" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><svg class="st c-att" aria-hidden="true"><use href="#s-dia"/></svg>Agent question</div><div style="margin-bottom:10px">Keep the old /api/state route?</div><div style="display:flex;gap:8px"><button class="btn xs" type="button">Keep as alias (Recommended)</button><button class="btn xs" type="button">Remove now</button><button class="btn ghost xs" type="button">Other…</button></div></div>
+<div class="tray"><svg class="st c-acc spin" aria-hidden="true"><use href="#s-work"/></svg>Tasks <b>3/7</b> · Agents <b>2</b> · Jobs <b>1</b><span class="grow"></span><button class="btn ghost xs" type="button">Show</button></div>
+<div class="composer" style="border-top-left-radius:0;border-top-right-radius:0">
+<div class="ta">Message pi-3… (Enter to send · Shift+Enter new line · !cmd runs a command)</div>
+<div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="seg"><button type="button" aria-pressed="true">Steer</button><button type="button" aria-pressed="false">Queue</button></span><button class="picker" type="button" style="border-radius:14px">opus-5.5 ▾</button><span class="grow"></span><span class="muted sm">agent working</span><button class="circ send" type="button" aria-label="Stop"><i></i></button></div>
+</div>
+</div>
+</div>
+<aside class="insp col" aria-label="Inspector">
+<div class="tabs" role="tablist" aria-label="Inspector tabs"><button role="tab" type="button" id="t2-task" aria-selected="true" aria-controls="p2-task">Task</button><button role="tab" type="button" id="t2-rev" aria-selected="false" aria-controls="p2-rev" tabindex="-1">Review</button><button role="tab" type="button" id="t2-pr" aria-selected="false" aria-controls="p2-pr" tabindex="-1">PR &amp; CI</button><button role="tab" type="button" id="t2-files" aria-selected="false" aria-controls="p2-files" tabindex="-1">Files</button><button role="tab" type="button" id="t2-git" aria-selected="false" aria-controls="p2-git" tabindex="-1">Git</button><button class="tb" type="button" aria-label="More tabs">…</button></div>
+<div role="tabpanel" id="p2-task" aria-labelledby="t2-task" style="padding:16px">
+<div class="lbl">Roadmap row</div>
+<div style="margin:4px 0 16px"><b>RP312</b> · API v2 state · <span class="badge acc">En curso</span></div>
+<div class="lbl">Visible result</div>
+<div class="muted" style="margin:4px 0 16px;font-size:13px">The new page loads all repos from /api/v2/state.</div>
+<div class="lbl">Criteria</div>
+<div class="check"><i></i>Route returns repos with state</div>
+<div class="check"><i></i>Old route decision recorded</div>
+<div class="check"><i></i>Tests for the state function</div>
+<div class="lbl" style="margin-top:16px">Depends on</div>
+<div style="margin-top:4px;font-size:13px;display:flex;align-items:center;gap:6px"><svg class="st c-ok" aria-hidden="true"><use href="#s-dot"/></svg>RP308a · <span class="muted">Completada</span></div>
+<div class="card mono sm muted" style="margin-top:24px;padding:10px 12px">Card: odd/tasks/RP312.md</div>
+</div>
+<div role="tabpanel" id="p2-rev" aria-labelledby="t2-rev" class="muted" style="padding:16px;font-size:13px" hidden>Review opens wide: see <a href="#f3" class="c-acc">frame 3</a>.</div>
+<div role="tabpanel" id="p2-pr" aria-labelledby="t2-pr" class="muted" style="padding:16px;font-size:13px" hidden>No PR yet. Demo data.</div>
+<div role="tabpanel" id="p2-files" aria-labelledby="t2-files" class="muted" style="padding:16px;font-size:13px" hidden>2 files changed. Demo data.</div>
+<div role="tabpanel" id="p2-git" aria-labelledby="t2-git" class="muted" style="padding:16px;font-size:13px" hidden>Branch rp312-api-v2 · 1 ahead. Demo data.</div>
+</aside>
+<p class="why" lang="es" style="left:96px;top:120px"><b>Lista · Slack y clientes de correo.</b> Buscador con Ctrl K como Linear, chips y grupos por estado con la forma en el encabezado.</p>
+<p class="why" lang="es" style="left:420px;top:110px"><b>Cabecera · Vercel deploy.</b> Modelo, contexto y costo en gris; la línea de entrega y UN botón verde; lo demás en «…».</p>
+<p class="why" lang="es" style="left:440px;bottom:200px"><b>Compositor · Claude, ChatGPT y Gemini.</b> Caja de radio 16, enviar redondo que pasa a Stop. La bandeja y la pregunta van pegadas arriba con el mismo borde.</p>
+<p class="why" lang="es" style="right:16px;top:60px;max-width:320px"><b>Inspector · panel lateral de un issue en Linear.</b> Pestañas con subrayado azul; PR &amp; CI como GitHub Actions.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f3">
+<h2 id="f3">3 · Repos with Review open <span>— inspector widened to ~60%</span></h2>
+<div class="board" role="region" aria-label="Review mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f3" aria-current="page"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="strip" role="group" aria-label="Repo list collapsed">
+<svg class="st c-att" role="img" aria-label="repo-panel, Needs you"><use href="#s-dia"/></svg><svg class="st c-att" role="img" aria-label="billing-api, Needs you"><use href="#s-dia"/></svg><svg class="st c-dan" role="img" aria-label="docs-site, Failing"><use href="#s-tri"/></svg><svg class="st c-acc spin" role="img" aria-label="gentle-notes, Working"><use href="#s-work"/></svg><svg class="st c-ok" role="img" aria-label="flow-skills, Ready"><use href="#s-dot"/></svg><svg class="st c-room" role="img" aria-label="release-bot, Room"><use href="#s-sq"/></svg>
+</div>
+<div class="col grow">
+<div class="shead" style="padding:12px 16px">
+<div class="r"><b>repo-panel</b><button class="picker" type="button">pi-3 ▾</button><span class="grow"></span><button class="btn mono" type="button">/flow-ship</button><button class="btn ghost" type="button" aria-label="More actions">…</button></div>
+<ol class="dl tight" aria-label="repo-panel delivery"><li class="done">Task</li><li class="done">Code</li><li class="cur">Review<small>current</small></li><li>Ship</li><li>…</li></ol>
+</div>
+<div class="chat" role="log" aria-label="Chat" style="padding:20px 16px">
+<div class="msg">Done. 5 files changed, tests pass. Ready for your review.</div>
+<div class="tool">▸ node --test · <span class="c-ok">42 pass</span></div>
+</div>
+<div class="dock" style="padding:0 16px 16px">
+<div class="tray"><svg class="st c-ok" aria-hidden="true"><use href="#s-dot"/></svg>Tasks <b>7/7</b> · Agents <b>0</b> · Jobs <b>0</b></div>
+<div class="composer" style="border-top-left-radius:0;border-top-right-radius:0"><div class="ta">Message pi-3…</div><div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="seg"><button type="button" aria-pressed="true">Steer</button><button type="button" aria-pressed="false">Queue</button></span><span class="grow"></span><button class="circ send" type="button" aria-label="Send">↑</button></div></div>
+</div>
+</div>
+<aside class="col" style="width:840px;flex:none;border-left:1px solid var(--border);background:var(--bg-subtle)" aria-label="Inspector · Review">
+<div class="tabs" role="tablist" aria-label="Inspector tabs"><button role="tab" type="button" id="t3-task" aria-selected="false" aria-controls="p3-other" tabindex="-1">Task</button><button role="tab" type="button" id="t3-rev" aria-selected="true" aria-controls="p3-rev">Review</button><button role="tab" type="button" id="t3-pr" aria-selected="false" aria-controls="p3-other" tabindex="-1">PR &amp; CI</button><button role="tab" type="button" id="t3-files" aria-selected="false" aria-controls="p3-other" tabindex="-1">Files</button><button role="tab" type="button" id="t3-git" aria-selected="false" aria-controls="p3-other" tabindex="-1">Git</button><button class="tb" type="button" aria-label="More tabs">…</button><span class="grow"></span><button class="btn ghost xs" type="button" style="margin-bottom:8px">Narrow ⇥</button></div>
+<div role="tabpanel" id="p3-other" aria-labelledby="t3-task" class="muted" style="padding:16px;font-size:13px" hidden>See frame 2 for Task. Demo data.</div>
+<div role="tabpanel" id="p3-rev" aria-labelledby="t3-rev" class="col grow" style="min-height:0">
+<div class="rbar"><span class="seg"><button type="button" aria-pressed="true">Committed 4</button><button type="button" aria-pressed="false">Uncommitted 1</button></span><span class="search" style="margin:0;width:200px;height:28px">Filter files…</span><span class="muted sm">2 of 5 viewed</span><span class="grow"></span><button class="btn" type="button">Request changes</button><button class="btn pri" type="button">Approve &amp; /flow-ship</button></div>
+<div style="flex:1;display:flex;min-height:0">
+<div class="tree" role="tree" aria-label="Changed files">
+<div class="dir">server/</div>
+<div class="f seen" role="treeitem"><i></i>routes.js<span class="n"><span class="c-ok">+12</span> <span class="c-dan">−4</span></span></div>
+<div class="f sel" role="treeitem" aria-selected="true"><i></i>state.js<span class="n"><span class="c-ok">+48</span> <span class="c-dan">−6</span></span></div>
+<div class="dir">public/</div>
+<div class="f seen" role="treeitem"><i></i>app.js<span class="n"><span class="c-ok">+3</span> <span class="c-dan">−1</span></span></div>
+<div class="dir">test/</div>
+<div class="f" role="treeitem"><i></i>state.test.js<span class="n c-ok">+61</span></div>
+<div class="dir">docs/</div>
+<div class="f" role="treeitem"><i></i>ROADMAP.md<span class="n"><span class="c-ok">+1</span> <span class="c-dan">−1</span></span></div>
+<div class="dir" style="margin-top:16px">Screenshots · 2 to approve</div>
+<div style="height:auto"><span class="shot"></span><span class="shot"></span></div>
+</div>
+<div class="diff">
+<div class="fhead"><b>server/state.js</b><span class="grow"></span><label class="muted sm" style="display:flex;align-items:center;gap:6px"><input type="checkbox"> Viewed</label></div>
+<div class="ln"><s>40</s> export function repoState(repo) {</div>
+<div class="ln del"><s>41</s>-  if (repo.ci === 'red') return 'failing';</div>
+<div class="ln add"><s>41</s>+  if (repo.ci === 'red' || repo.conflict) {</div>
+<div class="ln add"><s>42</s>+    return 'failing';</div>
+<div class="ln add"><s>43</s>+  }</div>
+<div class="ln"><s>44</s>   if (repo.question) return 'needs-you';</div>
+<div class="cmt"><div class="lbl" style="margin-bottom:6px">Comment on line 41</div><div class="field" style="min-height:52px;color:var(--fg)">Also treat a crashed session as failing.</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn xs" type="button">Comment</button><button class="btn ghost xs" type="button">Cancel</button></div></div>
+<div class="ln"><s>45</s>   if (repo.working) return 'working';</div>
+<div class="ln add"><s>46</s>+  if (repo.room) return 'room';</div>
+<div class="ln"><s>47</s>   return repo.ready ? 'ready' : 'idle';</div>
+<div class="ln"><s>48</s> }</div>
+</div>
+</div>
+</div>
+</aside>
+<p class="why" lang="es" style="left:150px;top:150px"><b>Lista plegada · Linear.</b> Queda solo la columna de formas; la sesión angosta sigue viva para pedir cambios.</p>
+<p class="why" lang="es" style="right:500px;top:60px"><b>Review · «Files changed» de GitHub.</b> Árbol con +/− y visto, diff unificado con verde y rojo de Primer, comentario debajo de la línea.</p>
+<p class="why" lang="es" style="right:24px;top:110px;max-width:280px"><b>Decisión · GitHub.</b> El único verde de la vista es Approve &amp; /flow-ship; el /flow-ship de la cabecera queda secundario.</p>
+</div>
+</section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement;
+  var themeBtn=document.getElementById('themeBtn');
+  themeBtn.addEventListener('click',function(){
+    var light=root.getAttribute('data-theme')!=='light';
+    root.setAttribute('data-theme',light?'light':'dark');
+    themeBtn.setAttribute('aria-pressed',String(light));
+  });
+  var whyBtn=document.getElementById('whyBtn');
+  whyBtn.addEventListener('click',function(){
+    var on=document.body.classList.toggle('why-on');
+    whyBtn.setAttribute('aria-pressed',String(on));
+  });
+  document.querySelectorAll('[role=tablist]').forEach(function(list){
+    var tabs=list.querySelectorAll('[role=tab]');
+    tabs.forEach(function(tab){
+      tab.addEventListener('click',function(){
+        tabs.forEach(function(t){
+          t.setAttribute('aria-selected','false');
+          t.tabIndex=-1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden=true;
+        });
+        tab.setAttribute('aria-selected','true');
+        tab.tabIndex=0;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden=false;
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
