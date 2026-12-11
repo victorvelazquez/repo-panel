@@ -1,0 +1,13 @@
+{
+  "title": "Repo Panel — Esqueleto v3",
+  "brief": "Distribución en grises, sin estilo: dónde va cada cosa en escritorio y en iPhone. Ver design/interfaz-v2/BRIEF.md §5 y §6c.",
+  "artboards": [
+    { "file": "01-esqueleto-escritorio.html", "title": "Esqueleto · escritorio", "tradeoff": "Riel, lista, centro e inspector; cada zona con su referencia (Linear, Slack, GitHub, Vercel)", "width": 1880, "height": 3000 },
+    { "file": "02-esqueleto-iphone.html", "title": "Esqueleto · iPhone", "tradeoff": "Una pantalla a la vez con barra inferior; el inspector como hoja", "width": 1440, "height": 1900 },
+    { "file": "03-escritorio.html", "title": "Escritorio · Linear + Geist + GitHub", "tradeoff": "El esqueleto aprobado con el estilo final; tema oscuro y claro", "width": 1440, "height": 2800 },
+    { "file": "04-iphone.html", "title": "iPhone · Linear + Geist + GitHub", "tradeoff": "El esqueleto aprobado del teléfono con el mismo sistema", "width": 1440, "height": 1900 },
+    { "file": "05-rooms.html", "title": "Rooms", "tradeoff": "Plan del día, miembros y órdenes, con el sistema v3", "width": 1440, "height": 2000 },
+    { "file": "06-activity-health-settings.html", "title": "Activity · Health · Settings", "tradeoff": "Historial, salud y limpieza, y configuración, con el sistema v3", "width": 1440, "height": 2900 },
+    { "file": "07-estados.html", "title": "Estados transversales", "tradeoff": "Cargando, vacío, error, sin conexión, acción en vuelo y caso ambiguo", "width": 1440, "height": 2000 }
+  ]
+}

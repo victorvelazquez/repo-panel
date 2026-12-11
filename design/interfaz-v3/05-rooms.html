@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Panel · Rooms · Linear + Geist + GitHub</title>
+<style>
+:root{--bg:#0a0a0a;--bg-subtle:#111111;--surface:#161616;--hover:#1f1f1f;--border:#262626;--border-strong:#3a3a3a;--fg:#ededed;--fg-muted:#a1a1a1;--success:#3fb950;--btn-primary:#238636;--btn-primary-hover:#1f7a31;--accent:#4493f8;--attention:#d29922;--danger:#f85149;--done:#ab7df8;--room:#39c5cf;--idle:#8b949e;--sans:system-ui,"Segoe UI",-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;color-scheme:dark}
+[data-theme=light]{--bg:#ffffff;--bg-subtle:#fafafa;--surface:#ffffff;--hover:#f5f5f5;--border:#ebebeb;--border-strong:#d4d4d4;--fg:#171717;--fg-muted:#666666;--success:#1a7f37;--btn-primary:#1a7f37;--btn-primary-hover:#1f883d;--accent:#0969da;--attention:#9a6700;--danger:#d1242f;--done:#8250df;--room:#1b7c83;--idle:#6e7781;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-ligatures:none}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg-muted)}
+.sm{font-size:12px}
+.grow{flex:1}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-head{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--border)}
+.page-head h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;color:var(--fg-muted)}
+.frame>h2{margin:0;padding:24px 24px 12px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.frame>h2 span{font-weight:400;color:var(--fg-muted)}
+.board{position:relative;width:1440px;height:900px;display:flex;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden}
+/* shapes */
+.st{width:14px;height:14px;flex:none;fill:currentColor}
+.c-att{color:var(--attention)}.c-dan{color:var(--danger)}.c-ok{color:var(--success)}.c-acc{color:var(--accent)}.c-idle{color:var(--idle)}.c-room{color:var(--room)}.c-done{color:var(--done)}
+.spin{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease-out,border-color .12s ease-out}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--btn-primary);border-color:var(--btn-primary);color:#fff}
+.btn.pri:hover{background:var(--btn-primary-hover);border-color:var(--btn-primary-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--fg-muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--fg)}
+.btn.dng{color:var(--danger)}
+.btn.xs{height:28px;padding:0 10px;font-size:12px}
+.btn:disabled,.btn:disabled:hover{background:transparent;border-style:dashed;color:var(--fg-muted);cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border:1px solid var(--border-strong);border-radius:10px;font-size:12px;font-weight:500;color:var(--fg-muted);background:transparent;white-space:nowrap}
+.badge.open{color:var(--success);border-color:var(--success)}
+.badge.room{color:var(--room);border-color:var(--room)}
+.badge.acc{color:var(--accent);border-color:var(--accent)}
+.badge.merged{color:var(--done);border-color:var(--done)}
+kbd{font:12px var(--mono);padding:1px 6px;border:1px solid var(--border-strong);border-radius:4px;color:var(--fg-muted)}
+/* rail */
+.rail{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;border-right:1px solid var(--border);background:var(--bg-subtle)}
+.logo{width:32px;height:32px;margin-bottom:12px;border-radius:8px;background:var(--fg);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;letter-spacing:-.01em}
+.dest{position:relative;width:72px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--fg-muted);cursor:pointer;text-decoration:none}
+.dest svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dest:hover{background:var(--hover);color:var(--fg)}
+.dest[aria-current]{background:var(--hover);color:var(--fg);font-weight:500}
+.dest[aria-current]::before{content:"";position:absolute;left:-8px;top:12px;bottom:12px;width:3px;border-radius:0 2px 2px 0;background:var(--accent)}
+.dest em{position:absolute;top:4px;left:42px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--attention);color:var(--bg);font:600 12px/18px var(--sans);font-style:normal;text-align:center}
+.use{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;font-size:12px;color:var(--fg-muted)}
+.use div{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--fg);font-size:12px;font-weight:600}
+.use svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:3.5}
+.use .tr{stroke:var(--border-strong)}
+.use .bl{stroke:var(--accent)}.use .am{stroke:var(--attention)}
+.srv{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.srv i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+/* columns, rows */
+.col{display:flex;flex-direction:column;min-width:0}
+.subtle{background:var(--bg-subtle)}
+.colhead{display:flex;align-items:center;gap:8px;height:52px;flex:none;padding:0 16px;border-bottom:1px solid var(--border);font-weight:600;letter-spacing:-.01em}
+.grp{display:flex;align-items:center;gap:8px;height:32px;padding:8px 16px 0;font-size:12px;font-weight:500;color:var(--fg-muted)}
+.item{display:flex;align-items:center;gap:12px;min-height:52px;margin:0 8px;padding:0 8px;border-radius:6px;transition:background .12s ease-out}
+.item:hover,.item.sel{background:var(--hover)}
+.item.sel{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.item .t{flex:1;min-width:0;font-size:13px}
+.item .t>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t b{font-weight:600}
+.item .t .muted{font-size:12px}
+.item .t.wrap>div{white-space:normal}
+.item.tall{min-height:72px;align-items:flex-start;padding-top:10px}
+.lock{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;vertical-align:-2px;flex:none}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.lbl{font-size:12px;font-weight:500;color:var(--fg-muted)}
+/* delivery line */
+.dl{display:flex;align-items:flex-start;list-style:none;margin:0;padding:0}
+.dl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;font-size:12px;color:var(--fg-muted);text-align:center}
+.dl li::before{content:"";width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:1.5px dashed var(--idle);display:flex;align-items:center;justify-content:center;font:700 12px/1 var(--sans);position:relative;z-index:1;background:var(--surface)}
+.dl li+li::after{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:var(--border-strong)}
+.dl li.done+li::after{background:var(--success)}
+.dl .done::before{content:"✓";border:0;background:var(--success);color:var(--bg)}
+.dl .cur{color:var(--success);font-weight:600}
+.dl .cur::before{border:2px solid var(--success);box-shadow:inset 0 0 0 3px var(--surface),inset 0 0 0 8px var(--success)}
+.dl .fly{color:var(--attention);font-weight:600}
+.dl .fly::before{border:2px dashed var(--attention)}
+.dl .bad{color:var(--danger);font-weight:600}
+.dl .bad::before{border:0;border-radius:0;background:var(--danger);clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.dl small{display:block;font-size:12px;font-weight:400;white-space:nowrap}
+.dl.tight li{min-width:48px}
+/* session, composer, inspector */
+.search{display:flex;align-items:center;gap:8px;height:32px;margin:12px 12px 8px;padding:0 8px 0 12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:6px;color:var(--fg-muted);font-size:13px}
+.shead{display:flex;flex-direction:column;gap:10px;padding:12px 24px;border-bottom:1px solid var(--border)}
+.shead .r{display:flex;align-items:center;gap:8px}
+.picker{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);font-size:12px;font-weight:500;cursor:pointer}
+.chat{flex:1;overflow:hidden;padding:16px 24px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.chat>*{width:100%;max-width:760px;flex:none}
+.chat.end{justify-content:flex-end}
+.msg{font-size:14px;line-height:1.6}
+.msg.me{width:auto;max-width:560px;align-self:flex-end;margin-right:max(0px,calc((100% - 760px)/2));padding:8px 14px;background:var(--hover);border-radius:16px}
+.tool{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);font:12px var(--mono);color:var(--fg-muted)}
+.dock{padding:0 24px 20px;display:flex;flex-direction:column;align-items:center}
+.dock>*{width:100%;max-width:760px}
+.qcard,.tray{background:var(--surface);border:1px solid var(--border-strong);border-bottom:0;border-radius:16px 16px 0 0;margin:0}
+.qcard+.tray{border-radius:0}
+.dock>.composer:not(:first-child){border-radius:0 0 16px 16px}
+.qcard{padding:12px 16px}
+.qcard+.tray{border-radius:0}
+.tray{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;background:var(--bg-subtle);font-size:12px;color:var(--fg-muted)}
+.tray b{color:var(--fg);font-weight:500}
+.composer{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:12px 12px 8px 16px;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+.composer .ta{min-height:44px;color:var(--fg-muted);font-size:14px}
+.composer .bar{display:flex;align-items:center;gap:8px;margin-top:4px}
+.circ{width:32px;height:32px;flex:none;border-radius:50%;border:1px solid var(--border-strong);background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--fg-muted);cursor:pointer}
+.circ.send{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.circ.send i{width:10px;height:10px;background:var(--bg);border-radius:2px}
+.seg{display:inline-flex;padding:2px;border:1px solid var(--border-strong);border-radius:16px;font-size:12px}
+.seg button{height:24px;padding:0 10px;border:0;border-radius:12px;background:transparent;color:var(--fg-muted);font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hover);color:var(--fg);font-weight:500}
+.insp{width:360px;flex:none;border-left:1px solid var(--border);background:var(--bg-subtle)}
+.tabs{display:flex;align-items:flex-end;gap:2px;height:44px;flex:none;padding:0 8px;border-bottom:1px solid var(--border)}
+.tabs [role=tab]{height:36px;padding:0 8px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:13px;color:var(--fg-muted);cursor:pointer;white-space:nowrap}
+.tabs [aria-selected=true]{color:var(--fg);font-weight:500;border-bottom-color:var(--accent)}
+.panel{padding:16px;font-size:13px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.kv span:first-child{color:var(--fg-muted)}
+/* rooms */
+.capbar{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--fg-muted)}
+.capbar b{color:var(--fg);font-weight:500}
+.meter{width:72px;height:6px;flex:none;border-radius:3px;background:var(--border-strong);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent)}
+.banner{display:flex;align-items:center;gap:8px;padding:8px 24px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--attention) 10%,transparent);font-size:13px}
+.sech{display:flex;align-items:center;gap:8px;padding:12px 24px 6px}
+.sech h3{margin:0;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.prow{display:flex;align-items:center;gap:12px;min-height:56px;margin:0 16px;padding:6px 8px;border-radius:6px;border-bottom:1px solid var(--border)}
+.prow:hover,.prow.sel{background:var(--hover)}
+.prow.sel{box-shadow:inset 0 0 0 1px var(--border-strong)}
+.prow.gone{opacity:.75}
+.mem{width:128px;flex:none;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.mem small{display:block;font-size:12px;font-weight:400;color:var(--fg-muted)}
+.what{flex:1;min-width:0;font-size:13px}
+.what .r1{display:flex;align-items:center;gap:6px}
+.what .r2{font-size:12px;color:var(--fg-muted)}
+.what .r2 b{font-weight:600;color:var(--fg)}
+.acts{display:flex;align-items:center;gap:6px;flex:none}
+.ostate{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+/* why notes */
+.why{display:none;position:absolute;z-index:4;max-width:300px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12px;line-height:1.5;color:var(--fg)}
+.why b{color:var(--accent)}
+body.why-on .why{display:block}
+.fixed{position:fixed;z-index:10;display:flex;gap:8px}
+.fixed.tr{top:12px;right:16px}
+.fixed .btn{box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+code,pre,.mono,kbd{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="s-dia" viewBox="0 0 14 14"><path d="M7 .8 13.2 7 7 13.2.8 7Z"/></symbol>
+<symbol id="s-tri" viewBox="0 0 14 14"><path d="M7 1 13.5 12.8H.5Z"/></symbol>
+<symbol id="s-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6"/></symbol>
+<symbol id="s-idle" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="s-sq" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2"/></symbol>
+<symbol id="s-pause" viewBox="0 0 14 14"><rect x="2.5" y="2" width="3.2" height="10" rx="1"/><rect x="8.3" y="2" width="3.2" height="10" rx="1"/></symbol>
+<symbol id="s-work" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="22 10" stroke-linecap="round"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 20 20"><path d="M3 11h4l1.5 2h3L13 11h4M5 4h10l2 7v5H3v-5Z"/></symbol>
+<symbol id="i-repo" viewBox="0 0 20 20"><path d="M5 3h10v14l-5-3-5 3ZM8 7h4"/></symbol>
+<symbol id="i-room" viewBox="0 0 20 20"><path d="M3 3h6v6H3ZM11 3h6v6h-6ZM3 11h6v6H3ZM11 11h6v6h-6Z"/></symbol>
+<symbol id="i-act" viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></symbol>
+<symbol id="i-health" viewBox="0 0 20 20"><path d="M10 17s-7-4-7-9a3.5 3.5 0 0 1 7-1 3.5 3.5 0 0 1 7 1c0 5-7 9-7 9Z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v2.5M10 15.5V18M2 10h2.5M15.5 10H18M4.3 4.3l1.8 1.8M13.9 13.9l1.8 1.8M4.3 15.7l1.8-1.8M13.9 6.1l1.8-1.8"/></symbol>
+<symbol id="i-lock" viewBox="0 0 14 14"><rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/></symbol>
+</svg>
+<div class="fixed tr"><button class="btn" type="button" id="themeBtn" aria-pressed="false">Light theme</button><button class="btn" type="button" id="whyBtn" aria-pressed="false">Por qué</button></div>
+<header class="page-head">
+<h1>Repo Panel · Rooms</h1><span class="pill">Demo data</span><span class="muted sm">A room proposes; you decide · teal square = room everywhere</span>
+</header>
+<main>
+<section class="frame" aria-labelledby="f1">
+<h2 id="f1">1 · Room with today's plan <span>— approve or skip each order</span></h2>
+<div class="board" role="region" aria-label="Room with today's plan mockup" id="app1">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="4 waiting">4</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f1" aria-current="page"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f1"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 35%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="37.4 106.8"/></svg>35</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 81%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="86.5 106.8"/></svg>81</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:280px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">Rooms <span class="muted sm" style="font-weight:400">· 3</span><span class="grow"></span><button class="btn xs" type="button">New room</button></div>
+<div class="search">Search rooms…<span class="grow"></span><kbd>Ctrl K</kbd></div>
+<div class="grp">Needs you · 1</div>
+<div class="item tall sel"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><div class="t"><div><b>UPEN</b> <span class="badge room">Room</span></div><div class="muted">6 members · <span class="c-att">◆ plan waiting · 6 orders</span></div><div class="muted">Demo Dec 18 · 31/44 rows · 70%</div></div></div>
+<div class="grp">Paused · 1</div>
+<div class="item tall"><svg class="st c-att" role="img" aria-label="Paused"><use href="#s-pause"/></svg><div class="t wrap"><div><b>Gentle tools</b> <span class="badge">Paused</span></div><div class="muted">Members: gentle-ai · flow-skills · repo-panel</div><div class="muted">Paused by you · 08:40</div></div><button class="btn xs" type="button">Resume</button></div>
+<div class="grp">Quiet · 1</div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>Docs site</b></div><div class="muted">2 members · all idle · no plan today</div></div></div>
+<p class="muted sm" style="margin:auto 16px 16px">Pause is per room: it stops new orders for every member of that room only. Orders already sent keep running.</p>
+</div>
+<div class="col grow">
+<div class="banner" id="pauseBanner1" hidden><svg class="st c-att" aria-hidden="true"><use href="#s-pause"/></svg><b>UPEN orders paused by you.</b><span class="muted">No new order leaves this room; sent orders keep running.</span><span class="grow"></span><button class="btn xs" type="button" data-resume>Resume</button></div>
+<div class="shead">
+<div class="r"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><b>UPEN</b><button class="picker" type="button">upen-ceo ▾</button><span class="muted sm">operating session · idle · updated 5 s ago</span><span class="grow"></span><button class="btn xs" type="button">Setup</button><button class="btn ghost xs" type="button" aria-label="More room actions">…</button></div>
+<div class="capbar"><span>Cap <b>20 orders/member/hour</b></span><span class="meter" aria-hidden="true"><i style="width:15%"></i></span><span>busiest: upen-core 3/20</span><span class="grow"></span><button class="btn xs" type="button" id="pauseBtn1" aria-pressed="false"><svg class="st" aria-hidden="true"><use href="#s-pause"/></svg><span>Pause room orders</span></button></div>
+<div class="muted sm">Pause stops all 6 members: upen-core · upen-erp · upen-chat · upen-brand · upen-pages · upen-web</div>
+</div>
+<section aria-labelledby="plan1">
+<div class="sech"><h3 id="plan1">Today's plan</h3><span class="muted sm">by upen-ceo · 09:05 · one order per member</span><span class="grow"></span><span class="muted sm" id="allWhy1">Approves the 2 that can go now</span><button class="btn pri" type="button" id="approveAll1">Approve all · <span id="allN1">2</span></button></div>
+<p class="muted sm" style="margin:0 24px 6px;display:flex;align-items:center;gap:6px"><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg>Approve all never includes merges: each merge needs its own explicit approval.</p>
+<div class="prow sel" data-member="upen-core">
+<div class="mem"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg><span>upen-core<small>Ready</small></span></div>
+<div class="what"><div class="r1"><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg><span class="mono cmd">Merge PR #36 · then /flow-base</span></div><div class="r2">E07a · <span class="c-ok">✓ 6/6 checks</span> · squash · <b>explicit approval only</b></div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button" data-approve>Approve merge</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+<div class="prow" data-member="upen-erp">
+<div class="mem"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><span>upen-erp<small>Needs you</small></span></div>
+<div class="what"><div class="r1"><span class="mono cmd">/flow-ship · B6b2</span></div><div class="r2"><b>Approve is off:</b> review it first (230 files, 2 screenshots).</div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button">Open review</button><button class="btn xs" type="button" disabled>Approve</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+<div class="prow" data-member="upen-chat">
+<div class="mem"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><span>upen-chat<small>Needs you</small></span></div>
+<div class="what"><div class="r1"><span class="mono cmd">/flow-next · T005</span></div><div class="r2"><b>Waits on T004:</b> “Which locale for dates, es-AR or es-UY?”</div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button">Answer T004</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+<div class="prow" data-member="upen-brand" data-ok>
+<div class="mem"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><span>upen-brand<small>Idle</small></span></div>
+<div class="what"><div class="r1"><span class="mono cmd">/flow-next · M2c</span></div><div class="r2">Brand tokens for the demo deck; no dependencies left.</div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button" data-approve>Approve</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+<div class="prow" data-member="upen-pages" data-ok>
+<div class="mem"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><span>upen-pages<small>Idle</small></span></div>
+<div class="what"><div class="r1"><span class="mono cmd">/flow-next · P1b</span></div><div class="r2">Landing sections; P1a finished 12 min ago.</div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button" data-approve>Approve</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+<div class="prow" data-member="upen-web">
+<div class="mem"><svg class="st c-dan" role="img" aria-label="Blocked"><use href="#s-tri"/></svg><span>upen-web<small>Blocked</small></span></div>
+<div class="what"><div class="r1"><span class="mono cmd">/flow-next · W4</span></div><div class="r2"><b class="c-dan">Blocked:</b> W4 Terms page waits for legal review, no date. upen-ceo suggests W5.</div></div>
+<div class="acts"><span class="ostate"></span><button class="btn xs" type="button">Swap to W5</button><button class="btn xs" type="button" disabled>Approve</button><button class="btn ghost xs" type="button" data-skip>Skip</button></div>
+</div>
+</section>
+<div class="chat" role="log" aria-label="Room chat with upen-ceo">
+<div class="msg"><b>upen-ceo</b> · Plan for today is ready: 6 orders, 2 can go now. The merge of #36 waits for you; W4 is blocked by legal review.</div>
+<div class="tool">▸ read 6 roadmaps on origin/main · critical path core E07a → erp B6b2 → web W4</div>
+<div class="msg me">Why not move W4 after the demo?</div>
+</div>
+<div class="dock">
+<div class="composer">
+<div class="ta">Message upen-ceo… (Enter to send · Shift+Enter new line)</div>
+<div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="seg"><button type="button" aria-pressed="true">Steer</button><button type="button" aria-pressed="false">Queue</button></span><button class="picker" type="button" style="border-radius:14px">opus-5.5 ▾</button><span class="grow"></span><button class="circ send" type="button" aria-label="Send">↑</button></div>
+</div>
+</div>
+</div>
+<aside class="insp col" aria-label="Inspector · upen-core">
+<div class="colhead" style="height:44px"><svg class="st c-ok" role="img" aria-label="Ready"><use href="#s-dot"/></svg>upen-core <span class="muted sm" style="font-weight:400">· Ready · heartbeat 2 min</span></div>
+<div class="tabs" role="tablist" aria-label="Member tabs"><button role="tab" type="button" id="t1-mem" aria-selected="true" aria-controls="p1-mem">Member</button><button role="tab" type="button" id="t1-ord" aria-selected="false" aria-controls="p1-ord" tabindex="-1">Orders</button><button role="tab" type="button" id="t1-pr" aria-selected="false" aria-controls="p1-pr" tabindex="-1">PR &amp; CI</button><button role="tab" type="button" id="t1-log" aria-selected="false" aria-controls="p1-log" tabindex="-1">Log</button></div>
+<div role="tabpanel" id="p1-mem" aria-labelledby="t1-mem" class="panel">
+<div class="lbl" style="margin-bottom:10px">Delivery line · E07a Chart of accounts sync</div>
+<ol class="dl tight" aria-label="upen-core delivery"><li class="done">Review</li><li class="done">Ship</li><li class="done">CI</li><li class="cur">Merge<small>waits you</small></li><li>Base</li></ol>
+<div class="card" style="margin:16px 0;padding:12px"><div style="display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:4px"><svg class="lock" aria-hidden="true"><use href="#i-lock"/></svg>Merge needs your explicit approval</div><div class="muted">Never part of Approve all and never answered by Autopilot. Squash is the only method allowed.</div></div>
+<div class="kv"><span>PR</span><span>#36 <span class="badge open">Open</span></span></div>
+<div class="kv"><span>Checks</span><span class="c-ok">✓ 6/6</span></div>
+<div class="kv"><span>Orders this hour</span><span>3 / 20</span></div>
+<div class="kv"><span>Next after merge</span><span class="mono">/flow-base</span></div>
+<div class="kv"><span>Session</span><span>pi-7 · idle</span></div>
+<div class="lbl" style="margin:16px 0 6px">Queue for upen-core</div>
+<div class="muted">Wave 2: E08 · then E09 (chat T006 waits on it)</div>
+</div>
+<div role="tabpanel" id="p1-ord" aria-labelledby="t1-ord" class="panel muted" hidden>Today: 3 orders sent, 0 skipped. Demo data.</div>
+<div role="tabpanel" id="p1-pr" aria-labelledby="t1-pr" class="panel muted" hidden>PR #36 · 6 of 6 checks green. Demo data.</div>
+<div role="tabpanel" id="p1-log" aria-labelledby="t1-log" class="panel muted" hidden>09:52 /flow-ship E07a · Done. Demo data.</div>
+</aside>
+<p class="why" lang="es" style="left:96px;bottom:90px"><b>Lista de salas · Linear.</b> Cuadrado teal = sala en todo el panel. La sala en pausa dice quién la pausó, desde cuándo y a qué miembros frena.</p>
+<p class="why" lang="es" style="left:420px;top:126px"><b>Tope y pausa a la vista.</b> El tope real (20 órdenes por miembro y por hora) con el más cargado, y la pausa con los seis miembros que frena escritos al lado.</p>
+<p class="why" lang="es" style="left:560px;top:420px"><b>Plan del día · una orden por miembro.</b> Approve all es el único verde y dice cuántas aprueba. El merge va aparte con candado: nunca entra en Approve all. Lo bloqueado dice por qué, en texto.</p>
+<p class="why" lang="es" style="right:24px;bottom:40px"><b>Inspector · panel lateral de Linear.</b> Pestañas del miembro elegido; su línea de entrega muestra que el merge te espera a vos.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f2">
+<h2 id="f2">2 · Room running <span>— one member failing, one order in flight</span></h2>
+<div class="board" role="region" aria-label="Room running mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="3 waiting">3</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f2" aria-current="page"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms<em aria-label="1 waiting">1</em></a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f2"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 42%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="44.9 106.8"/></svg>42</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 82%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="am" cx="20" cy="20" r="17" stroke-dasharray="87.6 106.8"/></svg>82</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:280px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">Rooms <span class="muted sm" style="font-weight:400">· 3</span><span class="grow"></span><button class="btn xs" type="button">New room</button></div>
+<div class="search">Search rooms…<span class="grow"></span><kbd>Ctrl K</kbd></div>
+<div class="grp">Failing · 1</div>
+<div class="item tall sel"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><div class="t"><div><b>UPEN</b> <span class="badge room">Room</span></div><div class="muted">6 members · <span class="c-dan">▲ 1 failing</span> · 2 working</div><div class="muted">Plan 4/6 sent · merge #36 done</div></div></div>
+<div class="grp">Paused · 1</div>
+<div class="item tall"><svg class="st c-att" role="img" aria-label="Paused"><use href="#s-pause"/></svg><div class="t wrap"><div><b>Gentle tools</b> <span class="badge">Paused</span></div><div class="muted">Members: gentle-ai · flow-skills · repo-panel</div><div class="muted">Paused by you · 08:40</div></div><button class="btn xs" type="button">Resume</button></div>
+<div class="grp">Quiet · 1</div>
+<div class="item"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><div class="t"><div><b>Docs site</b></div><div class="muted">2 members · all idle · no plan today</div></div></div>
+</div>
+<div class="col grow">
+<div class="shead">
+<div class="r"><svg class="st c-room" role="img" aria-label="Room"><use href="#s-sq"/></svg><b>UPEN</b><button class="picker" type="button">upen-ceo ▾</button><span class="muted sm">operating session · working · updated 2 s ago</span><span class="grow"></span><button class="btn xs" type="button">Setup</button><button class="btn ghost xs" type="button" aria-label="More room actions">…</button></div>
+<div class="capbar"><span>Cap <b>20 orders/member/hour</b></span><span class="meter" aria-hidden="true"><i style="width:20%"></i></span><span>busiest: upen-erp 4/20</span><span class="grow"></span><button class="btn xs" type="button"><svg class="st" aria-hidden="true"><use href="#s-pause"/></svg>Pause room orders</button></div>
+<div class="muted sm">Pause stops all 6 members: upen-core · upen-erp · upen-chat · upen-brand · upen-pages · upen-web</div>
+</div>
+<section aria-labelledby="mem2">
+<div class="sech"><h3 id="mem2">Members</h3><span class="muted sm">6 · heartbeat every 30 min</span></div>
+<div class="prow" data-member="upen-core"><div class="mem"><svg class="st c-done" role="img" aria-label="Merged"><use href="#s-dot"/></svg><span>upen-core<small>Merged</small></span></div><div class="what"><div class="r1">E07a · PR #36 <span class="badge merged">Merged</span></div><div class="r2">/flow-base sent · 2 min</div></div><ol class="dl tight" aria-label="upen-core delivery"><li class="done">CI</li><li class="done">Merge</li><li class="cur">Base</li></ol></div>
+<div class="prow" data-member="upen-erp"><div class="mem"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><span>upen-erp<small>Working</small></span></div><div class="what"><div class="r1"><span class="mono">/flow-ship · B6b2</span></div><div class="r2">Order in flight · approved by you 10:14</div></div><ol class="dl tight" aria-label="upen-erp delivery"><li class="done">Review</li><li class="fly">Ship<small>Received · 12 s</small></li><li>CI</li></ol></div>
+<div class="prow" data-member="upen-chat"><div class="mem"><svg class="st c-att" role="img" aria-label="Needs you"><use href="#s-dia"/></svg><span>upen-chat<small>Needs you</small></span></div><div class="what"><div class="r1">T004 asks you</div><div class="r2">“Which locale for dates?” · 4 min</div></div><ol class="dl tight" aria-label="upen-chat delivery"><li class="done">Task</li><li class="cur">Code</li><li>Review</li></ol></div>
+<div class="prow" data-member="upen-brand"><div class="mem"><svg class="st c-acc spin" role="img" aria-label="Working"><use href="#s-work"/></svg><span>upen-brand<small>Working</small></span></div><div class="what"><div class="r1">M2c · Brand tokens</div><div class="r2">Agent coding · 6 min</div></div><ol class="dl tight" aria-label="upen-brand delivery"><li class="done">Task</li><li class="cur">Code</li><li>Review</li></ol></div>
+<div class="prow sel" data-member="upen-pages"><div class="mem"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg><span>upen-pages<small>Failing</small></span></div><div class="what"><div class="r1">P1b · PR #23 <span class="badge open">Open</span></div><div class="r2"><b class="c-dan">CI failed:</b> test (ubuntu) · 1 of 3 checks red</div></div><ol class="dl tight" aria-label="upen-pages delivery"><li class="done">Ship</li><li class="bad">CI<small>test (ubuntu)</small></li><li>Merge</li></ol></div>
+<div class="prow" data-member="upen-web"><div class="mem"><svg class="st c-idle" role="img" aria-label="Idle"><use href="#s-idle"/></svg><span>upen-web<small>Idle</small></span></div><div class="what"><div class="r1">W5 queued · W4 blocked</div><div class="r2">W4 waits for legal review · skipped today</div></div><ol class="dl tight" aria-label="upen-web delivery"><li>Task</li><li>Code</li><li>Review</li></ol></div>
+</section>
+<div class="chat end" role="log" aria-label="Room chat with upen-ceo" style="padding:8px 24px 12px">
+<div class="msg"><b>upen-ceo</b> · upen-pages broke one test in P1b. I can order a fix; it counts against its cap (2/20 this hour).</div>
+</div>
+<div class="dock">
+<div class="qcard"><div class="lbl" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><svg class="st c-att" aria-hidden="true"><use href="#s-dia"/></svg>Proposed order · upen-ceo</div><div style="margin-bottom:10px">Send <span class="mono">Fix CI · P1b</span> to upen-pages?</div><div style="display:flex;gap:8px"><button class="btn pri xs" type="button">Approve fix order</button><button class="btn ghost xs" type="button">Skip</button></div></div>
+<div class="tray"><svg class="st c-acc spin" aria-hidden="true"><use href="#s-work"/></svg>Plan <b>4/6</b> sent · Working <b>2</b> · In flight <b>1</b> · Failing <b>1</b></div>
+<div class="composer" style="border-top-left-radius:0;border-top-right-radius:0">
+<div class="ta">Message upen-ceo…</div>
+<div class="bar"><button class="circ" type="button" aria-label="Attach">+</button><span class="seg"><button type="button" aria-pressed="false">Steer</button><button type="button" aria-pressed="true">Queue</button></span><button class="picker" type="button" style="border-radius:14px">opus-5.5 ▾</button><span class="grow"></span><span class="muted sm">upen-ceo working</span><button class="circ send" type="button" aria-label="Stop"><i></i></button></div>
+</div>
+</div>
+</div>
+<aside class="insp col" aria-label="Inspector · upen-pages">
+<div class="colhead" style="height:44px"><svg class="st c-dan" role="img" aria-label="Failing"><use href="#s-tri"/></svg>upen-pages <span class="muted sm" style="font-weight:400">· Failing · heartbeat 1 min</span></div>
+<div class="tabs" role="tablist" aria-label="Member tabs"><button role="tab" type="button" id="t2-mem" aria-selected="false" aria-controls="p2-mem" tabindex="-1">Member</button><button role="tab" type="button" id="t2-ord" aria-selected="false" aria-controls="p2-ord" tabindex="-1">Orders</button><button role="tab" type="button" id="t2-pr" aria-selected="true" aria-controls="p2-pr">PR &amp; CI</button><button role="tab" type="button" id="t2-log" aria-selected="false" aria-controls="p2-log" tabindex="-1">Log</button></div>
+<div role="tabpanel" id="p2-mem" aria-labelledby="t2-mem" class="panel muted" hidden>Session pi-9 · idle after CI. Demo data.</div>
+<div role="tabpanel" id="p2-ord" aria-labelledby="t2-ord" class="panel muted" hidden>4 orders today. Demo data.</div>
+<div role="tabpanel" id="p2-pr" aria-labelledby="t2-pr" class="panel">
+<div class="lbl" style="margin-bottom:10px">PR #23 · P1b Landing sections</div>
+<ol class="dl tight" aria-label="upen-pages delivery"><li class="done">Review</li><li class="done">Ship</li><li class="bad">CI<small>1 red</small></li><li>Merge</li><li>Base</li></ol>
+<div class="lbl" style="margin:16px 0 4px">Checks</div>
+<div class="kv"><span style="display:flex;align-items:center;gap:6px"><svg class="st c-ok" aria-hidden="true"><use href="#s-dot"/></svg>lint</span><span class="c-ok">Passed</span></div>
+<div class="kv"><span style="display:flex;align-items:center;gap:6px"><svg class="st c-ok" aria-hidden="true"><use href="#s-dot"/></svg>test (windows)</span><span class="c-ok">Passed</span></div>
+<div class="kv"><span style="display:flex;align-items:center;gap:6px"><svg class="st c-dan" aria-hidden="true"><use href="#s-tri"/></svg>test (ubuntu)</span><span class="c-dan">Failed</span></div>
+<div class="card mono sm" style="margin-top:8px;padding:10px 12px">landing.test.js:41 expected 3 sections, got 2</div>
+<div class="lbl" style="margin:16px 0 4px">Orders today · 2 / 20 this hour</div>
+<div class="kv"><span>09:44 /flow-next P1a</span><span class="c-ok">Done</span></div>
+<div class="kv"><span>10:02 /flow-ship P1b</span><span class="c-ok">Done</span></div>
+<div class="kv"><span>Fix CI P1b</span><span class="c-att">◆ Waits you</span></div>
+<div class="kv"><span>/flow-next P2a</span><span class="c-dan">▲ Blocked</span></div>
+<div class="muted sm" style="margin-top:6px">P2a is blocked until PR #23 merges: same files in pages/landing.</div>
+</div>
+<div role="tabpanel" id="p2-log" aria-labelledby="t2-log" class="panel muted" hidden>10:05 CI red on #23. Demo data.</div>
+</aside>
+<p class="why" lang="es" style="left:420px;top:240px"><b>Miembros · GitHub Actions.</b> Cada miembro con su forma de estado y su línea de entrega: erp en vuelo con el sub-estado «Received · 12 s», pages con el triángulo rojo y el check que falló.</p>
+<p class="why" lang="es" style="left:560px;bottom:120px"><b>Chat de la sala · Claude.</b> El mismo compositor. La orden que propone upen-ceo llega como tarjeta pegada arriba: el único verde de la vista.</p>
+<p class="why" lang="es" style="right:24px;bottom:40px"><b>Inspector.</b> PR &amp; CI del miembro elegido, sus órdenes del día contra el tope y la orden bloqueada con el motivo escrito.</p>
+</div>
+</section>
+<section class="frame" aria-labelledby="f3">
+<h2 id="f3">3 · No rooms yet <span>— empty state with one clear action</span></h2>
+<div class="board" role="region" aria-label="No rooms mockup">
+<nav class="rail" aria-label="Destinations">
+<div class="logo" aria-hidden="true">RP</div>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-inbox"/></svg>For you<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-repo"/></svg>Repos<em aria-label="2 waiting">2</em></a>
+<a class="dest" href="#f3" aria-current="page"><svg aria-hidden="true"><use href="#i-room"/></svg>Rooms</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-act"/></svg>Activity</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-health"/></svg>Health</a>
+<a class="dest" href="#f3"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</a>
+<span class="grow"></span>
+<div class="use" title="Plan usage, last 5 hours: 12%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="12.8 106.8"/></svg>12</div>5 h</div>
+<div class="use" title="Plan usage, last 7 days: 40%"><div><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="tr" cx="20" cy="20" r="17"/><circle class="bl" cx="20" cy="20" r="17" stroke-dasharray="42.7 106.8"/></svg>40</div>7 d</div>
+<div class="srv" title="Server up"><i></i>up</div>
+</nav>
+<div class="col subtle" style="width:280px;flex:none;border-right:1px solid var(--border)">
+<div class="colhead">Rooms <span class="muted sm" style="font-weight:400">· 0</span></div>
+<p class="muted sm" style="margin:16px">Your rooms will be listed here.</p>
+</div>
+<div class="col grow" style="align-items:center;justify-content:center;padding:24px">
+<div style="max-width:480px;text-align:center">
+<svg class="st c-room" style="width:32px;height:32px" role="img" aria-label="Room"><use href="#s-sq"/></svg>
+<h3 style="margin:16px 0 8px;font-size:20px;font-weight:600;letter-spacing:-.01em">No rooms yet</h3>
+<p class="muted" style="margin:0 0 24px">A room groups several repos under one operating session. Each morning it proposes a plan with one order per member; you approve or skip each one.</p>
+<button class="btn pri" type="button">Create a room</button>
+<p class="muted sm" style="margin:12px 0 32px">You pick the members and the operating session. About 1 minute.</p>
+<div class="card" style="padding:16px;text-align:left">
+<div class="lbl" style="margin-bottom:8px">What a room always respects</div>
+<div class="kv"><span>Cap</span><span>20 orders/member/hour</span></div>
+<div class="kv"><span>Merges</span><span>explicit approval, never in Approve all</span></div>
+<div class="kv"><span>Pause</span><span>per room, stops all its members</span></div>
+<div class="kv" style="border-bottom:0"><span>Permissions</span><span>Autopilot never answers them</span></div>
+</div>
+</div>
+</div>
+<p class="why" lang="es" style="left:400px;top:340px"><b>Estado vacío · Linear.</b> Una sola acción verde, qué es una sala en una frase y las reglas que nunca se rompen, para que crearla no dé miedo.</p>
+</div>
+</section>
+</main>
+<script>
+(function(){
+  var root=document.documentElement;
+  var themeBtn=document.getElementById('themeBtn');
+  themeBtn.addEventListener('click',function(){
+    var light=root.getAttribute('data-theme')!=='light';
+    root.setAttribute('data-theme',light?'light':'dark');
+    themeBtn.setAttribute('aria-pressed',String(light));
+  });
+  var whyBtn=document.getElementById('whyBtn');
+  whyBtn.addEventListener('click',function(){
+    var on=document.body.classList.toggle('why-on');
+    whyBtn.setAttribute('aria-pressed',String(on));
+  });
+  document.querySelectorAll('[role=tablist]').forEach(function(list){
+    var tabs=list.querySelectorAll('[role=tab]');
+    tabs.forEach(function(tab){
+      tab.addEventListener('click',function(){
+        tabs.forEach(function(t){
+          t.setAttribute('aria-selected','false');
+          t.tabIndex=-1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden=true;
+        });
+        tab.setAttribute('aria-selected','true');
+        tab.tabIndex=0;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden=false;
+      });
+    });
+  });
+
+  // Frame 1: the plan. Approve all only sends rows marked data-ok, so merges never ride along.
+  var app=document.getElementById('app1');
+  var banner=document.getElementById('pauseBanner1');
+  var pauseBtn=document.getElementById('pauseBtn1');
+  var allBtn=document.getElementById('approveAll1');
+  var paused=false;
+  function finish(row,text){
+    row.dataset.sent='1';
+    row.classList.add('gone');
+    row.querySelectorAll('.acts button').forEach(function(b){b.hidden=true;});
+    row.querySelector('.ostate').textContent=text;
+  }
+  function pending(){
+    return Array.prototype.filter.call(app.querySelectorAll('.prow[data-ok]'),function(r){return !r.dataset.sent;});
+  }
+  function refresh(){
+    var n=pending().length;
+    document.getElementById('allN1').textContent=n;
+    allBtn.disabled=paused||n===0;
+    document.getElementById('allWhy1').textContent=paused?'Off: room orders are paused':(n===0?'Nothing left that can go now':'Approves the '+n+' that can go now');
+    app.querySelectorAll('[data-approve]').forEach(function(b){b.disabled=paused;});
+  }
+  function send(row){
+    if(row.dataset.sent)return;
+    var member=row.dataset.member;
+    var steps=['Sending…','Received by '+member,'Done · approved by you'];
+    finish(row,steps[0]);
+    var state=row.querySelector('.ostate');
+    setTimeout(function(){state.textContent=steps[1];},900);
+    setTimeout(function(){state.textContent=steps[2];},1800);
+    refresh();
+  }
+  app.querySelectorAll('[data-approve]').forEach(function(b){
+    b.addEventListener('click',function(){send(b.closest('.prow'));});
+  });
+  app.querySelectorAll('[data-skip]').forEach(function(b){
+    b.addEventListener('click',function(){finish(b.closest('.prow'),'Skipped by you · nothing sent');refresh();});
+  });
+  allBtn.addEventListener('click',function(){pending().forEach(send);});
+  function setPaused(on){
+    paused=on;
+    banner.hidden=!on;
+    pauseBtn.setAttribute('aria-pressed',String(on));
+    pauseBtn.querySelector('span').textContent=on?'Resume room orders':'Pause room orders';
+    refresh();
+  }
+  pauseBtn.addEventListener('click',function(){setPaused(!paused);});
+  banner.querySelector('[data-resume]').addEventListener('click',function(){setPaused(false);});
+  refresh();
+})();
+</script>
+</body>
+</html>

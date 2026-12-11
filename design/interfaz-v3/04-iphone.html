@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>repo-panel · iPhone · Linear + Geist + GitHub</title>
+<style>
+:root{--bg:#0a0a0a;--bg-subtle:#111111;--surface:#161616;--hover:#1f1f1f;--border:#262626;--border-strong:#3a3a3a;--fg:#ededed;--fg-muted:#a1a1a1;--success:#3fb950;--btn-primary:#238636;--btn-primary-hover:#1f7a31;--accent:#4493f8;--attention:#d29922;--danger:#f85149;--done:#ab7df8;--room:#39c5cf;--idle:#8b949e;--sans:system-ui,"Segoe UI",-apple-system,sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,monospace;color-scheme:dark}
+:root[data-theme="light"]{--bg:#ffffff;--bg-subtle:#fafafa;--surface:#ffffff;--hover:#f5f5f5;--border:#ebebeb;--border-strong:#d4d4d4;--fg:#171717;--fg-muted:#666666;--success:#1a7f37;--btn-primary:#1a7f37;--btn-primary-hover:#1f883d;--accent:#0969da;--attention:#9a6700;--danger:#d1242f;--done:#8250df;--room:#1b7c83;--idle:#6e7781;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-subtle);color:var(--fg);font:14px/1.45 var(--sans)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.canvas{width:1440px;margin:0 auto;padding:24px 32px 96px}
+.pagehead{display:flex;align-items:center;gap:16px;padding-bottom:0}
+.pagehead h1{font-size:20px;font-weight:600;letter-spacing:-0.01em;margin:0}
+.pagehead p{margin:0;color:var(--fg-muted);font-size:13px;flex:1}
+.demo{font-size:12px;font-weight:500;border:1px solid var(--border-strong);border-radius:999px;padding:2px 8px;color:var(--fg-muted)}
+.row{display:grid;grid-template-columns:393px 393px 1fr;gap:32px;align-items:start;margin-top:40px}
+.row>h2{grid-column:1/-1;font-size:16px;font-weight:600;letter-spacing:-0.01em;margin:0 0 -8px;padding-top:16px;border-top:1px solid var(--border)}
+figure{margin:0}
+figcaption{font-size:13px;font-weight:500;margin-bottom:12px;color:var(--fg-muted)}
+/* phone */
+.phone{width:393px;height:852px;border:1px solid var(--border-strong);border-radius:48px;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 6px var(--surface),0 0 0 7px var(--border)}
+.sb{height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 32px;font-size:14px;font-weight:600}
+.sb i{width:120px;height:32px;border-radius:16px;background:#000}
+.hi{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--fg)}
+.title{padding:4px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.title h3{font-size:24px;margin:0;font-weight:600;letter-spacing:-0.01em}
+.meta,.lbl{font-size:12px;color:var(--fg-muted)}
+.ok{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success);margin-right:6px}
+.body{flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.sec{font-size:12px;font-weight:600;color:var(--fg-muted);margin:8px 0 0}
+.card{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:12px}
+.card.perm{border-color:var(--border-strong)}
+.card p{margin:4px 0;font-size:14px}
+.q{font-weight:600;font-size:14px}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.r{display:flex;align-items:center;gap:12px;min-height:44px}
+.r.s{min-height:20px;gap:8px}
+.grow{flex:1;min-width:0}
+.r b{font-size:14px;font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .lbl{display:block}
+.list{display:flex;flex-direction:column;margin:0 -8px}
+.list .sec{margin:8px 8px 0}
+.li{min-height:48px;padding:0 8px;border-radius:6px}
+.li:hover,.li.sel{background:var(--hover)}
+.mono,code{font-family:var(--mono);font-size:12px}
+code{border:1px solid var(--border);background:var(--bg-subtle);border-radius:4px;padding:0 4px}
+/* buttons */
+.btn{min-height:44px;min-width:44px;padding:0 14px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--fg);font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background-color 120ms ease-out}
+.btn:hover{background:var(--hover)}
+.btn[aria-pressed="true"]{background:var(--hover);border-color:var(--fg-muted)}
+.btn.p{background:var(--btn-primary);border-color:transparent;color:#fff}
+.btn.p:hover{background:var(--btn-primary-hover)}
+.btn.d{color:var(--danger)}
+.btn.g{border-color:transparent;background:transparent}
+.btn.g:hover{background:var(--hover)}
+.btn:disabled{background:var(--bg-subtle);color:var(--fg-muted);border-color:var(--border);cursor:not-allowed}
+.rnd{width:44px;height:44px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;color:var(--fg)}
+.rnd.g{border-color:transparent;background:transparent}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* chips: 32 px visual, 44 px hit area */
+.chip{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:999px;font-size:13px;background:transparent;color:var(--fg-muted);cursor:pointer;white-space:nowrap}
+.chip::after{content:"";position:absolute;inset:-6px 0}
+.chip[aria-pressed="true"],.chip.on{background:var(--hover);border-color:var(--border-strong);color:var(--fg);font-weight:500}
+.field{min-height:44px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--fg-muted);font-size:14px}
+/* state shapes */
+.sh{display:inline-block;width:14px;height:14px;flex:none;vertical-align:-2px}
+.sh.dia{width:10px;height:10px;margin:2px;background:var(--attention);transform:rotate(45deg);border-radius:1px}
+.sh.tri{background:var(--danger);clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.sh.cir{border-radius:50%;background:var(--success)}
+.sh.ring{border-radius:50%;border:2px solid var(--border-strong);border-top-color:var(--accent);border-right-color:var(--accent);animation:spin 1s linear infinite}
+.sh.idle{border-radius:50%;border:1.5px solid var(--idle)}
+.sh.sq{border-radius:3px;background:var(--room)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:18px;padding:0 8px;border-radius:999px;border:1px solid currentColor;color:var(--fg-muted);white-space:nowrap;flex:none}
+.badge.open{color:var(--success)}
+.badge.merged{color:var(--done)}
+.badge.room{color:var(--room)}
+/* tab bar */
+.tabbar{height:83px;flex:none;border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px 30px;background:var(--bg-subtle)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:500;color:var(--fg-muted);min-height:44px;position:relative;background:none;border:0;cursor:pointer}
+.tab .i{width:24px;height:24px}
+.tab[aria-current="page"]{color:var(--accent);font-weight:600}
+.bub{position:absolute;top:0;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--attention);color:var(--bg);font-size:12px;font-weight:600;line-height:18px;text-align:center;padding:0 5px}
+/* session */
+.shead{flex:none;border-bottom:1px solid var(--border);padding:0 12px 10px;display:flex;flex-direction:column;gap:2px}
+.dl{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.dl li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.dl li::before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px dashed var(--idle);background:var(--bg);box-sizing:border-box;position:relative;z-index:1;font-size:12px;line-height:16px;text-align:center;font-weight:700}
+.dl li:not(:last-child)::after{content:"";position:absolute;top:7px;left:calc(50% + 11px);width:calc(100% - 22px);border-top:2px solid var(--border-strong)}
+.dl .done{color:var(--fg)}
+.dl .done::before{content:"\2713";border:0;background:var(--success);color:var(--bg)}
+.dl .done::after{border-top-color:var(--success)!important}
+.dl .cur{color:var(--success);font-weight:600}
+.dl .cur::before{border:2.5px solid var(--success);box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 25%,transparent)}
+.dl .fly{color:var(--attention)}
+.dl .fly::before{border:2px dashed var(--attention)}
+.dl .fail{color:var(--danger)}
+.dl .fail::before{border:0;border-radius:0;background:var(--danger);clip-path:polygon(50% 4%,100% 94%,0 94%)}
+.chat{flex:1;overflow:hidden;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.msg{font-size:14px;max-width:85%}
+.msg.me{align-self:flex-end;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:8px 12px}
+.tool{font-size:12px;color:var(--fg-muted);background:var(--bg-subtle);border:1px solid var(--border);border-radius:6px;padding:6px 10px}
+.stack{flex:none;padding:0 10px 30px}
+.comp{border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);overflow:hidden}
+.qcard{padding:10px 12px 12px;border-bottom:1px solid var(--border);background:var(--bg-subtle)}
+.tray{width:100%;min-height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;font-weight:500;border:0;border-bottom:1px solid var(--border);background:var(--bg-subtle);cursor:pointer;text-align:left}
+.ta{padding:12px 16px 4px;min-height:48px;color:var(--fg-muted);font-size:14px}
+.ctl{display:flex;align-items:center;gap:6px;padding:0 6px 6px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;padding:2px}
+.seg button{min-height:38px;padding:0 10px;border:0;border-radius:999px;background:none;font-size:13px;color:var(--fg-muted);cursor:pointer}
+.seg [aria-pressed="true"]{background:var(--hover);color:var(--fg);font-weight:500}
+.send{width:44px;height:44px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer;flex:none}
+.send::before{content:"";width:32px;height:32px;border-radius:50%;background:var(--fg);grid-area:1/1}
+/* sheet */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.sheet{position:absolute;top:104px;left:0;right:0;bottom:0;background:var(--bg-subtle);border-radius:12px 12px 0 0;border-top:1px solid var(--border-strong);display:flex;flex-direction:column}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--border-strong);margin:8px auto 0}
+.tabs{display:flex;gap:6px;padding:0 0 10px 16px;overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--border)}
+.log{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;line-height:1.6}
+.foot{flex:none;border-top:1px solid var(--border);padding:10px 16px 34px;background:var(--bg-subtle)}
+.send i{grid-area:1/1;width:11px;height:11px;border-radius:2px;background:var(--bg)}
+/* review */
+.add{color:var(--success)}
+.del{color:var(--danger)}
+.ck{width:20px;height:20px;border-radius:4px;border:1.5px solid var(--border-strong);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.ck .i{width:14px;height:14px;stroke-width:2.5}
+.shot{height:150px;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:8px;display:flex;flex-direction:column;justify-content:space-between}
+.mini{display:flex;flex-direction:column;gap:6px}
+.mini i{display:block;height:6px;border-radius:3px;background:var(--border-strong)}
+.why .dl{grid-template-columns:repeat(5,1fr);max-width:440px}
+.why .dl li span{font-size:12px;white-space:nowrap}
+.diff{line-height:2.2;padding:8px 0;font-size:12px}
+.diff>div{padding:0 12px;white-space:pre}
+.ln{display:inline-block;width:28px;color:var(--fg-muted)}
+.hunk{color:var(--fg-muted);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.rm{background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.ad{background:color-mix(in srgb,var(--success) 14%,transparent)}
+.pick{outline:2px solid var(--accent);outline-offset:-2px}
+/* rooms + more */
+.menu{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:0 4px 0 12px}
+.menu .r{border-bottom:1px solid var(--border)}
+.menu .r:last-child{border-bottom:0}
+.chev{width:16px;height:16px;color:var(--fg-muted)}
+.nav .ico{width:36px;height:36px;border-radius:8px;background:var(--hover);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.use{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--fg-muted)}
+.use svg{width:48px;height:48px;transform:rotate(-90deg)}
+.use circle{fill:none;stroke-width:4}
+.use .track{stroke:var(--border-strong)}
+.use .val{stroke:var(--accent);stroke-linecap:round}
+.use.hi80 .val{stroke:var(--attention)}
+.use.hi95 .val{stroke:var(--danger)}
+.use .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--fg)}
+.use .dial{position:relative;width:48px;height:48px}
+/* notes */
+.why{font-size:13px;line-height:1.55;padding-top:32px;max-width:520px}
+.why h3{font-size:14px;font-weight:600;margin:0 0 8px}
+.why ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--fg-muted)}
+.why b{color:var(--fg);font-weight:600}
+.fixed{position:fixed;right:24px;top:84px;z-index:10;display:flex;gap:8px}
+.fixed .btn{box-shadow:0 4px 16px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+code,pre,.mono,kbd{font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></symbol>
+<symbol id="i-repo" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+<symbol id="i-room" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-act" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+<symbol id="i-health" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+<symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 7c0 4 4 5 10 5"/></symbol>
+</svg>
+<header class="canvas pagehead">
+<span class="demo">Demo data</span>
+<h1>repo-panel · iPhone</h1>
+<p>Linear calm density · Geist grays and type · GitHub Primer states and buttons. iPhone 393 × 852, safe area 54 px top, 44 px touch targets.</p>
+<button class="btn" id="theme-toggle" type="button" aria-pressed="false">Light theme</button>
+</header>
+<main class="canvas" style="padding-top:0">
+
+<section class="row" aria-labelledby="r1">
+<h2 id="r1">Row 1 · For you and Repos</h2>
+
+<figure>
+<figcaption>Frame 1 · For you (home)</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>For you</h3><span class="meta"><span class="ok"></span>Up to date · 10 s ago</span></header>
+<div class="body">
+<p class="sec">Decide now · 3</p>
+<div class="card">
+<div class="r s"><span class="sh dia" aria-hidden="true"></span><span class="lbl">repo-panel · Question · 4 min</span></div>
+<p class="q">Export the report as PDF or HTML?</p>
+<div class="btns"><button class="btn p" type="button">PDF (Recommended)</button><button class="btn" type="button">HTML</button><button class="btn" type="button" aria-label="More options">…</button></div>
+</div>
+<div class="card perm">
+<div class="r s"><svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-lock"/></svg><span class="lbl">flow-skills · Permission · never batched</span></div>
+<p class="q">Allow <code>git push --force</code> on rp-312?</p>
+<span class="lbl">Autopilot never answers permissions</span>
+<div class="btns"><button class="btn" type="button">Allow once</button><button class="btn d" type="button">Deny</button></div>
+</div>
+<div class="card r"><span class="sh tri" aria-hidden="true"></span><span class="grow"><b>odd-cli · CI failed</b><span class="lbl">windows-latest · test/merge</span></span><button class="btn p" type="button">Fix CI</button></div>
+<p class="sec">Ready to ship / merge · 2</p>
+<div class="card r"><span class="sh cir" aria-hidden="true"></span><span class="grow"><b>gentle-docs · PR #42</b><span class="lbl">Checks passed · squash</span></span><button class="btn p" type="button">Merge</button></div>
+<p class="sec">Autopilot reports · 1</p>
+<div class="card r"><span class="badge">Auto</span><span class="grow"><b>Merged RP301</b><span class="lbl">repo-panel · 12 min ago</span></span><button class="btn" type="button">Confirm</button></div>
+</div>
+<nav class="tabbar" aria-label="Tab bar · For you">
+<button class="tab" type="button" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg>For you<span class="bub">3</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-repo"/></svg>Repos<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-room"/></svg>Rooms<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 2 · Repos list</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>Repos</h3><span class="meta"><span class="ok"></span>14 repos · up to date</span></header>
+<div class="body" style="gap:0">
+<div class="field"><svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-search"/></svg>Search repos, branches…</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px"><button class="chip" type="button" aria-pressed="true">All</button><button class="chip" type="button" aria-pressed="false"><span class="sh dia" style="width:8px;height:8px" aria-hidden="true"></span>Needs you 1</button><button class="chip" type="button" aria-pressed="false"><span class="sh tri" style="width:12px;height:12px" aria-hidden="true"></span>Failing 1</button><button class="chip" type="button" aria-pressed="false">Auto</button></div>
+<div class="list">
+<p class="sec">Needs you</p>
+<div class="r li sel"><span class="sh dia" aria-hidden="true"></span><span class="grow"><b>repo-panel</b><span class="lbl">rp-312-export · Answer question</span></span><span class="badge">Auto</span></div>
+<p class="sec">Failing</p>
+<div class="r li"><span class="sh tri" aria-hidden="true"></span><span class="grow"><b>odd-cli</b><span class="lbl">fix-merge · CI red on windows</span></span></div>
+<p class="sec">Ready</p>
+<div class="r li"><span class="sh cir" aria-hidden="true"></span><span class="grow"><b>gentle-docs</b><span class="lbl">PR #42 · Merge</span></span><span class="badge">Auto · paused</span></div>
+<p class="sec">Working</p>
+<div class="r li"><span class="sh ring" aria-hidden="true"></span><span class="grow"><b>gentle-shell</b><span class="lbl">gs-88 · agent running 6 min</span></span></div>
+<div class="r li"><span class="sh ring" aria-hidden="true"></span><span class="grow"><b>pi-tools</b><span class="lbl">main · External session</span></span><span class="badge">External</span></div>
+<p class="sec">Room</p>
+<div class="r li"><span class="sh sq" aria-hidden="true"></span><span class="grow"><b>flow-skills</b><span class="lbl">Room · plan 2/4 today</span></span><span class="badge room">Room</span></div>
+<p class="sec">Idle</p>
+<div class="r li"><span class="sh idle" aria-hidden="true"></span><span class="grow"><b>dotfiles</b><span class="lbl">main · Can start RP12</span></span></div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar · Repos">
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg>For you<span class="bub">3</span></button>
+<button class="tab" type="button" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-repo"/></svg>Repos<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-room"/></svg>Rooms<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="why" id="why1" aria-label="Por qué · fila 1" hidden>
+<h3>Por qué · fila 1</h3>
+<ul>
+<li><b>For you</b> sigue a <b>Linear Inbox</b>: tarjetas calmas sobre gris, una sola acción verde por tarjeta. Los botones y el triángulo rojo de CI son de <b>GitHub</b>.</li>
+<li>El permiso va con borde más fuerte y candado, sin botón verde: Deny en texto rojo, como el aviso de permiso de <b>GitHub Mobile</b>.</li>
+<li><b>Repos</b> es la lista de <b>Linear mobile</b>: filas de dos líneas agrupadas por estado, buscador y chips arriba. Grises y letra de <b>Geist</b>.</li>
+<li>La barra de abajo es la de <b>GitHub Mobile</b>: destino activo en azul y contadores en burbuja ámbar.</li>
+</ul>
+</aside>
+</section>
+
+<section class="row" aria-labelledby="r2">
+<h2 id="r2">Row 2 · Session and Inspector</h2>
+
+<figure>
+<figcaption>Frame 3 · Session (chat + composer)</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead">
+<div class="r" style="gap:4px"><button class="btn g" type="button" style="padding:0 8px 0 2px"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Repos</button><span class="grow"><b>repo-panel</b><span class="lbl"><span class="sh ring" style="width:12px;height:12px" aria-hidden="true"></span> <span style="color:var(--accent)">Working</span> · rp-312</span></span><button class="btn p" type="button">/flow-ship</button></div>
+<div class="r" style="gap:6px"><button class="chip" type="button">pi · main ▾</button><span class="badge">Auto</span><span class="lbl grow" style="padding-left:4px">ctx 42% · $1.20</span><button class="btn" type="button" style="padding:0 12px">Inspector</button></div>
+<ol class="dl" aria-label="Delivery line">
+<li class="done">Task</li><li class="done">Code</li><li class="cur" aria-current="step">Review</li><li>Ship</li><li>CI</li><li>Merge</li><li>Base</li>
+</ol>
+</header>
+<div class="chat">
+<div class="msg me">Add PDF export to the weekly report.</div>
+<div class="tool"><span aria-hidden="true">▸</span> Ran <span class="mono">node --test test/report.test.js</span> · <span style="color:var(--success)">12 passed</span></div>
+<div class="msg">Export works. One choice is yours before I ship.</div>
+<div class="tool"><span aria-hidden="true">▸</span> Edited <span class="mono">server/report.js</span> · <span style="color:var(--success)">+48</span> <span style="color:var(--danger)">−12</span></div>
+</div>
+<div class="stack">
+<div class="comp">
+<div class="qcard">
+<div class="r s"><span class="sh dia" aria-hidden="true"></span><span class="lbl">Agent question</span></div>
+<p class="q" style="margin:4px 0 0">Export the report as PDF or HTML?</p>
+<div class="btns"><button class="btn p" type="button">PDF (Recommended)</button><button class="btn" type="button">HTML</button><button class="btn" type="button">Other…</button></div>
+</div>
+<button class="tray" type="button" aria-expanded="false"><span aria-hidden="true" style="color:var(--fg-muted)">▴</span><span class="sh ring" style="width:12px;height:12px" aria-hidden="true"></span>Tasks 3/7 · Agents 2 · Jobs 1</button>
+<div class="ta">Message repo-panel… (goes as Steer while the agent works)</div>
+<div class="ctl"><button class="rnd g" type="button" aria-label="Attach"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button><span class="seg" role="group" aria-label="Send mode"><button type="button" aria-pressed="true">Steer</button><button type="button" aria-pressed="false">Queue</button></span><button class="chip" type="button">Opus 5.5 ▾</button><span style="flex:1"></span><button class="send" type="button" aria-label="Stop"><i></i></button></div>
+</div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 4 · Inspector as bottom sheet</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<div style="padding:4px 16px;color:var(--fg-muted);font-size:13px">repo-panel · session (dimmed behind)</div>
+<div class="dim" aria-hidden="true"></div>
+<section class="sheet" aria-labelledby="insp-title">
+<div class="grab" aria-hidden="true"></div>
+<div class="r" style="padding:0 6px 0 16px"><b class="grow" id="insp-title" style="font-size:16px;font-weight:600;letter-spacing:-0.01em">Inspector · repo-panel</b><button class="rnd g" type="button" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<div class="tabs" role="tablist" aria-label="Inspector tabs"><button class="chip" type="button" role="tab" aria-selected="false">Task</button><button class="chip" type="button" role="tab" aria-selected="false">Review</button><button class="chip on" type="button" role="tab" aria-selected="true">PR &amp; CI</button><button class="chip" type="button" role="tab" aria-selected="false">Files</button><button class="chip" type="button" role="tab" aria-selected="false">Git</button><button class="chip" type="button" role="tab" aria-selected="false">… Notes</button></div>
+<div class="body" style="padding-top:12px">
+<div class="r s"><span class="badge open">Open</span><b class="grow">PR #57 · rp-312 PDF export</b></div>
+<span class="lbl">main ← rp-312-export · <span style="color:var(--success)">+312</span> <span style="color:var(--danger)">−40</span> · 14 files</span>
+<p class="sec">Checks · <span style="color:var(--danger)">1 failing</span></p>
+<div class="list" style="margin:0 -8px">
+<div class="r li" style="min-height:44px"><span class="sh cir" aria-hidden="true"></span><span class="grow">ci / ubuntu-latest</span><span class="lbl">1m 52s</span></div>
+<div class="r li sel" style="min-height:44px"><span class="sh tri" aria-hidden="true"></span><span class="grow">ci / windows-latest</span><span class="lbl" style="color:var(--danger)">failed</span></div>
+</div>
+<div class="log mono"><span style="color:var(--danger)">not ok 3 - merge keeps CRLF out</span><br>expected "\n" got "\r\n"<br><span style="color:var(--fg-muted)">at test/merge.test.js:88</span></div>
+<div class="btns" style="margin-top:4px"><button class="btn p" type="button">Fix CI</button><button class="btn" type="button">Re-run</button><button class="btn g" type="button">View log</button></div>
+</div>
+<div class="foot">
+<div class="r"><button class="btn" type="button" disabled aria-describedby="merge-why" style="flex:1"><svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-merge"/></svg>Merge (squash)</button></div>
+<span class="lbl" id="merge-why">Blocked: 1 check failing. Merge opens a confirm sheet with the consequence.</span>
+</div>
+<span class="hi"></span>
+</section>
+</div>
+</figure>
+
+<aside class="why" id="why2" aria-label="Por qué · fila 2" hidden>
+<h3>Por qué · fila 2</h3>
+<ul>
+<li>La <b>sesión</b> es un chat como <b>Claude</b> o <b>ChatGPT</b>: caja redondeada al pie, adjuntar a la izquierda y el botón redondo que pasa a Stop mientras el agente trabaja.</li>
+<li>La pregunta del agente y la bandeja Tasks · Agents · Jobs van pegadas arriba de la caja, con el mismo borde y radio.</li>
+<li>La <b>línea de entrega</b> sigue a <b>GitHub Actions</b>: hecho con check verde y tramo verde, actual en verde con anillo; en vuelo sería amarillo punteado y fallido triángulo rojo.</li>
+<li>Los cinco estados de un paso, por si querés compararlos:<ol class="dl" style="margin-top:8px" aria-label="Step states"><li class="done">Done</li><li class="cur">Current</li><li class="fly">In flight<span>Received · 12 s</span></li><li class="fail">Failed<span>CI red</span></li><li>Pending</li></ol></li>
+<li>El <b>inspector</b> es el panel de un issue de <b>Linear</b> hecho hoja de iOS; checks y log como <b>GitHub Actions</b>. Merge apagado dice por qué debajo.</li>
+</ul>
+</aside>
+</section>
+
+<section class="row" aria-labelledby="r3">
+<h2 id="r3">Row 3 · Review: file list → single-file diff</h2>
+
+<figure>
+<figcaption>Frame 5a · Review · file list</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead"><div class="r" style="gap:4px"><button class="btn g" type="button" style="padding:0 8px 0 2px"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Inspector</button><span class="grow"><b>Review · PR #57</b><span class="lbl">5 of 14 viewed</span></span></div></header>
+<div class="body" style="padding-top:12px">
+<div style="display:flex;gap:6px"><button class="chip" type="button" aria-pressed="true">Committed 12</button><button class="chip" type="button" aria-pressed="false">Uncommitted 2</button></div>
+<div class="field" style="margin-top:4px"><svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-search"/></svg>Filter files…</div>
+<div class="list">
+<div class="r li"><span class="ck on" aria-label="Viewed"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="grow mono" style="font-size:13px">server/report.js</span><span class="lbl"><span class="add">+48</span> <span class="del">−12</span></span></div>
+<div class="r li"><span class="ck on" aria-label="Viewed"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></span><span class="grow mono" style="font-size:13px">server/export-pdf.js</span><span class="lbl"><span class="add">+120</span></span></div>
+<div class="r li sel"><span class="ck" aria-label="Not viewed"></span><span class="grow mono" style="font-size:13px">server/merge.js</span><span class="lbl"><span class="add">+9</span> <span class="del">−3</span></span></div>
+<div class="r li"><span class="ck" aria-label="Not viewed"></span><span class="grow mono" style="font-size:13px">public/report.html</span><span class="lbl"><span class="add">+31</span> <span class="del">−4</span></span></div>
+<div class="r li"><span class="ck" aria-label="Not viewed"></span><span class="grow mono" style="font-size:13px">test/report.test.js</span><span class="lbl"><span class="add">+64</span></span></div>
+<span class="lbl" style="padding:8px">+ 9 more files</span>
+</div>
+<p class="sec">Screenshots · 2 to approve</p>
+<div style="display:flex;gap:8px">
+<div class="shot" style="width:150px"><span class="mini"><i style="width:60%"></i><i></i><i style="width:80%"></i></span><span class="lbl">Report · desktop</span></div>
+<div class="shot" style="width:104px"><span class="mini"><i style="width:70%"></i><i></i><i style="width:50%"></i></span><span class="lbl">Report · iPhone</span></div>
+</div>
+</div>
+<div class="foot">
+<div class="r" style="gap:8px"><button class="btn" type="button" style="flex:1">Request changes</button><button class="btn p" type="button" style="flex:1">Approve &amp; /flow-ship</button></div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 5b · Review · single-file diff</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="shead"><div class="r" style="gap:4px"><button class="btn g" type="button" style="padding:0 8px 0 2px"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Files</button><span class="grow"><b class="mono" style="font-size:13px">server/merge.js</b><span class="lbl">File 3 of 14 · <span class="add">+9</span> <span class="del">−3</span></span></span><button class="rnd" type="button" aria-label="Previous file"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><button class="rnd" type="button" aria-label="Next file"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div></header>
+<div style="flex:1;overflow:hidden">
+<div class="diff mono">
+<div class="hunk">@@ -80,7 +80,13 @@</div>
+<div><span class="ln">80</span> const body = read(file);</div>
+<div class="rm"><span class="ln">81</span>− return body;</div>
+<div class="ad"><span class="ln">81</span>+ return toLf(body);</div>
+<div class="ad pick"><span class="ln">82</span>+ // CRLF breaks the diff on Windows</div>
+</div>
+<div class="card" style="margin:0 12px">
+<span class="lbl">Comment on line 82 · long-press a line to start</span>
+<div class="field" style="margin-top:8px;color:var(--fg)">Also cover the stash path?</div>
+<div class="btns" style="justify-content:flex-end"><button class="btn g" type="button">Cancel</button><button class="btn p" type="button">Comment</button></div>
+</div>
+<div class="diff mono">
+<div><span class="ln">83</span> if (!body) {</div>
+<div><span class="ln">84</span>   throw new Error("Empty file: " + file);</div>
+<div><span class="ln">85</span> }</div>
+</div>
+</div>
+<div class="foot">
+<div class="r" style="gap:8px"><button class="btn" type="button" aria-pressed="false" style="flex:1"><span class="ck" aria-hidden="true"></span>Viewed</button><button class="btn" type="button" style="flex:1">Next file<svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+</div>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="why" id="why3" aria-label="Por qué · fila 3" hidden>
+<h3>Por qué · fila 3</h3>
+<ul>
+<li>La <b>lista de archivos</b> es «Files changed» de <b>GitHub</b>: casilla de visto en azul, +/− en verde y rojo, capturas para aprobar abajo.</li>
+<li>La barra fija de abajo es «Review changes» de <b>GitHub</b>: el único verde es Approve &amp; /flow-ship.</li>
+<li>El <b>diff</b> es el modo unificado de <b>GitHub Mobile</b>: un archivo por vez, líneas con fondo verde o rojo suave y el comentario de línea en una tarjeta.</li>
+<li>Densidad y letra mono de <b>Geist</b>; nada compite con el código.</li>
+</ul>
+</aside>
+</section>
+
+<section class="row" aria-labelledby="r4">
+<h2 id="r4">Row 4 · Rooms and More</h2>
+
+<figure>
+<figcaption>Frame 6 · Rooms · today's plan</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>Rooms</h3><button class="chip" type="button" style="margin-top:8px;color:var(--fg)"><span class="sh sq" style="width:12px;height:12px" aria-hidden="true"></span>flow-skills · 3 repos ▾</button></header>
+<div class="body">
+<div class="card">
+<p class="q" style="margin:0">Today's plan · 4 items</p><span class="lbl"><span class="sh dia" style="width:8px;height:8px" aria-hidden="true"></span> Proposed 08:30 · waiting for you</span>
+<div class="list" style="margin:6px -4px 0">
+<div class="r" style="padding:0 4px"><span class="sh sq" aria-hidden="true"></span><span class="grow">flow-skills · FS21 merge helper</span></div>
+<div class="r" style="padding:0 4px"><span class="sh sq" aria-hidden="true"></span><span class="grow">odd-cli · OC9 fix CRLF test</span></div>
+<div class="r" style="padding:0 4px"><span class="sh sq" aria-hidden="true"></span><span class="grow">gentle-docs · GD4 README</span></div>
+<div class="r" style="padding:0 4px"><span class="sh sq" aria-hidden="true"></span><span class="grow">flow-skills · FS22 docs</span></div>
+</div>
+<div class="btns"><button class="btn p" type="button" style="flex:1">Approve all</button><button class="btn" type="button">Edit</button></div>
+</div>
+<div class="menu">
+<div class="r"><b class="grow">Orders</b><span class="lbl">2 sent</span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r"><b class="grow">Queue</b><span class="lbl">3 waiting</span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r"><b class="grow">Blockers</b><span class="lbl" style="color:var(--danger)"><span class="sh tri" style="width:12px;height:12px" aria-hidden="true"></span> 1</span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r"><b class="grow">Log</b><span class="lbl">updated 2 min ago</span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r"><b class="grow">Setup</b><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar · Rooms">
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg>For you<span class="bub">3</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-repo"/></svg>Repos<span class="bub">1</span></button>
+<button class="tab" type="button" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-room"/></svg>Rooms<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<figure>
+<figcaption>Frame 7 · More</figcaption>
+<div class="phone">
+<div class="sb"><span>9:41</span><i></i><span>5G ▮</span></div>
+<header class="title"><h3>More</h3></header>
+<div class="body" style="gap:12px">
+<div><div class="field"><svg class="i" style="width:16px;height:16px" aria-hidden="true"><use href="#i-search"/></svg>Search repos, sessions, /flow-*…</div>
+<p class="lbl" style="margin:8px 0 0">Recent: <span class="mono" style="color:var(--fg)">/flow-next repo-panel</span> · odd-cli · session gs-88</p></div>
+<div class="menu nav">
+<div class="r" style="min-height:60px"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-act"/></svg></span><span class="grow"><b>Activity</b><span class="lbl">12 events today · Standup</span></span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r" style="min-height:60px"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-health"/></svg></span><span class="grow"><b>Health</b><span class="lbl">Server up · 3 pi sessions · Clean up 4</span></span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+<div class="r" style="min-height:60px"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-set"/></svg></span><span class="grow"><b>Settings</b><span class="lbl">Repos, rooms, push, theme, remote access</span></span><svg class="i chev" aria-hidden="true"><use href="#i-next"/></svg></div>
+</div>
+<div class="card">
+<p class="sec" style="margin:0 0 12px">Plan usage · connection</p>
+<div class="r" style="gap:20px">
+<span class="use hi80"><span class="dial"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="19"/><circle class="val" cx="24" cy="24" r="19" stroke-dasharray="100.3 119.4"/></svg><span class="num">84</span></span><span><span class="sr">Plan usage, last </span>5 h</span></span>
+<span class="use"><span class="dial"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="track" cx="24" cy="24" r="19"/><circle class="val" cx="24" cy="24" r="19" stroke-dasharray="37 119.4"/></svg><span class="num">31</span></span><span><span class="sr">Plan usage, last </span>7 d</span></span>
+<span class="grow lbl"><span class="ok"></span>Connected · Tailscale</span>
+</div>
+</div>
+</div>
+<nav class="tabbar" aria-label="Tab bar · More">
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-inbox"/></svg>For you<span class="bub">3</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-repo"/></svg>Repos<span class="bub">1</span></button>
+<button class="tab" type="button"><svg class="i" aria-hidden="true"><use href="#i-room"/></svg>Rooms<span class="bub">1</span></button>
+<button class="tab" type="button" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg>More</button>
+</nav>
+<span class="hi"></span>
+</div>
+</figure>
+
+<aside class="why" id="why4" aria-label="Por qué · fila 4" hidden>
+<h3>Por qué · fila 4</h3>
+<ul>
+<li><b>Rooms</b> sigue a un Cycle de <b>Linear</b>: selector de sala arriba, plan del día con un solo verde (Approve all) y secciones como lista que entra al detalle.</li>
+<li><b>More</b> es la pestaña «Profile» de <b>GitHub Mobile</b>; el buscador hace de Ctrl K, como la paleta de <b>Linear</b>.</li>
+<li>Los <b>anillos de uso</b> son los del riel de escritorio: número adentro, «5 h» y «7 d» abajo; azul normal, ámbar desde 80 % y rojo desde 95 %.</li>
+</ul>
+</aside>
+</section>
+</main>
+<div class="fixed">
+<button class="btn" id="why-toggle" type="button" aria-expanded="false" aria-controls="why1 why2 why3 why4">Por qué</button>
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var theme = document.getElementById("theme-toggle");
+  theme.addEventListener("click", function () {
+    var light = root.getAttribute("data-theme") !== "light";
+    root.setAttribute("data-theme", light ? "light" : "dark");
+    theme.setAttribute("aria-pressed", String(light));
+  });
+  var why = document.getElementById("why-toggle");
+  why.addEventListener("click", function () {
+    var open = why.getAttribute("aria-expanded") !== "true";
+    why.setAttribute("aria-expanded", String(open));
+    why.getAttribute("aria-controls").split(" ").forEach(function (id) {
+      var note = document.getElementById(id);
+      if (note) note.hidden = !open;
+    });
+  });
+})();
+</script>
+</body>
+</html>
