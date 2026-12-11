@@ -34,8 +34,13 @@ mock.method(exec, 'withPriority', (priority, fn) => lane.run(priority, () => rea
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const flush = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); };
-const gate = () => { let open; const p = new Promise((r) => { open = r; }); return { p, open }; };
-async function until(cond, ms = 8000) {
+// Every gate is opened after its test: a test that fails while holding one would keep fetcher semaphore places taken and stall
+// (cancel) every test after it in this file (RP276).
+const gates = [];
+const gate = () => { let open; const p = new Promise((r) => { open = r; }); const g = { p, open }; gates.push(g); return g; };
+test.afterEach(() => { for (const g of gates.splice(0)) g.open(); });
+// Waits on real git processes: generous, because a loaded machine (two suites at the same time) is slow and a pass never waits this long.
+async function until(cond, ms = 30000) {
   const t0 = Date.now();
   while (!cond()) { if (Date.now() - t0 > ms) throw new Error('until: timed out'); await sleep(10); }
 }
