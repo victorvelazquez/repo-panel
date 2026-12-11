@@ -79,6 +79,8 @@ test('a5: GENTLE_SHELL_PREFIX moves the Gentle Shell prefix; on Linux the plain 
 const cand = (id, over = {}) => ({ id, label: id, command: id === 'pi' ? PI_CMD : LAUNCHER, agentDir: id === 'pi' ? 'C:\\h\\.pi\\agent' : 'C:\\h\\.gentle-shell\\agent', version: '1', available: true, reason: null, ...over });
 const GS = cand('gentle-shell');
 const PI = cand('pi');
+// For handshakes that answer at once: a generous limit, so a loaded machine (two suites at the same time) never turns the answer into a timeout (RP276).
+const NOT_A_TIMEOUT_TEST_MS = 30000;
 
 test('c1: auto picks Gentle Shell first when both are available', () => {
   const r = chooseRuntime([GS, PI], { runtime: 'auto' });
@@ -198,7 +200,7 @@ const treeKilled = (f) => f.kills().some((k) => k.args.join(' ') === '/PID 4242 
 
 test('h1: handshake ok: starts `--mode rpc --no-session` in the temp dir with the scrubbed env, writes one get_state line and kills the tree', async () => {
   const f = fakeSpawn({ onWrite: reply(OK) });
-  const r = await handshake(PI, { spawn: f.spawn, env: { PATH: 'p', PI_CODING_AGENT_DIR: 'bad', GENTLE_A: '1' }, timeoutMs: 2000, platform: 'win32', tmpdir: 'C:\\T' });
+  const r = await handshake(PI, { spawn: f.spawn, env: { PATH: 'p', PI_CODING_AGENT_DIR: 'bad', GENTLE_A: '1' }, timeoutMs: NOT_A_TIMEOUT_TEST_MS, platform: 'win32', tmpdir: 'C:\\T' });
   assert.deepEqual(r, { ok: true });
   const m = f.main();
   assert.deepEqual(m.args, ['--mode', 'rpc', '--no-session']);
@@ -214,7 +216,7 @@ test('h1: handshake ok: starts `--mode rpc --no-session` in the temp dir with th
 // RP237: the check of Gentle Shell starts it the way a session does, with the one fixed variable; a value in the panel's environment is never copied.
 test('h1b: the handshake of Gentle Shell launches it with GENTLE_SHELL_INTERACTIVE_HOST=1 and nothing else of those families', async () => {
   const f = fakeSpawn({ onWrite: reply(OK) });
-  const r = await handshake(GS, { spawn: f.spawn, env: { PATH: 'p', GENTLE_SHELL_INTERACTIVE_HOST: '0', GENTLE_A: '1' }, timeoutMs: 2000, platform: 'win32', tmpdir: 'C:\\T' });
+  const r = await handshake(GS, { spawn: f.spawn, env: { PATH: 'p', GENTLE_SHELL_INTERACTIVE_HOST: '0', GENTLE_A: '1' }, timeoutMs: NOT_A_TIMEOUT_TEST_MS, platform: 'win32', tmpdir: 'C:\\T' });
   assert.deepEqual(r, { ok: true });
   assert.deepEqual(f.main().opts.env, { PATH: 'p', GENTLE_SHELL_INTERACTIVE_HOST: '1' });
 });
@@ -290,7 +292,7 @@ test('h6: the default handshake waits for a slow start (15 s is ok) and fails wi
 
 test('h7: the process ending before its last chunk is read is not a failure (close, not exit): a response after exit still counts', async () => {
   const f = fakeSpawn({ onWrite: (c) => setImmediate(() => { c.emit('exit', 0); c.stdout.emit('data', `${JSON.stringify(OK)}\n`); c.emit('close', 0); }) });
-  assert.deepEqual(await handshake(PI, { spawn: f.spawn, env: {}, timeoutMs: 2000, platform: 'win32' }), { ok: true });
+  assert.deepEqual(await handshake(PI, { spawn: f.spawn, env: {}, timeoutMs: NOT_A_TIMEOUT_TEST_MS, platform: 'win32' }), { ok: true });
 });
 
 test('h8: a bare name is resolved on the PATH to an absolute file and only that is launched; not on the PATH it is never launched; an absolute command is used as is', async () => {

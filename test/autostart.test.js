@@ -6,12 +6,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { realRepoSkip } = require('./repo-in-temp.js');
 
 const ROOT = path.join(__dirname, '..');
 const INSTALL = path.join(ROOT, 'scripts', 'install-autostart.ps1');
 const UNINSTALL = path.join(ROOT, 'scripts', 'uninstall-autostart.ps1');
 const WIN = process.platform === 'win32';
 const opts = { skip: WIN ? false : 'the autostart scripts are Windows only (PowerShell + ScheduledTasks)' };
+// The tests that run an install script (dry run): skipped in a copy inside the OS temp folder, where the scripts refuse to run.
+const realRepo = { skip: realRepoSkip(ROOT, 'autostart') };
 const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
 const SYSTEM32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const POWERSHELL = path.join(SYSTEM32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -29,7 +32,7 @@ function dryRun(env) {
 // The count is compared before and after, because a machine with autostart installed already has one task.
 const taskCount = () => spawnSync(POWERSHELL, [...PS, '-Command', "@(Get-ScheduledTask -TaskName 'repo-panel' -ErrorAction SilentlyContinue).Count"], { encoding: 'utf8' }).stdout.trim();
 
-test('install-autostart.ps1 -DryRun prints the task, the conhost action and the folder, and registers nothing', opts, () => {
+test('install-autostart.ps1 -DryRun prints the task, the conhost action and the folder, and registers nothing', realRepo, () => {
   const before = taskCount();
   const r = dryRun({});
   assert.equal(r.code, 0, r.err);
@@ -44,7 +47,7 @@ test('install-autostart.ps1 -DryRun prints the task, the conhost action and the 
   assert.equal(taskCount(), before, 'a dry run leaves the scheduled tasks as they were');
 });
 
-test('install-autostart.ps1 -DryRun skips a node.cmd shim placed first on PATH', opts, () => {
+test('install-autostart.ps1 -DryRun skips a node.cmd shim placed first on PATH', realRepo, () => {
   const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-panel-autostart-shim-'));
   dirs.push(shimDir);
   fs.writeFileSync(path.join(shimDir, 'node.cmd'), ['@echo off', 'exit /b 1', ''].join(String.fromCharCode(13, 10)));
@@ -57,7 +60,7 @@ test('install-autostart.ps1 -DryRun skips a node.cmd shim placed first on PATH',
   assert.equal(taskCount(), before);
 });
 
-test('install-autostart.ps1 -DryRun fails clearly when PATH has no node.exe, and registers nothing', opts, () => {
+test('install-autostart.ps1 -DryRun fails clearly when PATH has no node.exe, and registers nothing', realRepo, () => {
   const before = taskCount();
   const r = dryRun({ [pathKey]: SYSTEM32 });
   assert.notEqual(r.code, 0);
@@ -135,7 +138,7 @@ for (const name of GUARDED) {
   });
 }
 
-test('the four scripts still dry-run from the real repository folder (exit 0, prints the task)', opts, () => {
+test('the four scripts still dry-run from the real repository folder (exit 0, prints the task)', realRepo, () => {
   const expected = { 'install-autostart.ps1': /Task:\s+repo-panel \(/, 'uninstall-autostart.ps1': /Would remove task 'repo-panel'/, 'install-tray.ps1': /Task:\s+repo-panel-tray \(/, 'uninstall-tray.ps1': /Would remove task 'repo-panel-tray'/ };
   for (const name of GUARDED) {
     const r = spawnSync(POWERSHELL, [...PS, '-File', path.join(SCRIPTS, name), '-DryRun'], { encoding: 'utf8', timeout: 60000 });

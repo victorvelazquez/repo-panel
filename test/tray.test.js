@@ -8,6 +8,7 @@ const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
 const { spawn, spawnSync } = require('node:child_process');
+const { realRepoSkip } = require('./repo-in-temp.js');
 
 const ROOT = path.join(__dirname, '..');
 const SERVER = path.join(ROOT, 'server.js');
@@ -17,6 +18,8 @@ const INSTALL = path.join(SCRIPTS, 'install-tray.ps1');
 const UNINSTALL = path.join(SCRIPTS, 'uninstall-tray.ps1');
 const WIN = process.platform === 'win32';
 const opts = { skip: WIN ? false : 'the tray scripts are Windows only (PowerShell + System.Windows.Forms)' };
+// The tests that run an install script (dry run) or need the repository outside temp: skipped in a copy inside the OS temp folder.
+const realRepo = { skip: realRepoSkip(ROOT, 'tray') };
 const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass'];
 
 const children = [];
@@ -170,7 +173,7 @@ test('tray -SelfTestRestart: never touches an unrelated program on the port', op
   process.kill(other.pid, 0); // throws if it was killed
 });
 
-test('tray -SelfTestRestart: refuses to run when the config is outside the temp folder', opts, async () => {
+test('tray -SelfTestRestart: refuses to run when the config is outside the temp folder', realRepo, async () => {
   const port = await freePort();
   const tempCfg = tempConfig({ port });
   const panel = await startPanel(tempCfg);
@@ -191,7 +194,7 @@ test('tray -SelfTestRestart: refuses to run when the config is outside the temp 
 // the tray was really installed already has one: the dry run must change nothing, whatever the starting state.
 const trayTaskCount = () => spawnSync('powershell.exe', [...PS, '-Command', "@(Get-ScheduledTask -TaskName 'repo-panel-tray' -ErrorAction SilentlyContinue).Count"], { encoding: 'utf8' }).stdout.trim();
 
-test('install-tray.ps1 -DryRun prints the task and action and registers nothing', opts, () => {
+test('install-tray.ps1 -DryRun prints the task and action and registers nothing', realRepo, () => {
   const before = trayTaskCount();
   const r = ps(INSTALL, ['-DryRun'], {});
   assert.equal(r.code, 0, r.err);
@@ -203,7 +206,7 @@ test('install-tray.ps1 -DryRun prints the task and action and registers nothing'
   assert.equal(trayTaskCount(), before, 'a dry run leaves the scheduled tasks as they were');
 });
 
-test('uninstall-tray.ps1 -DryRun registers or removes nothing', opts, () => {
+test('uninstall-tray.ps1 -DryRun registers or removes nothing', realRepo, () => {
   const r = ps(UNINSTALL, ['-DryRun'], {});
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /repo-panel-tray/);
@@ -246,7 +249,7 @@ test('install-tray.ps1 builds the argument once and registers the very text the 
   assert.ok(dry >= 0 && dry < installCode.indexOf('Register-ScheduledTask'), 'the dry-run exit comes before the registration');
 });
 
-test('install-tray.ps1 -DryRun describes the headless action and still registers nothing', opts, () => {
+test('install-tray.ps1 -DryRun describes the headless action and still registers nothing', realRepo, () => {
   const before = trayTaskCount();
   const r = ps(INSTALL, ['-DryRun'], {});
   assert.equal(r.code, 0, r.err);
