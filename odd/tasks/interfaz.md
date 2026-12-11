@@ -1,5 +1,7 @@
 # Interfaz nueva de Kletus.dev (UI0a a UI8b)
 
+Cerrada el 2026-12-11 por RP312: reemplazada por `odd/tasks/interfaz-v3.md`.
+
 Rediseño completo de la interfaz y de sus funciones, organizado por decisión y no por repo. Rama base: main. Una tarea = un PR.
 Las maquetas aprobadas viven en `docs/DISENO-interfaz.html`, y cada fila enlaza la que la define. El análisis de lo que la app tiene y de lo que le falta está en las secciones 2 y 3 de esa página.
 
@@ -91,3 +93,4 @@ Primero va lo que más cambia el día a día, con sus requisitos antes:
 
   No es código.
 - **L5.** La persona eligió entregarlo en un solo PR, con esta nota de tamaño («One PR with a note», 2026-11-18). Excepción explícita al tope de 600 líneas: casi todo el exceso son las 1050 líneas de `docs/DISENO-interfaz.html`, una página de referencia que no es código.
+- **L6.** El 2026-12-11 la persona descartó la serie entera (RP312) en favor del diseño v3 y de la serie `odd/tasks/interfaz-v3.md`. Se borraron de la tabla UI0a a UI8b, más RP222, RP241, F5 y RP205; la sección Cobertura de la ficha nueva dice qué fila nueva toma cada una. El detalle de las filas viejas vive en `git show 3fa4180:docs/ROADMAP.md`.
