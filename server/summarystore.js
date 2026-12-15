@@ -37,7 +37,7 @@ const IDLE_AFTER_MS = 60000;
 const POOL = 3;
 const FIRST_DELAY_MS = 100;
 const LOOP_MS = 1000;
-const DOWN_MS = 2 * 60000; // F4: no sweep that ended well for this long means the panel is not updating
+const DOWN_MS = 2 * 60000; // F4, RP402: no repo read to the end for this long means the panel is not updating
 
 const READERS = {
   local: (d, repo) => (d.local || localState)(repo),
@@ -75,6 +75,7 @@ function createSummaryStore({
   const catching = new Map(); // repo id -> the one pending delayed read of catchUp
   const fetching = new Map(); // repo id -> the fetch round in flight
   const roadmapAgain = new Set(); // repo ids whose roadmap is due now, because a fetch brought something
+  let progressAt = null; // RP402: the last time a repo's read cycle (or a whole sweep) ended; health() measures progress from it
 
   const interval = (kind, idle, hot = false) => (idle ? (FAST.has(kind) ? iv.idleFast : iv.idleSlow) : hot && HOT_KEY[kind] ? iv[HOT_KEY[kind]] : (FAST.has(kind) ? iv.fast : iv.slow));
   // The rule is the page's own, looked up at call time, on the facts held now.
@@ -144,7 +145,8 @@ const outcome = (fact) => JSON.stringify([fact.failed, fact.error, fact.value ==
     const kinds = KINDS.filter((k) => k !== 'fetch' && (due(k) || (k === 'roadmap' && roadmapAgain.has(repo.id))));
     if (kinds.includes('roadmap')) roadmapAgain.delete(repo.id);
     if (!kinds.length) return Promise.resolve();
-    const flight = exec.withPriority('background', () => Promise.all(kinds.map((k) => read(repo, f[k], k)))).finally(() => flights.delete(repo.id));
+    // RP402: a cycle that ended is progress, even when its reads failed (the error shows on the card, not in the panel's health).
+    const flight = exec.withPriority('background', () => Promise.all(kinds.map((k) => read(repo, f[k], k)))).then(() => { progressAt = now(); }).finally(() => flights.delete(repo.id));
     flights.set(repo.id, flight);
     return flight;
   }
@@ -183,16 +185,15 @@ const outcome = (fact) => JSON.stringify([fact.failed, fact.error, fact.value ==
   // launch stays passive; refreshRepo and refreshAll are explicit and always read.
   function tick() {
     if (waitForClient && lastTouch === -Infinity) return Promise.resolve();
-    if (!ticking) ticking = run(false).then(() => { sweptAt = now(); }, () => {}).finally(() => { ticking = null; });
+    if (!ticking) ticking = run(false).then(() => { progressAt = now(); }, () => {}).finally(() => { ticking = null; });
     return ticking;
   }
-  // F4: down when no sweep ended well for more than DOWN_MS since the work began (a failing or a hung sweep); a store still waiting for
-  // its first page is not down.
-  let sweptAt = null;
+  // F4, RP402: down when no repo was read to the end (by a sweep, a Refresh or an action) for more than DOWN_MS since the work began: a
+  // slow sweep that keeps finishing repos is up, a stuck or failing one is down. A store still waiting for its first page is not down.
   const bornAt = now();
   function health() {
     if (waitForClient && lastTouch === -Infinity) return { ok: true };
-    const since = Math.max(sweptAt === null ? -Infinity : sweptAt, bornAt, waitForClient ? firstTouchAt : -Infinity);
+    const since = Math.max(progressAt === null ? -Infinity : progressAt, bornAt, waitForClient ? firstTouchAt : -Infinity);
     return { ok: now() - since <= DOWN_MS };
   }
 
