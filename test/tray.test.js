@@ -84,6 +84,26 @@ function ps(file, args, env) {
   return { code: r.status, out: r.stdout.trim(), err: r.stderr.trim() };
 }
 const jsonLine = (out) => JSON.parse(out.split(/\r?\n/).filter((l) => l.startsWith('{')).pop());
+
+// RP403: ends the panel a -SelfTestRestart relaunched (conhost --headless node server.js), even when its test failed
+// before reading newPid. First the newPid it reported, then, as a safety net, whatever listens on the throwaway port when
+// /health there says repo-panel. Only a node.exe running server.js is ended, together with the headless conhost hosting it.
+async function endThrowawayPanel(port, pid) {
+  const ids = [Number(pid) || 0];
+  const ports = (await health(port)) ? [port] : [];
+  const cmd = [
+    `$ids = @(${ids.join(',')}) + @(${ports.join(',') || '@()'} | ForEach-Object { Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue | ForEach-Object OwningProcess })`,
+    'foreach ($id in ($ids | Where-Object { $_ -gt 0 } | Sort-Object -Unique)) {',
+    '  $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id"',
+    "  if (-not $p -or $p.Name -ne 'node.exe' -or $p.CommandLine -notmatch 'server\.js') { continue }",
+    '  $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)"',
+    '  Stop-Process -Id $id -Force -ErrorAction SilentlyContinue',
+    "  if ($parent -and $parent.Name -eq 'conhost.exe' -and $parent.CommandLine -match '--headless') { Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue }",
+    '}',
+  ].join('\n');
+  const r = spawnSync('powershell.exe', [...PS, '-Command', cmd], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(r.status, 0, `the throwaway panel cleanup failed: ${r.error || r.stderr}`);
+}
 const selfTest = (config, extra = []) => ps(TRAY, ['-SelfTest', '-ConfigPath', config, ...extra], { REPO_PANEL_CONFIG: config });
 
 test('tray -SelfTest: reads the port from the config and sees the healthy throwaway panel and its owner', opts, async () => {
@@ -132,25 +152,29 @@ test('tray -SelfTest: an unrelated program on the port is listed but never owned
   assert.equal(j.healthy, false);
 });
 
-test('tray -SelfTestRestart: ends and relaunches only the owned throwaway server', opts, async () => {
+test('tray -SelfTestRestart: ends and relaunches only the owned throwaway server', opts, async (t) => {
   const port = await freePort();
   const config = tempConfig({ port });
   const panel = await startPanel(config);
+  const relaunched = {};
+  t.after(() => endThrowawayPanel(port, relaunched.pid));
   const r = selfTest(config, ['-SelfTestRestart']);
   assert.equal(r.code, 0, r.err);
   const j = jsonLine(r.out);
+  relaunched.pid = j.newPid;
   assert.equal(j.restarted, true);
   assert.equal(j.oldPid, panel.pid);
   assert.notEqual(j.newPid, panel.pid);
-  children.push({ pid: j.newPid });
   assert.ok(await health(port), 'the relaunched server answers /health');
   assert.ok(await until(() => { try { process.kill(panel.pid, 0); return false; } catch { return true; } }, 5000), 'the old process is gone');
 });
 
-test('tray -SelfTestRestart: a node.cmd shim earlier on PATH does not break the relaunch', opts, async () => {
+test('tray -SelfTestRestart: a node.cmd shim earlier on PATH does not break the relaunch', opts, async (t) => {
   const port = await freePort();
   const config = tempConfig({ port });
   const panel = await startPanel(config);
+  const relaunched = {};
+  t.after(() => endThrowawayPanel(port, relaunched.pid));
   const shimDir = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-panel-shim-'));
   dirs.push(shimDir);
   fs.writeFileSync(path.join(shimDir, 'node.cmd'), ['@echo off', 'exit /b 1', ''].join(String.fromCharCode(13, 10)));
@@ -158,10 +182,29 @@ test('tray -SelfTestRestart: a node.cmd shim earlier on PATH does not break the 
   const r = ps(TRAY, ['-SelfTest', '-ConfigPath', config, '-SelfTestRestart'], { REPO_PANEL_CONFIG: config, [pathKey]: shimDir + path.delimiter + process.env[pathKey] });
   assert.equal(r.code, 0, r.err);
   const j = jsonLine(r.out);
+  relaunched.pid = j.newPid;
   assert.equal(j.restarted, true, 'the relaunch must use node.exe, not the shim');
   assert.equal(j.oldPid, panel.pid);
-  children.push({ pid: j.newPid });
   assert.ok(await health(port), 'the relaunched server answers /health');
+});
+
+test('RP403: a -SelfTestRestart whose test failed before reading newPid leaves no panel on its port', opts, async (t) => {
+  const port = await freePort();
+  const config = tempConfig({ port });
+  await startPanel(config);
+  t.after(() => endThrowawayPanel(port));
+  selfTest(config, ['-SelfTestRestart']); // the output is never read, as when an assertion fails first
+  assert.ok(await health(port), 'the relaunched panel is up before the cleanup');
+  await endThrowawayPanel(port);
+  assert.ok(await until(async () => !(await health(port)), 5000), 'no panel answers on the throwaway port after the cleanup');
+  assert.deepEqual(jsonLine(selfTest(config).out).listeners, [], 'nothing listens on the throwaway port');
+});
+
+test('RP403: the cleanup never ends an unrelated program, neither on the port nor by pid', opts, async () => {
+  const port = await freePort();
+  const other = await startUnrelated(port);
+  await endThrowawayPanel(port, other.pid);
+  process.kill(other.pid, 0); // throws if it was killed
 });
 
 test('tray -SelfTestRestart: never touches an unrelated program on the port', opts, async () => {
