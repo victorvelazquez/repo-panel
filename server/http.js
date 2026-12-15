@@ -137,7 +137,7 @@ const storeOk = (store) => { try { return !store || typeof store.health !== 'fun
 
 const routes = {
   // RP201: ONE boolean (never the fingerprint): true when the files of the server on disk are not the code it started with. It only informs; it is behind the token and the login like every API route.
-  // F4: and `ok`, false when the Summary store has not ended a sweep well for more than 2 minutes (true without a store).
+  // F4, RP402: and `ok`, false when the Summary store has not finished reading any repo for more than 2 minutes (true without a store).
   'GET /api/server-state': (q, b, d) => ({ stale: d.codeWatch.stale() === true, ok: storeOk(d.summaryStore) }),
   // F1: everything a director must act on in one call, from memory only. The token is scrubbed from the answer, even when a session printed it.
   'GET /api/attention': (q, b, d) => {
